@@ -144,13 +144,20 @@ export const CarouselBlock: Block = {
           name: 'cardWidth',
           label: 'Ширина карточки',
           type: 'text',
-          admin: { description: 'Например 16rem или 70%. Пусто - по содержимому.' },
+          admin: {
+            condition: (_, siblings) => siblings?.mode !== 'single',
+            description:
+              'Только для ленты карточек, например 16rem или 70%. Пусто — 18rem по умолчанию.',
+          },
         },
         {
           name: 'aspect',
           label: 'Пропорции кадра',
           type: 'text',
-          admin: { description: 'Например 16 / 9. Пусто - по содержимому.' },
+          admin: {
+            description:
+              'Например 16 / 9 или 4:3. Пусто — по снимку при вписывании целиком (для кропа — 16 / 9).',
+          },
         },
       ],
     },

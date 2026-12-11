@@ -739,6 +739,7 @@ mirror	src/cms/src/blocks/AchievementBanner.ts
 mirror	src/cms/src/blocks/ArticlesSection.ts
 mirror	src/cms/src/blocks/BannerSlider.ts
 mirror	src/cms/src/blocks/BuiltWith.ts
+mirror	src/cms/src/blocks/Carousel.test.ts
 mirror	src/cms/src/blocks/Carousel.ts
 mirror	src/cms/src/blocks/CertifiedNotice.ts
 mirror	src/cms/src/blocks/Collapsible.ts
