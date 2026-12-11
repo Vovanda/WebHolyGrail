@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -75,6 +76,39 @@ describe('CarouselSection', () => {
 
   it('видео без указанного канала лента не показывает', async () => {
     expect(await cardsOf({ sourceKind: 'videos' })).toBeNull();
+  });
+
+  it('в рядном режиме задаёт пропорции карточке, а не всей дорожке, и центрирует одиночный контент', async () => {
+    const element = await CarouselSection({
+      node: node({
+        aspect: '3:2',
+        cardWidth: '',
+        cards: [
+          {
+            image: { id: 1, url: '/media/a.webp', width: 900, height: 1200 },
+            alt: 'Только фото',
+          } as never,
+          {
+            image: { id: 2, url: '/media/b.webp', width: 1200, height: 800 },
+            title: 'Содержимое и фото',
+            href: '/item-2',
+          } as never,
+          { title: 'Только текст' } as never,
+        ],
+      }),
+      settings,
+    });
+    const html = renderToStaticMarkup(element!);
+    // Дорожка не получает aspect-ratio в режиме row
+    expect(html).not.toMatch(/data-part="carousel-track"[^>]*aspect-ratio/);
+    // Карточка без ссылки или с фото получает рамку 3 / 2 и центровку по высоте
+    expect(html).toContain('aspect-ratio:3 / 2');
+    expect(html).toContain('justify-center');
+    // Пустая ширина карточки откатывается на min(18rem, 80vw)
+    expect(html).toContain('min(18rem, 80vw)');
+    // Для фото без ссылки включён просмотр крупно
+    expect(html).toContain('data-zoom-link');
+    expect(html).toContain('data-part="media-image-link"');
   });
 });
 

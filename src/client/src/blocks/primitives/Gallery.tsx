@@ -102,7 +102,7 @@ export function Gallery({
     задаётся только там, где кадр стоит один в строке, - в виде «подряд».
   */
   const frame = (item: GalleryFrame, place: string, className?: string, aspect?: FrameAspect) => (
-    <figure className="m-0">
+    <figure className="m-0 flex h-full min-h-0 w-full flex-col items-center justify-center">
       {isRecording(item) ? (
         still(item, place, className, aspect)
       ) : (
@@ -116,7 +116,7 @@ export function Gallery({
         />
       )}
       {item.caption && (
-        <figcaption data-part="gallery-caption" className="mt-2 text-sm text-muted">
+        <figcaption data-part="gallery-caption" className="mt-2 w-full shrink-0 text-sm text-muted">
           {item.caption}
         </figcaption>
       )}
@@ -166,10 +166,10 @@ export function Gallery({
         занимает треть экрана, а две трети пустуют.
       */}
       {view === 'carousel' && (
-        <CarouselDeck arrows dots gap="md" aspect="16 / 9">
+        <CarouselDeck mode="single" arrows dots gap="md" aspect="16 / 9">
           {items.map((item, index) => (
-            <CarouselItem key={index}>
-              {frame(item, PLACE.carousel, 'h-full w-full object-contain')}
+            <CarouselItem key={index} width="full">
+              {frame(item, PLACE.carousel, 'min-h-0 flex-1 w-full object-contain')}
             </CarouselItem>
           ))}
         </CarouselDeck>

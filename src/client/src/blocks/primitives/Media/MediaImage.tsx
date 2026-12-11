@@ -114,9 +114,9 @@ export function MediaImage({
   const pictureStyle: CSSProperties = {
     ...(placeholder ? undefined : ratio),
     ...(!placeholder && aspect
-      ? { aspectRatio: `${aspect.width} / ${aspect.height}`, objectFit: 'cover' }
+      ? { aspectRatio: `${aspect.width} / ${aspect.height}`, objectFit: fit }
       : undefined),
-    ...(focus ? { objectPosition: focus } : undefined),
+    ...(fit === 'cover' && focus ? { objectPosition: focus } : undefined),
   };
 
   const picture = (
@@ -169,9 +169,9 @@ export function MediaImage({
             */
             cn(
               'absolute inset-0 h-full w-full',
-              fit === 'contain' && !aspect ? 'object-contain' : 'object-cover',
+              fit === 'contain' ? 'object-contain object-center' : 'object-cover',
             )
-          : cn('max-w-full', className),
+          : cn('max-w-full', fit === 'contain' && 'object-contain object-center', className),
         zoom && 'cursor-zoom-in',
       )}
     />
@@ -236,9 +236,9 @@ export function MediaImage({
         )}
         style={{
           backgroundImage: `url("${placeholder}")`,
-          backgroundSize: aspect ? 'cover' : fit,
+          backgroundSize: fit,
           // Заготовка подрезается там же, где снимок: иначе при подмене он прыгает.
-          backgroundPosition: focus ?? 'center',
+          backgroundPosition: fit === 'cover' ? (focus ?? 'center') : 'center',
         }}
       />
       {opened}
