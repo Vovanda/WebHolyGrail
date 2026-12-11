@@ -95,6 +95,7 @@ export default async function CatalogPage({
                 }
               : null
           }
+          totalItems={result?.total}
           empty="В магазине пока нет позиций."
         >
           {flat ? (

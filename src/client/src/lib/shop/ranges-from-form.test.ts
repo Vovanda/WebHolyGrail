@@ -33,4 +33,11 @@ describe('поля диапазона в адрес фильтра', () => {
   it('пустая форма снимает прежний диапазон', () => {
     expect(rangesFromForm({ hours: '10..40', 'hours.min': '', 'hours.max': '' }, chars)).toBe('');
   });
+
+  it('перевёрнутый диапазон выравнивается перед записью в адрес', () => {
+    const out = new URLSearchParams(
+      rangesFromForm({ 'hours.min': '5000', 'hours.max': '100' }, chars)!,
+    );
+    expect(out.get('hours')).toBe('100..5000');
+  });
 });

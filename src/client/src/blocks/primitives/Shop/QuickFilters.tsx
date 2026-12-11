@@ -31,12 +31,13 @@ export function QuickFilters({
       const c = quick.get(facet.key) as Characteristic;
       if (c.kind === 'bool') {
         const yes = facet.options.find((o) => o.value === 'да');
-        if (!yes || (!yes.selected && yes.count === 0)) return null;
+        if (!yes) return null;
         return (
           <Link
             key={facet.key}
             href={placeHref(place, toggleValue(place.state, facet.key, 'да'))}
             scroll={false}
+            prefetch={false}
             rel="nofollow"
             data-part="quick-option"
             aria-current={yes.selected ? 'true' : undefined}
@@ -44,7 +45,7 @@ export function QuickFilters({
               yes.selected
                 ? 'border-accent bg-accent text-accent-fg'
                 : 'border-border bg-surface text-ink hover:border-border-strong'
-            }`}
+            } ${!yes.selected && yes.count === 0 ? 'opacity-50' : ''}`}
           >
             {c.title}
             <span className={yes.selected ? 'opacity-80' : 'text-muted'}>{yes.count}</span>

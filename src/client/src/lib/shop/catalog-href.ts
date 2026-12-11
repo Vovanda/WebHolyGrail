@@ -41,8 +41,13 @@ export function rangesFromForm(
   for (const c of characteristics) {
     const min = search[`${c.key}.min`];
     const max = search[`${c.key}.max`];
-    const lo = typeof min === 'string' ? min.trim() : '';
-    const hi = typeof max === 'string' ? max.trim() : '';
+    let lo = typeof min === 'string' ? min.trim() : '';
+    let hi = typeof max === 'string' ? max.trim() : '';
+    const nLo = lo ? Number(lo.replace(',', '.')) : NaN;
+    const nHi = hi ? Number(hi.replace(',', '.')) : NaN;
+    if (Number.isFinite(nLo) && Number.isFinite(nHi) && nLo > nHi) {
+      [lo, hi] = [hi, lo];
+    }
     if (lo || hi) params.set(c.key, `${lo}..${hi}`);
     else if (keys.includes(`${c.key}.min`)) params.delete(c.key);
   }
