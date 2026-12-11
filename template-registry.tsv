@@ -670,6 +670,8 @@ overlay	src/cms/migrations/20261023_192508_search_misses.json
 overlay	src/cms/migrations/20261023_192508_search_misses.ts
 overlay	src/cms/migrations/20261023_200616_catalog_section_tree.json
 overlay	src/cms/migrations/20261023_200616_catalog_section_tree.ts
+overlay	src/cms/migrations/20261211_162908_carousel_card_crop.json
+overlay	src/cms/migrations/20261211_162908_carousel_card_crop.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
