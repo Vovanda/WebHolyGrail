@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 
 import { getAuthorBySlug, getSiteSettings, listArticles } from '@/lib/api-client';
 import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
+import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PostList } from '@/blocks/primitives/Blog/PostList';
 import { Pagination } from '@/blocks/primitives/Pagination';
 import { SectionEyebrow } from '@/blocks/primitives/SectionEyebrow';
@@ -60,8 +61,16 @@ export default async function AuthorPage({
 
   return (
     <main
-      className={`mx-auto ${column.className} px-4 md:px-6 py-8 md:py-12 flex flex-col gap-8 md:gap-10`}
+      className={`mx-auto ${column.className} px-4 md:px-6 pt-2 pb-8 md:pt-4 md:pb-12 flex flex-col gap-6 md:gap-8`}
     >
+      <Breadcrumbs
+        items={[
+          { label: 'Главная', href: '/' },
+          { label: 'Блог', href: '/blog' },
+          { label: author.name },
+        ]}
+        currentPath={`/blog/author/${slug}`}
+      />
       <header className="flex items-start gap-4">
         {author.avatar?.url && (
           <MediaImage

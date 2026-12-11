@@ -167,6 +167,7 @@ mirror	src/client/src/app/(site)/blog/page.tsx
 mirror	src/client/src/app/(site)/blog/rss.xml/route.ts
 mirror	src/client/src/app/(site)/blog/tag/[slug]/page.tsx
 mirror	src/client/src/app/(site)/blog/thread/[slug]/page.tsx
+mirror	src/client/src/app/(site)/cart/page.tsx
 mirror	src/client/src/app/(site)/channel/[channel]/p/[code]/page.tsx
 mirror	src/client/src/app/(site)/channel/[channel]/page.tsx
 mirror	src/client/src/app/(site)/channel/[channel]/v/[code]/page.tsx
@@ -250,6 +251,7 @@ mirror	src/client/src/blocks/primitives/FaqAccordion/FaqToggleAllButtons.tsx
 mirror	src/client/src/blocks/primitives/FaqAccordion/index.ts
 mirror	src/client/src/blocks/primitives/FeatureGrid.tsx
 mirror	src/client/src/blocks/primitives/Gallery.tsx
+mirror	src/client/src/blocks/primitives/GalleryBreadcrumbs.test.tsx
 mirror	src/client/src/blocks/primitives/Hero.test.tsx
 mirror	src/client/src/blocks/primitives/Hero.tsx
 mirror	src/client/src/blocks/primitives/HeroCinematic.tsx

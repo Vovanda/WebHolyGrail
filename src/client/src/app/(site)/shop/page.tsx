@@ -75,9 +75,15 @@ export default async function CatalogPage({
   return (
     <section className="block-space bg-bg">
       <div className="mx-auto max-w-wide px-4 md:px-6">
+        <Breadcrumbs
+          items={[{ label: 'Главная', href: '/' }, { label: shop.menuTitle }]}
+          currentPath={CATALOG_HREF}
+        />
         <ShopTopBar query={query} tree={result?.tree ?? []} />
-        <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: shop.menuTitle }]} />
-        <h1 data-part="title" className="font-display text-2xl font-semibold text-ink md:text-3xl">
+        <h1
+          data-part="title"
+          className="mt-4 font-display text-2xl font-semibold text-ink md:text-3xl"
+        >
           {shop.menuTitle}
         </h1>
 
