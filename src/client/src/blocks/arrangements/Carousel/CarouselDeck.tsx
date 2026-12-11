@@ -490,7 +490,7 @@ export function CarouselItem({
       className={cn(
         // Карточка занимает всю высоту ленты, а содержимое внутри тянется до
         // её низа: так у ряда ровный край независимо от длины подписей.
-        'flex min-h-0 min-w-0 shrink-0 grow-0 [&>*]:h-full [&>*]:min-h-0 [&>*]:w-full',
+        'flex min-h-0 min-w-0 max-w-full shrink-0 grow-0 [&>*]:h-full [&>*]:min-h-0 [&>*]:w-full',
         isFull && 'basis-full',
         className,
       )}

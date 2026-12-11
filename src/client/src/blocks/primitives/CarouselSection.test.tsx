@@ -106,9 +106,39 @@ describe('CarouselSection', () => {
     expect(html).toContain('justify-center');
     // Пустая ширина карточки откатывается на min(18rem, 80vw)
     expect(html).toContain('min(18rem, 80vw)');
+    // По умолчанию карточки вписываются целиком и центрируются по высоте без обрезки
+    expect(html).toContain('object-fit:contain');
     // Для фото без ссылки включён просмотр крупно
     expect(html).toContain('data-zoom-link');
     expect(html).toContain('data-part="media-image-link"');
+  });
+
+  it('поддерживает режим кропа блока и переопределение кропа и фокуса для отдельной карточки', async () => {
+    const element = await CarouselSection({
+      node: node({
+        aspect: '4:3',
+        cardWidth: '20rem',
+        imageFit: 'contain',
+        cards: [
+          {
+            image: { id: 1, url: '/media/wide.webp', width: 1600, height: 900 },
+            title: 'Не обрезать',
+          } as never,
+          {
+            image: { id: 2, url: '/media/portrait.webp', width: 900, height: 1600 },
+            imageFit: 'cover',
+            cropFocus: 'top',
+            title: 'Кроп сверху',
+          } as never,
+        ],
+      }),
+      settings,
+    });
+    const html = renderToStaticMarkup(element!);
+    expect(html).toContain('object-fit:contain');
+    expect(html).toContain('object-fit:cover');
+    expect(html).toContain('object-position:50% 0%');
+    expect(html).toContain('min(20rem, 80vw)');
   });
 });
 
@@ -151,5 +181,15 @@ describe('fromEditor', () => {
     const card = fromEditor({ image: { media, alt: 'Кадр' } } as never);
     expect(card.image?.media).toMatchObject({ id: 7 });
     expect(card.image?.alt).toBe('Кадр');
+  });
+
+  it('передаёт imageFit и cropFocus из формы редактора', () => {
+    const card = fromEditor({
+      image: { id: 9, url: '/media/c.webp' },
+      imageFit: 'cover',
+      cropFocus: 'bottom',
+    } as never);
+    expect(card.imageFit).toBe('cover');
+    expect(card.cropFocus).toBe('bottom');
   });
 });

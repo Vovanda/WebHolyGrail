@@ -88,6 +88,7 @@ describe('CarouselDeck', () => {
       </CarouselDeck>,
     );
     expect(pct).toContain('max(38%, min(14rem, 75vw))');
+    expect(pct).toContain('max-w-full');
   });
 
   it('зазор несёт сама карточка, а не промежуток между соседями', () => {

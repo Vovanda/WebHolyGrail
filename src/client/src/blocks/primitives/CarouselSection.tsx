@@ -40,9 +40,18 @@ export async function CarouselSection({ node }: CarouselSectionProps) {
   const place = cardPlace(data);
   const parsedAspect = parseAspect(data.aspect);
   const cardAspect = parsedAspect ?? DEFAULT_CARD_ASPECT;
+  const defaultFit = data.imageFit === 'cover' ? 'cover' : 'contain';
   const deckAspect =
     data.mode === 'single' && parsedAspect ? formatAspectCss(parsedAspect) : undefined;
-  const itemWidth = data.mode === 'single' ? 'full' : data.cardWidth?.trim() || 'min(18rem, 80vw)';
+  const rawWidth = data.cardWidth?.trim();
+  const itemWidth =
+    data.mode === 'single'
+      ? 'full'
+      : rawWidth
+        ? rawWidth.endsWith('%') || /^(min|max|clamp)\(/.test(rawWidth)
+          ? rawWidth
+          : `min(${rawWidth}, 80vw)`
+        : 'min(18rem, 80vw)';
 
   return (
     <section className="block-space">
@@ -77,6 +86,7 @@ export async function CarouselSection({ node }: CarouselSectionProps) {
                   card={card}
                   place={place}
                   aspect={cardAspect}
+                  defaultFit={defaultFit}
                   deckFixedAspect={Boolean(deckAspect)}
                 />
               </CarouselItem>
@@ -160,7 +170,12 @@ async function collectCards(
  * и заметно это было только на живой странице - поля в базе на месте.
  */
 export function fromEditor(card: CarouselCard): CarouselCardView {
-  const raw = card as CarouselCard & { readonly href?: string; readonly linkLabel?: string };
+  const raw = card as CarouselCard & {
+    readonly href?: string;
+    readonly linkLabel?: string;
+    readonly imageFit?: 'inherit' | 'contain' | 'cover';
+    readonly cropFocus?: 'auto' | 'center' | 'top' | 'bottom' | 'left' | 'right';
+  };
   // Из админки приходит сам документ медиатеки, из кода - обёртка `ImageRef`
   // с ним внутри. Различить их проще по полю `media`: у документа его нет.
   const image = raw.image as unknown as
@@ -175,6 +190,8 @@ export function fromEditor(card: CarouselCard): CarouselCardView {
     ...(raw.title ? { title: raw.title } : {}),
     ...(raw.text ? { text: raw.text } : {}),
     ...(media ? { image: { media, ...(alt ? { alt } : {}) } } : {}),
+    ...(raw.imageFit ? { imageFit: raw.imageFit } : {}),
+    ...(raw.cropFocus ? { cropFocus: raw.cropFocus } : {}),
     ...(raw.link
       ? { link: raw.link }
       : raw.href
@@ -183,34 +200,48 @@ export function fromEditor(card: CarouselCard): CarouselCardView {
   };
 }
 
+const FOCUS_MAP: Record<string, string> = {
+  center: '50% 50%',
+  top: '50% 0%',
+  bottom: '50% 100%',
+  left: '0% 50%',
+  right: '100% 50%',
+};
+
 function CarouselCardView({
   card,
   place,
   aspect,
+  defaultFit,
   deckFixedAspect,
 }: {
   readonly card: CarouselCardView;
   readonly place: string;
   readonly aspect: CardAspect;
+  readonly defaultFit: 'contain' | 'cover';
   readonly deckFixedAspect: boolean;
 }) {
   const media = card.media ?? card.image?.media;
   const hasText = Boolean(card.title || card.text);
   const centered = Boolean(media) !== hasText;
   const constrainInSingleDeck = deckFixedAspect && hasText;
+  const fit: 'contain' | 'cover' =
+    card.imageFit === 'cover' || card.imageFit === 'contain' ? card.imageFit : defaultFit;
+  const focus = card.cropFocus ? FOCUS_MAP[card.cropFocus] : undefined;
 
   const mediaNode = media && (
     <MediaImage
       media={media}
       place={place}
-      fit="cover"
+      fit={fit}
+      focus={focus}
       aspect={constrainInSingleDeck ? undefined : aspect}
       alt={card.image?.alt ?? card.title ?? ''}
-      className={
-        constrainInSingleDeck
-          ? 'h-full w-full rounded-lg object-cover'
-          : 'w-full rounded-lg object-cover'
-      }
+      className={cn(
+        'w-full rounded-lg',
+        constrainInSingleDeck && 'h-full',
+        fit === 'cover' ? 'object-cover' : 'object-contain object-center',
+      )}
       zoom={!card.link?.href}
     />
   );
