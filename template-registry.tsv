@@ -91,6 +91,7 @@ overlay	docs/adr/006-business-rules.md
 overlay	docs/adr/007-pricing-layers.md
 overlay	docs/adr/README.md
 overlay	docs/adr/TEMPLATE.md
+overlay	docs/bugs.md
 overlay	docs/README.en.md
 overlay	docs/README.ru.md
 overlay	docs/stack/infisical.md
