@@ -259,8 +259,11 @@ export function readFilter(
     if (!text) continue;
     if (c.filter === 'range') {
       const [lo = '', hi = ''] = text.slice(0, 64).split('..');
-      const min = parseBound(lo);
-      const max = parseBound(hi);
+      let min = parseBound(lo);
+      let max = parseBound(hi);
+      if (min !== undefined && max !== undefined && min > max) {
+        [min, max] = [max, min];
+      }
       if (min !== undefined || max !== undefined)
         state[c.key] = {
           ...(min === undefined ? {} : { min }),
