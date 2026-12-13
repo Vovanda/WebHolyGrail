@@ -168,7 +168,7 @@ export function MediaImage({
               страницы.
             */
             cn(
-              'absolute inset-0 h-full w-full',
+              'absolute inset-0 h-full w-full [[data-failed]_&]:opacity-0',
               fit === 'contain' && !aspect ? 'object-contain' : 'object-cover',
             )
           : cn('max-w-full', className),

@@ -41,56 +41,77 @@ const FIRST_STEP = MEDIA_RENDITIONS[0].width;
  *
  * Стоит один раз в раскладке сайта. Сам ничего не рисует.
  */
+/** Размеченные части DOM-рамки для тестирования без браузера. */
+export interface MediaFrameTarget {
+  readonly complete: boolean;
+  readonly naturalWidth: number;
+  readonly currentSrc: string;
+  sizes: string;
+  readonly dataset: Record<string, string | undefined>;
+}
+
+/**
+ * Применяет итог загрузки (load / error / initial scan) к `img` и его рамке.
+ *
+ * @remarks
+ * При `error` (например, недоступен CDN) `data-ready` НЕ ставится — слой
+ * блур-заготовки остаётся видимым под текстом «Кадр не догрузился».
+ */
+export function applyMediaOutcome(
+  img: MediaFrameTarget,
+  frameDataset: Record<string, string | undefined> | null,
+  outcome: 'load' | 'error' | 'init',
+  firstStep: number,
+  cap: number | null,
+): void {
+  if (outcome === 'error') {
+    if (frameDataset) {
+      delete frameDataset['slow'];
+      frameDataset['failed'] = '';
+    }
+    return;
+  }
+
+  if (outcome === 'init') {
+    if (img.complete && img.naturalWidth > 0) {
+      if (frameDataset) frameDataset['ready'] = 'now';
+      return;
+    }
+    if (img.complete && img.naturalWidth === 0 && img.currentSrc) {
+      if (frameDataset) {
+        delete frameDataset['slow'];
+        frameDataset['failed'] = '';
+      }
+      return;
+    }
+    if (img.sizes) img.sizes = `${firstStep}px`;
+    return;
+  }
+
+  // outcome === 'load': первая ступень пришла — поднимаем sizes и гасим блур.
+  const place = img.dataset['place'];
+  if (place && !(cap !== null && cap < FIRST_STEP)) {
+    delete img.dataset['place'];
+    img.sizes = place;
+  }
+  if (frameDataset) {
+    delete frameDataset['slow'];
+    if (!frameDataset['ready']) frameDataset['ready'] = 'fade';
+  }
+}
+
 export function MediaReveal() {
   useEffect(() => {
     const cap = widthCapFor(readNetworkHints());
-
-    /*
-      Показ начинается с мелкой ступени. Успевает это только для кадров,
-      которые ещё не начали грузиться: у начавшего запрос уже ушёл, и трогать
-      его подсказку значит заказать второй файл без всякой пользы.
-
-      На слабой сети мельче берётся и потолок: там крупная ступень идёт
-      так долго, что ждать её незачем.
-    */
     const first = cap === null ? FIRST_STEP : Math.min(cap, FIRST_STEP);
+    const frameDatasetOf = (node: Element | null): Record<string, string | undefined> | null => {
+      const frame = node?.closest('[data-part="media-image-frame"]');
+      return frame instanceof HTMLElement ? frame.dataset : null;
+    };
+
     document.querySelectorAll<HTMLImageElement>(SELECTOR).forEach((img) => {
-      if (img.complete && img.naturalWidth > 0) {
-        /*
-          Кадр уже в кеше и готов: заготовке под ним показываться незачем -
-          снимаем её сразу, без затухания, иначе размытие мигает на каждом
-          обновлении страницы.
-        */
-        const frame = img.closest('[data-part="media-image-frame"]');
-        if (frame instanceof HTMLElement) frame.dataset['ready'] = 'now';
-        return;
-      }
-      if (img.sizes) img.sizes = `${first}px`;
+      applyMediaOutcome(img, frameDatasetOf(img), 'init', first, cap);
     });
-
-    const frameOf = (node: Element | null) =>
-      node?.closest('[data-part="media-image-frame"]') ?? null;
-
-    /*
-      Пришла первая ступень - возвращаем настоящую подсказку о месте, и браузер
-      догружает нужную. Делается это один раз: подсказка стирается, и повторный
-      приход уже ничего не переключает.
-    */
-    const stepUp = (img: HTMLImageElement) => {
-      const place = img.dataset['place'];
-      if (!place) return;
-      if (cap !== null && cap < FIRST_STEP) return;
-      delete img.dataset['place'];
-      img.sizes = place;
-    };
-
-    /** Кадр пришёл: надпись о сети больше не нужна, заготовка гаснет. */
-    const arrived = (node: Element | null) => {
-      const frame = frameOf(node);
-      if (!(frame instanceof HTMLElement)) return;
-      delete frame.dataset['slow'];
-      if (!frame.dataset['ready']) frame.dataset['ready'] = 'fade';
-    };
 
     const onLoad = (event: Event) => {
       /*
@@ -100,18 +121,14 @@ export function MediaReveal() {
         его о совпадении.
       */
       const target = event.target;
-      if (!(target instanceof Element) || !target.matches(SELECTOR)) return;
-      /*
-        Обрыв на половине - не то же, что «идёт долго»: ждать больше нечего,
-        и надпись должна сказать именно это.
-      */
-      if (event.type === 'error') {
-        const frame = frameOf(target);
-        if (frame instanceof HTMLElement) frame.dataset['failed'] = '';
-      } else if (target instanceof HTMLImageElement) {
-        stepUp(target);
-      }
-      arrived(target);
+      if (!(target instanceof HTMLImageElement) || !target.matches(SELECTOR)) return;
+      applyMediaOutcome(
+        target,
+        frameDatasetOf(target),
+        event.type === 'error' ? 'error' : 'load',
+        first,
+        cap,
+      );
     };
 
     document.addEventListener('load', onLoad, true);
@@ -120,8 +137,8 @@ export function MediaReveal() {
     const hint = window.setTimeout(() => {
       document.querySelectorAll<HTMLImageElement>(SELECTOR).forEach((img) => {
         if (img.complete && img.naturalWidth > 0) return;
-        const frame = frameOf(img);
-        if (frame instanceof HTMLElement) frame.dataset['slow'] = '';
+        const ds = frameDatasetOf(img);
+        if (ds && !('failed' in ds)) ds['slow'] = '';
       });
     }, SLOW_HINT_MS);
 
