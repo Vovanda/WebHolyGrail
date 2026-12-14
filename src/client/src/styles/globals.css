@@ -445,13 +445,13 @@
   }
 
   .side-panel--push {
-    /* На десктопе панель начинается ниже липкой шапки сайта (`z-40`), чтобы
-       шапка и плавающий бургер не перекрывали заголовок и крестик (1-в-1 слева и справа). */
-    top: var(--header-height);
+    /* Вровень с шапкой сайта от самого верха (top: 0, z-index: 45 выше Header z-40):
+       шапка панели и шапка сайта идут одной ровной линией без белой дыры сверху. */
+    top: 0;
     width: var(--side-panel-width);
     --side-panel-bg: var(--color-bg);
     background: var(--side-panel-bg);
-    z-index: 15;
+    z-index: 45;
     visibility: hidden;
     will-change: transform;
     transition:
