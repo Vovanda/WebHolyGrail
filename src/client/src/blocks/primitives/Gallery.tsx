@@ -102,7 +102,7 @@ export function Gallery({
     задаётся только там, где кадр стоит один в строке, - в виде «подряд».
   */
   const frame = (item: GalleryFrame, place: string, className?: string, aspect?: FrameAspect) => (
-    <figure className="m-0">
+    <figure className="m-0 flex h-full min-h-0 w-full flex-col items-center justify-center">
       {isRecording(item) ? (
         still(item, place, className, aspect)
       ) : (
@@ -116,17 +116,15 @@ export function Gallery({
         />
       )}
       {item.caption && (
-        <figcaption data-part="gallery-caption" className="mt-2 text-sm text-muted">
+        <figcaption data-part="gallery-caption" className="mt-2 w-full shrink-0 text-sm text-muted">
           {item.caption}
         </figcaption>
       )}
     </figure>
   );
 
-  return (
-    <section data-part="gallery">
-      {data.heading && <h2 className="mb-4 text-2xl font-semibold">{data.heading}</h2>}
-
+  const content = (
+    <div className={data.heading ? 'mt-8' : undefined}>
       {/*
         В плитке подпись лежит поверх кадра у нижнего края: ячейка держит форму
         и обрезает всё лишнее, поэтому под кадром для текста места нет.
@@ -166,10 +164,10 @@ export function Gallery({
         занимает треть экрана, а две трети пустуют.
       */}
       {view === 'carousel' && (
-        <CarouselDeck arrows dots gap="md" aspect="16 / 9">
+        <CarouselDeck mode="single" arrows dots gap="md" aspect="16 / 9" label={data.heading}>
           {items.map((item, index) => (
-            <CarouselItem key={index}>
-              {frame(item, PLACE.carousel, 'h-full w-full object-contain')}
+            <CarouselItem key={index} width="full">
+              {frame(item, PLACE.carousel, 'min-h-0 flex-1 w-full object-contain')}
             </CarouselItem>
           ))}
         </CarouselDeck>
@@ -190,6 +188,22 @@ export function Gallery({
           ))}
         </div>
       )}
+    </div>
+  );
+
+  return (
+    <section data-part="gallery" className="block-space">
+      <div className="mx-auto w-full max-w-wide px-6">
+        {data.heading && (
+          <h2
+            data-part="title"
+            className="font-display text-h3 font-semibold tracking-tight text-ink md:text-h2"
+          >
+            {data.heading}
+          </h2>
+        )}
+        {content}
+      </div>
     </section>
   );
 }

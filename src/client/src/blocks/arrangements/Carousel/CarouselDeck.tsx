@@ -355,7 +355,11 @@ export function CarouselDeck({
     >
       <div
         data-part="carousel-viewport"
-        className={cn('overflow-hidden', edge === 'gap' ? 'px-[var(--carousel-gap)]' : EDGE[edge])}
+        className={cn(
+          'overflow-hidden',
+          (height || (mode === 'single' && aspect)) && 'h-full',
+          edge === 'gap' ? 'px-[var(--carousel-gap)]' : EDGE[edge],
+        )}
         style={rounded ? { borderRadius: rounded } : undefined}
         ref={viewportRef}
         dir={reverse ? 'rtl' : undefined}
@@ -366,12 +370,16 @@ export function CarouselDeck({
           data-part="carousel-track"
           className={cn(
             'flex items-stretch',
+            (height || (mode === 'single' && aspect)) && 'min-h-0',
             // Зазор берётся из переменной, а не из класса: так его переопределяют
             // видом блока - той же строкой «свойство: значение», что и отступы.
             // Логические отступы: у зеркальной ленты зазор с той же стороны хода.
             '-ms-[var(--carousel-gap)] [&>*]:ps-[var(--carousel-gap)]',
           )}
-          style={{ ...(height ? { height } : {}), ...(aspect ? { aspectRatio: aspect } : {}) }}
+          style={{
+            ...(height ? { height } : {}),
+            ...(mode === 'single' && aspect ? { aspectRatio: aspect } : {}),
+          }}
           role="group"
           aria-roledescription="carousel"
           aria-label={label}
@@ -469,8 +477,11 @@ export function CarouselItem({
     и движок схлопывал бы положения - на глаз это читалось как дёрганье ленты
     влево-вправо на месте.
   */
-  const fixed =
-    width !== 'full' && width !== 'auto' ? `calc(${width} + var(--carousel-gap))` : undefined;
+  const trimmed = width.trim();
+  const isFull = trimmed === 'full';
+  const isAuto = !trimmed || trimmed === 'auto';
+  const clamped = trimmed.endsWith('%') ? `max(${trimmed}, min(14rem, 75vw))` : trimmed;
+  const fixed = !isFull && !isAuto ? `calc(${clamped} + var(--carousel-gap))` : undefined;
   return (
     <div
       data-part="carousel-item"
@@ -479,8 +490,8 @@ export function CarouselItem({
       className={cn(
         // Карточка занимает всю высоту ленты, а содержимое внутри тянется до
         // её низа: так у ряда ровный край независимо от длины подписей.
-        'flex min-w-0 shrink-0 grow-0 [&>*]:h-full [&>*]:w-full',
-        width === 'full' && 'basis-full',
+        'flex min-h-0 min-w-0 max-w-full shrink-0 grow-0 [&>*]:h-full [&>*]:min-h-0 [&>*]:w-full',
+        isFull && 'basis-full',
         className,
       )}
       style={fixed ? { flexBasis: fixed, width: fixed } : undefined}

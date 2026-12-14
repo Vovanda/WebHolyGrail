@@ -25,6 +25,20 @@ export const CarouselBlock: Block = {
       admin: { description: 'Лента показывает несколько карточек, кадр - по одному.' },
     },
     {
+      name: 'imageFit',
+      label: 'Картинки в карточках',
+      type: 'select',
+      defaultValue: 'contain',
+      options: [
+        { label: 'Вписать целиком (с центровкой по высоте)', value: 'contain' },
+        { label: 'Заполнить рамку (кроп)', value: 'cover' },
+      ],
+      admin: {
+        description:
+          'Целиком — кадр не обрезается и центрируется по высоте в рамке карточки. Кроп — заполняет рамку с подрезкой.',
+      },
+    },
+    {
       name: 'sourceKind',
       label: 'Откуда брать',
       type: 'select',
@@ -74,6 +88,35 @@ export const CarouselBlock: Block = {
       admin: { condition: (_, siblings) => siblings?.sourceKind === 'manual' },
       fields: [
         { name: 'image', label: 'Картинка', type: 'upload', relationTo: 'media' },
+        {
+          name: 'imageFit',
+          label: 'Показ картинки',
+          type: 'select',
+          defaultValue: 'inherit',
+          options: [
+            { label: 'Как у всей карусели', value: 'inherit' },
+            { label: 'Вписать целиком', value: 'contain' },
+            { label: 'Кропнуть по рамке', value: 'cover' },
+          ],
+        },
+        {
+          name: 'cropFocus',
+          label: 'Точка кропа',
+          type: 'select',
+          defaultValue: 'auto',
+          options: [
+            { label: 'Как у файла в медиатеке', value: 'auto' },
+            { label: 'По центру', value: 'center' },
+            { label: 'Верх кадра', value: 'top' },
+            { label: 'Низ кадра', value: 'bottom' },
+            { label: 'Левый край', value: 'left' },
+            { label: 'Правый край', value: 'right' },
+          ],
+          admin: {
+            condition: (_, siblings) => siblings?.imageFit !== 'contain',
+            description: 'Какую часть снимка держать в центре при обрезке карточкой.',
+          },
+        },
         { name: 'title', label: 'Подпись', type: 'text' },
         { name: 'text', label: 'Пояснение', type: 'textarea' },
         { name: 'href', label: 'Куда ведёт', type: 'text' },
@@ -101,13 +144,20 @@ export const CarouselBlock: Block = {
           name: 'cardWidth',
           label: 'Ширина карточки',
           type: 'text',
-          admin: { description: 'Например 16rem или 70%. Пусто - по содержимому.' },
+          admin: {
+            condition: (_, siblings) => siblings?.mode !== 'single',
+            description:
+              'Только для ленты карточек, например 16rem или 70%. Пусто — 18rem по умолчанию.',
+          },
         },
         {
           name: 'aspect',
           label: 'Пропорции кадра',
           type: 'text',
-          admin: { description: 'Например 16 / 9. Пусто - по содержимому.' },
+          admin: {
+            description:
+              'Например 16 / 9 или 4:3. Пусто — по снимку при вписывании целиком (для кропа — 16 / 9).',
+          },
         },
       ],
     },

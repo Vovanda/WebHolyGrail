@@ -51,14 +51,44 @@ describe('CarouselDeck', () => {
     expect(html).toContain('aria-roledescription="carousel"');
   });
 
-  it('высота секции задаётся снаружи', () => {
+  it('высота секции доходит до вьюпорта и дорожки', () => {
     const html = renderToStaticMarkup(<CarouselDeck height="18rem">{cards(2)}</CarouselDeck>);
     expect(html).toContain('height:18rem');
+    expect(html).toContain('data-part="carousel-viewport" class="overflow-hidden h-full');
+    expect(html).toContain('min-h-0');
   });
 
-  it('пропорции кадра работают вместо высоты', () => {
-    const html = renderToStaticMarkup(<CarouselDeck aspect="16 / 9">{cards(2)}</CarouselDeck>);
-    expect(html).toContain('aspect-ratio:16 / 9');
+  it('пропорции кадра применяются к дорожке только в одиночном режиме', () => {
+    const single = renderToStaticMarkup(
+      <CarouselDeck mode="single" aspect="16 / 9">
+        {cards(2)}
+      </CarouselDeck>,
+    );
+    expect(single).toContain('aspect-ratio:16 / 9');
+
+    const row = renderToStaticMarkup(<CarouselDeck aspect="16 / 9">{cards(2)}</CarouselDeck>);
+    expect(row).not.toContain('aspect-ratio:16 / 9');
+  });
+
+  it('пустая и процентная ширина карточки не ломают сетку ленты', () => {
+    const empty = renderToStaticMarkup(
+      <CarouselDeck>
+        <CarouselItem width="">
+          <article>Пусто</article>
+        </CarouselItem>
+      </CarouselDeck>,
+    );
+    expect(empty).not.toContain('calc( +');
+
+    const pct = renderToStaticMarkup(
+      <CarouselDeck>
+        <CarouselItem width="38%">
+          <article>Процент</article>
+        </CarouselItem>
+      </CarouselDeck>,
+    );
+    expect(pct).toContain('max(38%, min(14rem, 75vw))');
+    expect(pct).toContain('max-w-full');
   });
 
   it('зазор несёт сама карточка, а не промежуток между соседями', () => {

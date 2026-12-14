@@ -254,7 +254,7 @@ function renderBlock(node: LexNode, key: number, settings?: SiteSettings): React
   }
 
   return (
-    <div key={key} className="flow-wide my-6 [&>section]:py-0">
+    <div key={key} className="flow-wide my-6 [&>section]:py-0 [&>section>div]:px-0">
       {renderBlockNode({ blockType, id: String(key), data: fields } as BlockNode, settings)}
     </div>
   );

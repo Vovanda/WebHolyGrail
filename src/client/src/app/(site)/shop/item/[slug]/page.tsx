@@ -86,9 +86,9 @@ export default async function OfferPage({ params }: { params: Promise<Params> })
   return (
     <section className="block-space bg-bg">
       <div className="mx-auto max-w-wide px-4 md:px-6">
-        <ShopTopBar tree={place?.tree ?? []} current={(place?.path ?? []).map((s) => s.slug)} />
         <Breadcrumbs items={crumbs} copyLink />
-        <h1 className="font-display text-2xl font-semibold leading-tight text-ink md:text-3xl">
+        <ShopTopBar tree={place?.tree ?? []} current={(place?.path ?? []).map((s) => s.slug)} />
+        <h1 className="mt-4 font-display text-2xl font-semibold leading-tight text-ink md:text-3xl">
           {offer.title}
         </h1>
         {offer.sku && (

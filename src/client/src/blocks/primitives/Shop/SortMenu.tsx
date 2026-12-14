@@ -22,6 +22,7 @@ export function SortMenu({ place, sort }: { readonly place: FilterPlace; readonl
             <Link
               href={placeHref({ ...place, sort: option.key }, place.state)}
               scroll={false}
+              prefetch={false}
               rel="nofollow"
               data-part="sort-option"
               aria-current={option.key === sort ? 'true' : undefined}

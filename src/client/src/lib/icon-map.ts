@@ -41,6 +41,14 @@ import {
   Footprints,
   Timer,
   Key,
+  Award,
+  Layers,
+  LayoutGrid,
+  Shield,
+  ShoppingBag,
+  Sliders,
+  Video,
+  Wind,
 } from 'lucide-react';
 
 /**
@@ -111,7 +119,66 @@ export const ICON_MAP: Record<string, LucideIcon> = {
   '❤️': HeartPulse,
   '👟': Footprints,
   '⏱️': Timer,
+  // Имена Lucide (camelCase / PascalCase / kebab-case) — если редактор ввёл имя иконки текстом
+  award: Award,
+  bike: Bike,
+  bookopen: BookOpen,
+  box: Box,
+  briefcase: Briefcase,
+  calendar: Calendar,
+  checkcircle2: CheckCircle2,
+  clock: Clock,
+  cloud: Cloud,
+  code2: Code2,
+  database: Database,
+  dumbbell: Dumbbell,
+  filetext: FileText,
+  flaskconical: FlaskConical,
+  folder: Folder,
+  footprints: Footprints,
+  globe: Globe,
+  heartpulse: HeartPulse,
+  helpcircle: HelpCircle,
+  home: Home,
+  idcard: IdCard,
+  key: Key,
+  layers: Layers,
+  layoutgrid: LayoutGrid,
+  lightbulb: Lightbulb,
+  lock: Lock,
+  messagecirclequestion: MessageCircleQuestion,
+  palette: Palette,
+  pawprint: PawPrint,
+  puzzle: Puzzle,
+  rocket: Rocket,
+  salad: Salad,
+  settings: Settings,
+  shield: Shield,
+  shieldcheck: ShieldCheck,
+  shoppingbag: ShoppingBag,
+  sliders: Sliders,
+  sparkles: Sparkles,
+  square: Square,
+  star: Star,
+  target: Target,
+  timer: Timer,
+  trees: Trees,
+  trophy: Trophy,
+  users: Users,
+  video: Video,
+  wind: Wind,
+  wrench: Wrench,
+  zap: Zap,
 };
+
+/**
+ * Подобрать Lucide-иконку по emoji или строковому имени (без учёта регистра и разделителей).
+ */
+export function resolveIconComponent(raw: string): LucideIcon | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return ICON_MAP[trimmed] ?? ICON_MAP[trimmed.toLowerCase().replace(/[-_\s]/g, '')];
+}
 
 /**
  * Цвет «акцента» для chips/тегов с цветными квадратами.

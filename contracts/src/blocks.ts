@@ -72,6 +72,10 @@ export interface CarouselCard {
   readonly title?: string;
   readonly text?: string;
   readonly link?: LinkRef;
+  /** Переопределение способа показа картинки на уровне конкретной карточки. */
+  readonly imageFit?: 'inherit' | 'contain' | 'cover';
+  /** Точка кропа для карточки при режиме `cover`. */
+  readonly cropFocus?: 'auto' | 'center' | 'top' | 'bottom' | 'left' | 'right';
 }
 
 /**
@@ -105,6 +109,8 @@ export interface CarouselBlockData {
   readonly mode?: 'single' | 'row';
   readonly source?: BlockSource;
   readonly cards?: readonly CarouselCard[];
+  /** Как показывать картинки в карточках: целиком по центру или кроп по рамке. */
+  readonly imageFit?: 'contain' | 'cover';
   /** Стрелки по краям. */
   readonly arrows?: boolean;
   /** Точки под лентой. */

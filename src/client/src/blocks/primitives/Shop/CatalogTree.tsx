@@ -2,8 +2,10 @@
 
 import { CATALOG_HREF, type SectionNode } from 'contracts';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 import { SidePanel } from '../SidePanel';
+import { getDesktopCatalogOpen, isDesktopViewport, setDesktopCatalogOpen } from './panel-memory';
 
 /**
  * Панель «Каталог» справа: дерево разделов со счётом позиций.
@@ -12,6 +14,9 @@ import { SidePanel } from '../SidePanel';
  * Боковая панель сдвигает страницу (`SidePanel`, push), как фильтр слева -
  * фильтры слева, каталог справа. Ветки раскрываются на месте, путь до текущего
  * раздела раскрыт сразу, сам раздел отмечен. Переход по разделу - ссылка.
+ *
+ * На ПК панель не закрывается и не моргает при переключении разделов; на узком
+ * экране после выбора раздела она закрывается, чтобы показать товары.
  *
  * Части: `catalog-toggle` - кнопка, `catalog-tree` - дерево, `catalog-node` - раздел.
  */
@@ -23,14 +28,30 @@ export function CatalogTree({
   /** Путь до текущего раздела - раскрыт и отмечен. */
   readonly current?: readonly string[] | undefined;
 }) {
+  const [drawerOpen, setDrawerOpen] = useState(() => getDesktopCatalogOpen());
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/shop')) {
+        setDesktopCatalogOpen(false);
+      }
+    };
+  }, []);
   if (tree.length === 0) return null;
   const open = new Set(current ?? []);
   const here = current?.[current.length - 1];
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setDrawerOpen(nextOpen);
+    setDesktopCatalogOpen(nextOpen);
+  };
+
   return (
     <SidePanel
       side="right"
       width="min(22rem, 88vw)"
       title="Каталог"
+      open={drawerOpen}
+      onOpenChange={handleOpenChange}
       trigger={({ open: show, isOpen }) => (
         <button
           type="button"
@@ -53,7 +74,15 @@ export function CatalogTree({
         </button>
       )}
     >
-      <nav data-part="catalog-tree" aria-label="Разделы каталога">
+      <nav
+        data-part="catalog-tree"
+        aria-label="Разделы каталога"
+        onClick={(e) => {
+          if ((e.target as Element).closest('a[href]') && !isDesktopViewport()) {
+            handleOpenChange(false);
+          }
+        }}
+      >
         <Nodes nodes={tree} open={open} here={here} depth={0} />
       </nav>
     </SidePanel>

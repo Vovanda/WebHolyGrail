@@ -41,6 +41,7 @@ export function ActiveFilters({ place }: { readonly place: FilterPlace }) {
   return (
     <ul
       data-part="active-filters"
+      data-side-panel-keep=""
       aria-label="Выбранные условия"
       className="flex flex-wrap items-center gap-2"
     >
@@ -49,6 +50,7 @@ export function ActiveFilters({ place }: { readonly place: FilterPlace }) {
           <Link
             href={placeHref(place, pill.next)}
             scroll={false}
+            prefetch={false}
             rel="nofollow"
             data-part="active-filter"
             aria-label={`Снять условие: ${pill.label}`}
@@ -65,6 +67,7 @@ export function ActiveFilters({ place }: { readonly place: FilterPlace }) {
         <Link
           href={placeHref(place, {})}
           scroll={false}
+          prefetch={false}
           data-part="active-reset"
           className="min-h-8 px-2 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
         >

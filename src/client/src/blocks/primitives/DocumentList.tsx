@@ -116,7 +116,7 @@ export function DocumentList({
                   media={preview}
                   place="(max-width: 768px) 50vw, 300px"
                   alt=""
-                  className="aspect-[3/4] w-full border-b border-border object-cover object-top"
+                  className="aspect-[3/4] w-full border-b border-border bg-surface object-cover object-top dark:brightness-90"
                   /* Плитка ведёт к самому файлу: открывать превью крупно незачем. */
                   zoom={false}
                 />

@@ -201,4 +201,53 @@ describe('показ ступенями', () => {
     expect(tag).toContain('aspect-ratio:9 / 16');
     expect(tag).toContain('object-fit:cover');
   });
+
+  it('fit="contain" сохраняет центровку даже при заданной пропорции и точке фокуса', () => {
+    const withBlur = renderToStaticMarkup(
+      <MediaImage
+        media={
+          { ...photo, blurData: 'data:image/webp;base64,AA', focalX: 15, focalY: 85 } as MediaDoc
+        }
+        aspect={{ width: 16, height: 9 }}
+        fit="contain"
+      />,
+    );
+    expect(tagOf(withBlur, 'data-part="media-image"')).toContain('object-contain');
+    expect(tagOf(withBlur, 'data-part="media-image"')).toContain('object-center');
+    expect(tagOf(withBlur, 'data-part="media-image"')).not.toContain('15% 85%');
+    expect(tagOf(withBlur, 'data-part="media-image-blur"')).toContain('background-size:contain');
+    expect(tagOf(withBlur, 'data-part="media-image-blur"')).toContain('background-position:center');
+    expect(tagOf(withBlur, 'data-part="media-image-frame"')).toContain(
+      'data-[ready]:bg-transparent',
+    );
+
+    const bareContain = tagOf(
+      renderToStaticMarkup(
+        <MediaImage
+          media={{ ...bare, focalX: 15, focalY: 85 } as MediaDoc}
+          aspect={{ width: 16, height: 9 }}
+          fit="contain"
+        />,
+      ),
+      'data-part="media-image"',
+    );
+    expect(bareContain).toContain('aspect-ratio:16 / 9');
+    expect(bareContain).toContain('object-fit:contain');
+    expect(bareContain).not.toContain('15% 85%');
+  });
+
+  it('явный focus переопределяет точку фокуса медиатеки при fit="cover"', () => {
+    const html = renderToStaticMarkup(
+      <MediaImage
+        media={
+          { ...photo, blurData: 'data:image/webp;base64,AA', focalX: 10, focalY: 10 } as MediaDoc
+        }
+        aspect={{ width: 3, height: 2 }}
+        fit="cover"
+        focus="50% 0%"
+      />,
+    );
+    expect(tagOf(html, 'data-part="media-image"')).toContain('object-position:50% 0%');
+    expect(tagOf(html, 'data-part="media-image-blur"')).toContain('background-position:50% 0%');
+  });
 });

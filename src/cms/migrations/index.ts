@@ -88,6 +88,7 @@ import * as migration_20261023_183057_catalog_quick_filter from './20261023_1830
 import * as migration_20261023_190707_offer_search_words from './20261023_190707_offer_search_words';
 import * as migration_20261023_192508_search_misses from './20261023_192508_search_misses';
 import * as migration_20261023_200616_catalog_section_tree from './20261023_200616_catalog_section_tree';
+import * as migration_20261211_162908_carousel_card_crop from './20261211_162908_carousel_card_crop';
 
 export const migrations = [
   {
@@ -539,5 +540,10 @@ export const migrations = [
     up: migration_20261023_200616_catalog_section_tree.up,
     down: migration_20261023_200616_catalog_section_tree.down,
     name: '20261023_200616_catalog_section_tree',
+  },
+  {
+    up: migration_20261211_162908_carousel_card_crop.up,
+    down: migration_20261211_162908_carousel_card_crop.down,
+    name: '20261211_162908_carousel_card_crop',
   },
 ];

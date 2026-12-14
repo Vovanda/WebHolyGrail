@@ -2,8 +2,15 @@ import type { BlockNode, CarouselBlockData, CarouselCard, MediaRef, SiteSettings
 
 import { CarouselDeck, CarouselItem } from '@/blocks/arrangements/Carousel';
 import { MediaImage } from '@/blocks/primitives/Media';
-import { cardPlace } from '@/lib/carousel';
+import {
+  cardPlace,
+  DEFAULT_CARD_ASPECT,
+  formatAspectCss,
+  parseAspect,
+  type CardAspect,
+} from '@/lib/carousel';
 import { getChannel, listArticles } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
 /**
  * Карусель как секция страницы.
@@ -31,6 +38,20 @@ export async function CarouselSection({ node }: CarouselSectionProps) {
 
   const autoplay = data.autoplaySeconds ? data.autoplaySeconds * 1000 : undefined;
   const place = cardPlace(data);
+  const parsedAspect = parseAspect(data.aspect);
+  const cardAspect = parsedAspect ?? DEFAULT_CARD_ASPECT;
+  const defaultFit = data.imageFit === 'cover' ? 'cover' : 'contain';
+  const deckAspect =
+    data.mode === 'single' && parsedAspect ? formatAspectCss(parsedAspect) : undefined;
+  const rawWidth = data.cardWidth?.trim();
+  const itemWidth =
+    data.mode === 'single'
+      ? 'full'
+      : rawWidth
+        ? rawWidth.endsWith('%') || /^(min|max|clamp)\(/.test(rawWidth)
+          ? rawWidth
+          : `min(${rawWidth}, 80vw)`
+        : 'min(18rem, 80vw)';
 
   return (
     <section className="block-space">
@@ -56,15 +77,18 @@ export async function CarouselSection({ node }: CarouselSectionProps) {
             dots={data.dots ?? false}
             loop={data.loop ?? false}
             autoplay={autoplay}
-            aspect={data.aspect}
+            aspect={deckAspect}
             label={data.heading}
           >
             {cards.map((card, index) => (
-              <CarouselItem
-                key={index}
-                width={data.mode === 'single' ? 'full' : (data.cardWidth ?? 'min(18rem, 80vw)')}
-              >
-                <CarouselCardView card={card} place={place} />
+              <CarouselItem key={index} width={itemWidth}>
+                <CarouselCardView
+                  card={card}
+                  place={place}
+                  aspect={cardAspect}
+                  defaultFit={defaultFit}
+                  deckFixedAspect={Boolean(deckAspect)}
+                />
               </CarouselItem>
             ))}
           </CarouselDeck>
@@ -146,7 +170,12 @@ async function collectCards(
  * и заметно это было только на живой странице - поля в базе на месте.
  */
 export function fromEditor(card: CarouselCard): CarouselCardView {
-  const raw = card as CarouselCard & { readonly href?: string; readonly linkLabel?: string };
+  const raw = card as CarouselCard & {
+    readonly href?: string;
+    readonly linkLabel?: string;
+    readonly imageFit?: 'inherit' | 'contain' | 'cover';
+    readonly cropFocus?: 'auto' | 'center' | 'top' | 'bottom' | 'left' | 'right';
+  };
   // Из админки приходит сам документ медиатеки, из кода - обёртка `ImageRef`
   // с ним внутри. Различить их проще по полю `media`: у документа его нет.
   const image = raw.image as unknown as
@@ -161,6 +190,8 @@ export function fromEditor(card: CarouselCard): CarouselCardView {
     ...(raw.title ? { title: raw.title } : {}),
     ...(raw.text ? { text: raw.text } : {}),
     ...(media ? { image: { media, ...(alt ? { alt } : {}) } } : {}),
+    ...(raw.imageFit ? { imageFit: raw.imageFit } : {}),
+    ...(raw.cropFocus ? { cropFocus: raw.cropFocus } : {}),
     ...(raw.link
       ? { link: raw.link }
       : raw.href
@@ -169,36 +200,84 @@ export function fromEditor(card: CarouselCard): CarouselCardView {
   };
 }
 
+const FOCUS_MAP: Record<string, string> = {
+  center: '50% 50%',
+  top: '50% 0%',
+  bottom: '50% 100%',
+  left: '0% 50%',
+  right: '100% 50%',
+};
+
 function CarouselCardView({
   card,
   place,
+  aspect,
+  defaultFit,
+  deckFixedAspect,
 }: {
   readonly card: CarouselCardView;
   readonly place: string;
+  readonly aspect: CardAspect;
+  readonly defaultFit: 'contain' | 'cover';
+  readonly deckFixedAspect: boolean;
 }) {
   const media = card.media ?? card.image?.media;
+  const hasText = Boolean(card.title || card.text);
+  const centered = Boolean(media) !== hasText;
+  const constrainInSingleDeck = deckFixedAspect && hasText;
+  const fit: 'contain' | 'cover' =
+    card.imageFit === 'cover' || card.imageFit === 'contain' ? card.imageFit : defaultFit;
+  const focus = card.cropFocus ? FOCUS_MAP[card.cropFocus] : undefined;
+
+  const mediaNode = media && (
+    <MediaImage
+      media={media}
+      place={place}
+      fit={fit}
+      focus={focus}
+      aspect={constrainInSingleDeck ? undefined : aspect}
+      alt={card.image?.alt ?? card.title ?? ''}
+      className={cn(
+        'w-full rounded-lg',
+        constrainInSingleDeck && 'h-full',
+        fit === 'cover' ? 'object-cover' : 'object-contain object-center',
+      )}
+      zoom={!card.link?.href}
+    />
+  );
+
   const body = (
     <>
-      {media && (
-        <MediaImage
-          media={media}
-          place={place}
-          alt={card.image?.alt ?? card.title ?? ''}
-          className="aspect-video w-full rounded-lg object-cover"
-          zoom={false}
-        />
-      )}
+      {mediaNode &&
+        (constrainInSingleDeck ? (
+          <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-lg">
+            {mediaNode}
+          </div>
+        ) : (
+          mediaNode
+        ))}
       {card.title && (
-        <p data-part="card-title" className="mt-3 text-body font-medium text-ink">
+        <p
+          data-part="card-title"
+          className={cn(mediaNode && 'mt-3', 'shrink-0 text-body font-medium text-ink')}
+        >
           {card.title}
         </p>
       )}
       {card.text && (
-        <p data-part="card-subtitle" className="mt-1 text-sm text-muted">
+        <p
+          data-part="card-subtitle"
+          className={cn((mediaNode || card.title) && 'mt-1', 'shrink-0 text-sm text-muted')}
+        >
           {card.text}
         </p>
       )}
     </>
+  );
+
+  const cardClass = cn(
+    'flex h-full min-h-0 flex-col rounded-xl border border-border bg-paper p-3',
+    centered && 'justify-center',
   );
 
   if (card.link?.href) {
@@ -207,7 +286,7 @@ function CarouselCardView({
         href={card.link.href}
         {...(card.link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
         data-part="card"
-        className="block rounded-xl border border-border bg-paper p-3 transition-colors hover:border-border-strong"
+        className={cn(cardClass, 'transition-colors hover:border-border-strong')}
       >
         {body}
       </a>
@@ -215,7 +294,7 @@ function CarouselCardView({
   }
 
   return (
-    <div data-part="card" className="rounded-xl border border-border bg-paper p-3">
+    <div data-part="card" className={cardClass}>
       {body}
     </div>
   );

@@ -6,6 +6,8 @@ import type { BlockNode, SiteSettings } from 'contracts';
 import { ContentFrame } from '@/layouts/ContentFrame';
 import { sortTimeline, type TimelineEntry, type TimelineSort } from '@/lib/timeline';
 
+import { Icon } from './Icon';
+
 /**
  * Timeline — вертикальный список истории / «нашего пути».
  *
@@ -95,10 +97,16 @@ export function Timeline({
                   "
                   style={{ boxShadow: '0 0 0 2px var(--color-border)' }}
                 />
-                <div className="flex items-baseline gap-3">
-                  <span className="emoji-fix w-6 text-lg shrink-0" aria-hidden>
-                    {entry.icon ?? ''}
-                  </span>
+                <div className="flex items-start gap-2.5">
+                  {entry.icon?.trim() ? (
+                    <Icon
+                      icon={entry.icon.trim()}
+                      label=""
+                      size={26}
+                      innerScale={0.8}
+                      className="mt-1 shrink-0"
+                    />
+                  ) : null}
                   <h3
                     data-part="entry-title"
                     className="font-display text-[28px] font-semibold tracking-[0.5px] leading-tight text-ink mb-1"

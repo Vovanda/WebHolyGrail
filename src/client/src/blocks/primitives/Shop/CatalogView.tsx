@@ -29,6 +29,7 @@ export function CatalogView({
   place,
   facets,
   result,
+  totalItems,
   empty,
   children,
 }: {
@@ -42,6 +43,8 @@ export function CatalogView({
     readonly shown: number;
     readonly sort: SortKey;
   } | null;
+  /** Общее число позиций на экране без flat-выдачи (на главном /shop). */
+  readonly totalItems?: number | undefined;
   /** Текст, когда позиций нет совсем, а не по условиям. */
   readonly empty?: string | undefined;
   readonly children: React.ReactNode;
@@ -52,15 +55,17 @@ export function CatalogView({
     <div className="mt-6 grid gap-4">
       <div
         data-part="catalog-bar"
+        data-side-panel-keep=""
         className="flex flex-col-reverse gap-3 border-b border-border pb-4 md:flex-row md:items-start md:gap-4"
       >
         {/* Переключатели переносятся строками; сортировка и счёт - справа, на узком экране строкой сверху. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_a]:whitespace-nowrap [&_summary]:whitespace-nowrap [&_button]:whitespace-nowrap">
           {facets.length > 0 && (
             <CatalogFilters
-              found={result?.total ?? 0}
+              found={result?.total ?? totalItems ?? null}
               selected={selected}
               resetHref={selected > 0 ? placeHref(place, {}) : null}
+              locationKey={placeHref(place, place.state)}
             >
               <FacetPanel place={place} facets={facets} />
             </CatalogFilters>
