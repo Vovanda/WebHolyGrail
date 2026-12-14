@@ -415,16 +415,9 @@
     );
   }
 
-  body:is([data-side-panel-left], [data-side-panel-right]) [data-site-shell] {
-    margin-left: var(--shell-shift);
-    margin-right: calc(-1 * var(--shell-shift));
-  }
-
   /*
-    Сдвинутый каркас выходит за край окна на величину сдвига. Влево браузер
-    такой вылет не прокручивает, вправо - прокручивает, и левая панель давала
-    горизонтальную полосу, а правая нет. Вылет обрезается с обеих сторон
-    одинаково; clip, а не hidden, - липкая шапка остаётся липкой.
+    Сдвинутый каркас выходит за край окна на величину сдвига. Вылет обрезается
+    с обеих сторон одинаково; clip, а не hidden, - липкая шапка остаётся липкой.
   */
   html:has(body:is([data-side-panel-left], [data-side-panel-right])),
   body:is([data-side-panel-left], [data-side-panel-right]) {
@@ -432,93 +425,55 @@
   }
 
   /*
-    Сдвиг сделан отступами, а не сдвигом слоя: сдвинутый слой отменяет липкость
-    внутри себя - шапка сайта отлипала и уезжала вверх вместе со страницей,
-    вместе с кнопкой меню. Отступы этого не делают.
+    GPU-сдвиг слотов через transform вместо margin-left/margin-right (эталон
+    dotskit.sawking.tech): ноль layout reflow, ноль сжатия сетки и карты на
+    кадрах анимации (60 FPS). Transform вешается на прямые слоты, а не на
+    родительский [data-site-shell], поэтому position: sticky у шапки работает.
   */
-  /*
-    Пока тянут край окна - никакого движения: величины считаются от ширины
-    окна, и переход заставлял бы страницу догонять курсор.
-  */
-  body[data-resizing] [data-site-shell],
+  [data-site-shell] > :is([data-slot='top'], [data-slot='center'], [data-slot='bottom']) {
+    transform: translateX(var(--shell-shift, 0px));
+    transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+    will-change: transform;
+  }
+
+  body[data-resizing]
+    [data-site-shell]
+    > :is([data-slot='top'], [data-slot='center'], [data-slot='bottom']),
   body[data-resizing] .side-panel--push,
   body[data-resizing] .action-button--floating {
     transition: none;
   }
 
-  [data-site-shell] {
-    transition:
-      margin-left var(--panel-motion-duration) var(--panel-motion-ease),
-      margin-right var(--panel-motion-duration) var(--panel-motion-ease);
-  }
-
-  /*
-    На мелком экране панель приходит от края окна и толкает страницу: панель
-    и содержимое едут одновременно, в одну сторону и с одной скоростью - как
-    сдвинутый лист бумаги. Выхода из-под края тут быть не может: свободного
-    поля сбоку нет вовсе.
-
-    Состояние описано здесь, а не классами на элементе: классы-утилиты лежат
-    слоем выше правил и перебивали бы их.
-  */
   .side-panel--push {
     /* На десктопе панель начинается ниже липкой шапки сайта (`z-40`), чтобы
        шапка и плавающий бургер не перекрывали заголовок и крестик (1-в-1 слева и справа). */
     top: var(--header-height);
     width: var(--side-panel-width);
-    /*
-      Заливка панели светлее подложки, на которой она лежит: раньше было
-      наоборот, и панель читалась серой плашкой сбоку. Берём цвет листа -
-      панель своих цветов не заводит и палитру не подменяет.
-    */
     --side-panel-bg: var(--color-bg);
     background: var(--side-panel-bg);
-    /* Между: ниже средней секции, но выше шапки и подвала. */
     z-index: 15;
-    /*
-      Закрытая панель ещё и снимается совсем: содержимое над ней местами
-      просвечивает - шапка сайта полупрозрачная, - и панель проступала сквозь
-      неё, хотя её никто не открывал. Видимость гаснет после того, как панель
-      уехала, иначе движения не будет видно.
-    */
     visibility: hidden;
-    /*
-      Движение у панели ровно одно - собственный выезд. Когда она вдобавок
-      переезжала вслед за краем секции, два движения складывались и панель
-      расходилась со страницей: содержимое додвигалось уже после неё.
-    */
+    will-change: transform;
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
-      left var(--panel-motion-duration) var(--panel-motion-ease),
-      right var(--panel-motion-duration) var(--panel-motion-ease),
       visibility 0s linear var(--panel-motion-duration);
   }
 
-  /*
-    Панель стоит у края средней секции: край считается от сдвига страницы,
-    поэтому где страница едет - панель идёт вместе с ней тем же движением,
-    и стыка между ними не видно.
-
-    Здесь описан случай без полей - окно по ширине равно самой секции.
-    Прятать панель некуда, поэтому закрытая ждёт за краем окна, а на открытии
-    они со страницей едут одним листом справа налево.
-  */
   .side-panel--push[data-side='right'] {
-    left: calc(50% + min(50vw, var(--container-wide) / 2) + var(--shell-shift));
+    left: calc(50% + min(50vw, var(--container-wide) / 2) + var(--shell-shift, 0px));
     right: auto;
     transform: translateX(0);
   }
 
-  /* Левая зеркально. */
   .side-panel--push[data-side='left'] {
-    right: calc(50% + min(50vw, var(--container-wide) / 2) - var(--shell-shift));
+    right: calc(50% + min(50vw, var(--container-wide) / 2) - var(--shell-shift, 0px));
     left: auto;
     transform: translateX(0);
   }
 
   /*
-    Как только сбоку появляется поле (1660px+ хватает на симметричный сдвиг),
-    закрытая панель прячется под лист целиком и при открытии выходит из-под его края.
+    На 1660px+ свободного поля хватает: лист стоит на месте (--shell-shift: 0px),
+    закрытая панель прячется под лист и плавно выходит на GPU из-под его края.
   */
   @media (min-width: 1660px) {
     .side-panel--push[data-side='right'] {
@@ -531,20 +486,10 @@
   }
 
   /*
-    На 1024..1659px (включая 1280px, где свободных полей недостаточно) страница
-    сужается полями, не выталкивая правую колонку и кнопку «Найти» за экран.
-    Правило стоит ПОСЛЕ базового .side-panel--push[data-side], чтобы перебить calc(50%+...).
+    На 1024..1659px панель выезжает от края окна на GPU, а слоты страницы
+    отъезжают на GPU на недостающую разницу (panelW - gutter) без сжатия ширины.
   */
   @media (min-width: 1024px) and (max-width: 1659px) {
-    body:is([data-side-panel-left], [data-side-panel-right]) {
-      --shell-shift: calc(var(--side-panel-left) - var(--side-panel-right));
-    }
-
-    body:is([data-side-panel-left], [data-side-panel-right]) [data-site-shell] {
-      margin-left: var(--side-panel-left);
-      margin-right: var(--side-panel-right);
-    }
-
     .side-panel--push[data-side='left'] {
       left: 0;
       right: auto;
@@ -559,17 +504,12 @@
   }
 
   /*
-    На телефонах и планшетах (< 1024px) панель выезжает слоем поверх страницы, а каркас
-    остаётся на всю ширину — иначе в 768px колонки сжимаются втрое, а в 360px scrollWidth > 360px.
+    На телефонах и планшетах (< 1024px) панель выезжает слоем поверх страницы
+    на GPU (z-55), каркас остаётся на месте.
   */
   @media (max-width: 1023px) {
     body:is([data-side-panel-left], [data-side-panel-right]) {
       --shell-shift: 0px;
-    }
-
-    body:is([data-side-panel-left], [data-side-panel-right]) [data-site-shell] {
-      margin-left: 0;
-      margin-right: 0;
     }
 
     .side-panel--push {
@@ -600,8 +540,6 @@
     visibility: visible;
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
-      left var(--panel-motion-duration) var(--panel-motion-ease),
-      right var(--panel-motion-duration) var(--panel-motion-ease),
       visibility 0s;
   }
 
