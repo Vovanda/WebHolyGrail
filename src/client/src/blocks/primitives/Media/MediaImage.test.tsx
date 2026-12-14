@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { MediaImage } from './MediaImage';
+import { applyMediaOutcome } from './MediaReveal';
 
 const photo = {
   id: '39',
@@ -249,5 +250,66 @@ describe('показ ступенями', () => {
     );
     expect(tagOf(html, 'data-part="media-image"')).toContain('object-position:50% 0%');
     expect(tagOf(html, 'data-part="media-image-blur"')).toContain('background-position:50% 0%');
+  });
+
+  it('при ошибке загрузки скрывает сломанный img, оставляя блур-заготовку и подпись', () => {
+    const html = renderToStaticMarkup(
+      <MediaImage media={{ ...photo, blurData: 'data:image/webp;base64,AAA' } as MediaDoc} />,
+    );
+    expect(tagOf(html, 'data-part="media-image"')).toContain('[[data-failed]_&amp;]:opacity-0');
+    expect(html).toContain('Кадр не догрузился');
+  });
+});
+
+describe('MediaReveal (applyMediaOutcome)', () => {
+  it('при error ставит data-failed и НЕ ставит data-ready, сохраняя блур под текстом', () => {
+    const img = {
+      complete: true,
+      naturalWidth: 0,
+      currentSrc: 'https://cdn.veo55.ru/photo.webp',
+      sizes: '400px',
+      dataset: { place: '768px' },
+    };
+    const frameDataset: Record<string, string | undefined> = { slow: '' };
+
+    applyMediaOutcome(img, frameDataset, 'error', 400, null);
+
+    expect(frameDataset['failed']).toBe('');
+    expect('slow' in frameDataset).toBe(false);
+    expect('ready' in frameDataset).toBe(false);
+  });
+
+  it('при монтировании помечает уже упавшую до гидрации картинку как data-failed', () => {
+    const img = {
+      complete: true,
+      naturalWidth: 0,
+      currentSrc: 'https://cdn.veo55.ru/broken.webp',
+      sizes: '100vw',
+      dataset: {},
+    };
+    const frameDataset: Record<string, string | undefined> = {};
+
+    applyMediaOutcome(img, frameDataset, 'init', 400, null);
+
+    expect(frameDataset['failed']).toBe('');
+    expect('ready' in frameDataset).toBe(false);
+  });
+
+  it('при успешном load гасит блур-заготовку и возвращает sizes из data-place', () => {
+    const img = {
+      complete: true,
+      naturalWidth: 400,
+      currentSrc: 'https://cdn.veo55.ru/ok-400.webp',
+      sizes: '400px',
+      dataset: { place: '(max-width: 768px) 100vw, 768px' },
+    };
+    const frameDataset: Record<string, string | undefined> = { slow: '' };
+
+    applyMediaOutcome(img, frameDataset, 'load', 400, null);
+
+    expect(frameDataset['ready']).toBe('fade');
+    expect('slow' in frameDataset).toBe(false);
+    expect('failed' in frameDataset).toBe(false);
+    expect(img.sizes).toBe('(max-width: 768px) 100vw, 768px');
   });
 });
