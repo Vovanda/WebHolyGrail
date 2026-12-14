@@ -64,14 +64,12 @@ export function ShopSearchBar({
           onKeyDown={(e) => {
             if (e.key === 'Escape') setOpen(false);
           }}
-          placeholder={
-            inSection && scope ? `Поиск в разделе «${scope.title}»` : 'Поиск по магазину'
-          }
+          placeholder={inSection && scope ? 'Поиск в разделе' : 'Поиск по магазину'}
           aria-label="Поиск по магазину"
           aria-controls={LIST_ID}
           aria-expanded={open && found !== null}
           autoComplete="off"
-          className={`min-h-12 w-full rounded-lg border border-border-strong bg-bg pr-28 text-ink outline-none placeholder:text-muted focus:border-accent ${
+          className={`min-h-12 w-full rounded-lg border border-border-strong bg-bg pr-24 text-ink outline-none placeholder:text-muted focus:border-accent ${
             inSection && scope ? 'pl-4 md:pl-48' : 'pl-4'
           }`}
         />

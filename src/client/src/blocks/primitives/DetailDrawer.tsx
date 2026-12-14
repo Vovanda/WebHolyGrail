@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 
+import { SidePanel } from './SidePanel';
+
 /**
  * DetailDrawer — выезжающая слева панель «карточка детали» (item / щенок /
  * помёт). Модалка-overlay не центральная: симметрично NavDrawer (справа).
@@ -25,18 +27,22 @@ export interface DetailDrawerProps {
   readonly slug: string;
   /** Контент внутри. */
   readonly children: React.ReactNode;
-  /** Класс на сам drawer (по умолчанию 380px). */
+  /** Класс на сам drawer (по умолчанию 440px). */
   readonly className?: string;
+  /** Заголовок шапки сдвигающей боковой панели (`placement = 'left' | 'right'`). */
+  readonly title?: string;
+  /** Ширина сдвигающей боковой панели (по умолчанию `min(27.5rem, 90vw)`). */
+  readonly width?: string;
   /**
    * Где показать окно.
    *
    * @remarks
-   * `left` — панель на всю высоту: для длинного содержимого, когда полезно
-   * видеть список за ней. `center` — диалог посередине: для короткого, где
-   * нужно решение, например ввода кода. На узком экране разница исчезает,
-   * окно всё равно занимает почти всё место.
+   * `left` / `right` — сдвигающая боковая панель (`SidePanel`): на ПК страница
+   * отъезжает рядом, без затемнения, позволяя кликать по другим ссылкам и
+   * обновлять содержимое на лету; на узком экране (< 1024px) работает как overlay.
+   * `center` — диалог посередине с backdrop: для коротких действий (ввод кода).
    */
-  readonly placement?: 'left' | 'center';
+  readonly placement?: 'left' | 'right' | 'center';
 }
 
 function parseHash(): string | null {
@@ -100,7 +106,14 @@ export function closeDetail(): void {
   }
 }
 
-export function DetailDrawer({ slug, children, className, placement = 'left' }: DetailDrawerProps) {
+export function DetailDrawer({
+  slug,
+  children,
+  className,
+  title,
+  width = 'min(27.5rem, 90vw)',
+  placement = 'left',
+}: DetailDrawerProps) {
   const [open, setOpen] = useState(false);
   /*
     Содержимое остаётся на месте, пока окно растворяется. Снималось оно сразу
@@ -109,25 +122,29 @@ export function DetailDrawer({ slug, children, className, placement = 'left' }: 
     и без движения.
   */
   const [leaving, setLeaving] = useState(false);
+  const isSide = placement !== 'center';
 
-  // Окно закрылось - содержимое живёт до конца растворения, потом снимается.
+  // Окно закрылось - содержимое живёт до конца анимации, потом снимается.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !open) setLeaving(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (wasOpen.current && !open) {
+      setLeaving(true);
+      if (isSide) {
+        timer = setTimeout(() => setLeaving(false), 260);
+      }
+    }
     if (open) setLeaving(false);
     wasOpen.current = open;
-  }, [open]);
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [open, isSide]);
 
   const close = useCallback(() => {
     if (!open) return;
     setOpen(false);
-    try {
-      if (window.location.hash.startsWith('#d=')) {
-        window.history.back();
-      }
-    } catch {
-      /* */
-    }
+    closeDetail();
   }, [open]);
 
   useEffect(() => {
@@ -159,25 +176,42 @@ export function DetailDrawer({ slug, children, className, placement = 'left' }: 
     };
   }, [slug]);
 
-  // Esc to close.
+  // Esc to close (для центрального диалога; у SidePanel свой слушатель Esc).
   useEffect(() => {
-    if (!open) return;
+    if (!open || isSide) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') close();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, close]);
+  }, [open, isSide, close]);
 
-  // Lock body scroll while open.
+  // Lock body scroll only for center modal; side push panel keeps page scrollable.
   useEffect(() => {
-    if (!open) return;
+    if (!open || isSide) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [open]);
+  }, [open, isSide]);
+
+  if (isSide) {
+    return (
+      <SidePanel
+        side={placement}
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+        width={width}
+        title={title ?? 'Подробности'}
+        {...(className ? { className } : {})}
+      >
+        {(open || leaving) && children}
+      </SidePanel>
+    );
+  }
 
   return (
     <>

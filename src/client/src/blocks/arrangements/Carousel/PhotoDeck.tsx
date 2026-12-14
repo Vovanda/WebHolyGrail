@@ -182,7 +182,8 @@ function Frame({
     процент от неё не считается - без явного предела вертикальный снимок
     уходил бы за нижний край экрана.
   */
-  const filled = 'relative block select-none object-contain h-full w-full';
+  const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain object-center';
+  const filled = cn('relative block select-none h-full w-full', fitClass);
 
   /*
     Из медиатеки кадр приходит рамкой кубика: своей ширины у неё нет, и
@@ -191,10 +192,13 @@ function Frame({
     У голого адреса такой переменной нет, зато пропорция есть у самой картинки:
     она и сужается под потолок.
   */
-  const framed = full ? filled : 'relative block select-none object-contain media-single';
+  const framed = full ? filled : cn('relative block select-none media-single', fitClass);
   const bare = full
     ? filled
-    : 'relative block select-none object-contain mx-auto w-auto max-w-full max-h-[var(--media-single-max-h)]';
+    : cn(
+        'relative block select-none mx-auto w-auto max-w-full max-h-[var(--media-single-max-h)]',
+        fitClass,
+      );
 
   const picture = slide.media ? (
     <MediaImage
@@ -226,7 +230,7 @@ function Frame({
       aria-label={slide.alt ? `Увеличить: ${slide.alt}` : 'Увеличить снимок'}
       className={cn(
         'm-0 block w-full cursor-zoom-in border-0 bg-transparent p-0',
-        full && 'h-full',
+        full && 'flex h-full min-h-0 items-center justify-center',
       )}
     >
       {picture}

@@ -1,5 +1,8 @@
 import Link from 'next/link';
 
+import { breadcrumbJsonLd } from '@/lib/seo';
+import { jsonLd } from '@/lib/seo/json-ld';
+
 import { CopyLinkButton } from './CopyLinkButton';
 
 /**
@@ -29,10 +32,13 @@ export interface Crumb {
 export function Breadcrumbs({
   items,
   copyLink = false,
+  currentPath,
 }: {
   readonly items: readonly Crumb[];
   /** Кнопка «скопировать ссылку» справа от пути. */
   readonly copyLink?: boolean;
+  /** Канонический путь страницы: добавляет `BreadcrumbList` JSON-LD. */
+  readonly currentPath?: string | undefined;
 }) {
   if (items.length === 0) return null;
 
@@ -41,32 +47,67 @@ export function Breadcrumbs({
       aria-label="Хлебные крошки"
       className="flex items-center justify-between gap-3 py-4 text-sm text-muted"
     >
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <ol className="flex min-w-0 flex-nowrap items-center gap-x-2 overflow-hidden sm:flex-wrap sm:gap-y-1 sm:overflow-visible">
         {items.map((item, index) => {
           const last = index === items.length - 1;
+          const middle = index > 0 && !last;
           return (
-            <li key={`${item.label}-${index}`} className="flex items-center gap-2">
+            <li
+              key={`${item.label}-${index}`}
+              className={
+                last
+                  ? 'flex min-w-0 items-center gap-2'
+                  : 'flex min-w-0 shrink-0 items-center gap-2'
+              }
+            >
               {item.href && !last ? (
                 <Link
                   href={item.href}
-                  className="hover:text-ink hover:underline underline-offset-2"
+                  className={
+                    middle
+                      ? 'max-w-[10rem] truncate hover:text-ink hover:underline underline-offset-2 sm:max-w-none sm:whitespace-nowrap'
+                      : 'whitespace-nowrap hover:text-ink hover:underline underline-offset-2'
+                  }
                 >
                   {item.label}
                 </Link>
               ) : (
                 <span
-                  className={last ? 'text-ink' : undefined}
+                  className={
+                    last
+                      ? 'truncate text-ink sm:whitespace-normal sm:overflow-visible'
+                      : 'whitespace-nowrap'
+                  }
                   aria-current={last ? 'page' : undefined}
                 >
                   {item.label}
                 </span>
               )}
-              {!last && <span aria-hidden="true">/</span>}
+              {!last && (
+                <span aria-hidden="true" className="shrink-0">
+                  /
+                </span>
+              )}
             </li>
           );
         })}
       </ol>
       {copyLink && <CopyLinkButton />}
+      {currentPath && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: jsonLd(
+              breadcrumbJsonLd(
+                items.map((item) => ({
+                  name: item.label,
+                  url: item.href ?? currentPath,
+                })),
+              ),
+            ),
+          }}
+        />
+      )}
     </nav>
   );
 }

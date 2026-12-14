@@ -24,7 +24,7 @@ export function ShopTopBar({
   readonly current?: readonly string[] | undefined;
 }) {
   return (
-    <div data-part="shop-top" className="flex items-start gap-2">
+    <div data-part="shop-top" data-side-panel-keep="" className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
         <ShopSearchBar query={query ?? ''} scope={scope} />
       </div>

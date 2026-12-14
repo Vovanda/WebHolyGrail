@@ -26,7 +26,10 @@ export function AddFilter({
   const rest = facets.filter((f) => !quick.has(f.key));
   if (rest.length === 0) return null;
   return (
-    <Dropdown label="+ Свойство" className="[&_[data-part=dropdown-panel]]:w-72">
+    <Dropdown
+      label="+ Свойство"
+      className="[&_[data-part=dropdown-panel]]:w-72 [&_[data-part=dropdown-panel]]:max-w-[calc(100vw-2rem)]"
+    >
       <ul data-part="add-filter" className="grid">
         {rest.map((facet) => (
           <li key={facet.key} data-part="add-filter-item">

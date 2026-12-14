@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { COLOR_EMOJI_TOKEN, ICON_MAP } from '@/lib/icon-map';
+import { COLOR_EMOJI_TOKEN, resolveIconComponent } from '@/lib/icon-map';
 import { darkThemeIconUrl } from '@/lib/icon-url';
 
 /**
@@ -53,8 +53,9 @@ export function Icon({
   */
   const onDark = isUrl && background !== 'logo-plate' ? darkThemeIconUrl(icon) : null;
   const innerSize = Math.round(size * innerScale);
-  const LucideIcon = !isUrl ? ICON_MAP[icon] : undefined;
+  const LucideIcon = !isUrl ? resolveIconComponent(icon) : undefined;
   const colorClass = !isUrl ? COLOR_EMOJI_TOKEN[icon] : undefined;
+  const isUnknownAsciiIdentifier = !isUrl && !LucideIcon && /^[a-z0-9_-]{3,}$/i.test(icon.trim());
 
   const bgClass = {
     transparent: '',
@@ -74,12 +75,14 @@ export function Icon({
     none: '',
   }[rounded];
 
+  const innerInkClass = background === 'logo-plate' ? 'text-dark-block' : 'text-ink/85';
+
   return (
     <span
       role="img"
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center',
+        'inline-flex shrink-0 items-center justify-center overflow-hidden',
         bgClass,
         roundedClass,
         className,
@@ -109,22 +112,27 @@ export function Icon({
       ) : LucideIcon ? (
         <LucideIcon
           aria-hidden
-          className={cn('text-ink/85', colorClass)}
+          className={cn(innerInkClass, colorClass)}
           size={innerSize}
           strokeWidth={1.75}
         />
       ) : (
         <span
           aria-hidden="true"
-          className="flex items-center justify-center text-ink/85"
+          className={cn(
+            'flex items-center justify-center overflow-hidden select-none',
+            innerInkClass,
+          )}
           style={{
             width: innerSize,
             height: innerSize,
-            fontSize: innerSize,
+            fontSize: isUnknownAsciiIdentifier
+              ? Math.max(10, Math.round(innerSize * 0.55))
+              : innerSize,
             lineHeight: 1,
           }}
         >
-          {icon}
+          {isUnknownAsciiIdentifier ? icon.trim().slice(0, 2).toUpperCase() : icon}
         </span>
       )}
     </span>

@@ -58,7 +58,7 @@ export function Dropdown({
       <div
         data-part="dropdown-panel"
         className={cn(
-          'absolute top-full z-30 mt-1 max-h-[60vh] min-w-56 overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-lg',
+          'absolute top-full z-30 mt-1 max-h-[60vh] min-w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-lg',
           align === 'end' ? 'right-0' : 'left-0',
         )}
       >

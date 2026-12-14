@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 
 import { cn } from '@/lib/utils';
 
+let clientHydrated = false;
+
 /**
  * Боковая панель, которая сдвигает контент, а не перекрывает его.
  *
@@ -104,8 +106,13 @@ export function SidePanel({
     [open, outer, onOpenChange],
   );
   // Портал доступен только в браузере: на сервере узла body ещё нет.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  // После первой гидратации при мягком переходе между страницами магазина портал
+  // может монтироваться сразу, чтобы открытая панель не пропадала на кадр.
+  const [mounted, setMounted] = useState(() => clientHydrated);
+  useEffect(() => {
+    clientHydrated = true;
+    setMounted(true);
+  }, []);
 
   const close = useCallback(() => setOpen(false), [setOpen]);
 
@@ -173,15 +180,31 @@ export function SidePanel({
     движением. С общим признаком на обе стороны сдвиг менял знак и проходил
     через ноль - страница дёргалась к исходному месту и обратно.
   */
+  const openRef = useRef(open);
+  openRef.current = open;
+
   useEffect(() => {
     if (!open) return;
     const body = document.body;
-    const key = side === 'left' ? '--side-panel-left' : '--side-panel-right';
-    body.dataset[side === 'left' ? 'sidePanelLeft' : 'sidePanelRight'] = 'open';
-    body.style.setProperty(key, width);
+    const dataKey = side === 'left' ? 'sidePanelLeft' : 'sidePanelRight';
+    const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
+    body.dataset[dataKey] = 'open';
+    body.style.setProperty(cssKey, width);
     return () => {
-      delete body.dataset[side === 'left' ? 'sidePanelLeft' : 'sidePanelRight'];
-      body.style.removeProperty(key);
+      // Если пользователь закрыл панель (`openRef.current === false`), снимаем признак сразу,
+      // чтобы страница вернулась плавно вместе с панелью. Если компонент размонтировался
+      // при переходе на другой раздел, даём новой странице один кадр подхватить открытую панель.
+      if (!openRef.current) {
+        delete body.dataset[dataKey];
+        body.style.removeProperty(cssKey);
+        return;
+      }
+      requestAnimationFrame(() => {
+        if (!document.querySelector(`aside[data-side="${side}"][data-open="true"]`)) {
+          delete body.dataset[dataKey];
+          body.style.removeProperty(cssKey);
+        }
+      });
     };
   }, [open, side, width]);
 
@@ -226,10 +249,16 @@ export function SidePanel({
   useEffect(() => {
     if (!open) return;
     function onClick(event: MouseEvent) {
-      const target = event.target as Node | null;
+      const target = event.target as Element | null;
       if (!target) return;
       if (panelRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return;
+      // Клик по другой карточке (#d= / data-detail-dialog) обновляет содержимое
+      // открытой панели, а не закрывает её.
+      if (target.closest('[data-detail-dialog], a[href^="#d="]')) return;
+      // На широком экране быстрые фильтры, сброс и поиск относятся к той же работе,
+      // что и открытая панель — не захлопываем её при клике по ним.
+      if (window.innerWidth >= 1024 && target.closest('[data-side-panel-keep]')) return;
       setOpen(false);
     }
     document.addEventListener('click', onClick);

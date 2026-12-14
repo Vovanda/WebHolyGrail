@@ -111,18 +111,20 @@ export default async function VideoPage({
         Канал, плейлист, сама запись: пришедший по прямой ссылке иначе не
         понимает, где оказался и что рядом.
       */}
-      <div className="mx-auto max-w-wide px-4 pb-4 md:px-6 md:pb-6">
+      <div className="mx-auto max-w-wide px-4 md:px-6">
         <Breadcrumbs
           items={[
+            { label: 'Главная', href: '/' },
             { label: video.authorName ?? `@${channel}`, href: `/@${channel}` },
             ...(set ? [{ label: set.title, href: `/@${channel}/p/${set.code ?? setCode}` }] : []),
             { label: video.title },
           ]}
           copyLink
+          currentPath={`/@${channel}/v/${code}`}
         />
       </div>
 
-      <main className="mx-auto flex max-w-wide flex-col gap-8 px-4 pb-8 md:gap-10 md:px-6 md:pb-12">
+      <main className="mx-auto flex max-w-wide flex-col gap-8 px-4 pt-2 pb-8 md:gap-10 md:px-6 md:pt-4 md:pb-12">
         {playable && token ? (
           <VideoPlayer
             mini

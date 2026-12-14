@@ -33,6 +33,7 @@ export function MediaImage({
   zoom = true,
   fit = 'cover',
   aspect,
+  focus: focusOverride,
 }: {
   /** Документ медиатеки. Голый номер вместо документа рисовать нечем. */
   readonly media: MediaRef | null | undefined;
@@ -96,11 +97,14 @@ export function MediaImage({
    * его целиком. Форму выбирает место показа: кубик не знает, где стоит.
    */
   readonly aspect?: FrameAspect | undefined;
+  /** Явное смещение фокуса `object-position` / `background-position` поверх файла медиатеки. */
+  readonly focus?: string | undefined;
 }) {
   const frame = mediaFrame(media, aspect);
   if (!frame) return null;
   const doc = media as MediaDoc;
   const { src, srcSet, file, laneSet, blur: placeholder, focus, shape } = frame;
+  const effectiveFocus = focusOverride ?? focus;
   const text = alt ?? doc.alt ?? '';
   /*
     Пропорция кадра выставлена переменной на том элементе, что получает
@@ -114,9 +118,9 @@ export function MediaImage({
   const pictureStyle: CSSProperties = {
     ...(placeholder ? undefined : ratio),
     ...(!placeholder && aspect
-      ? { aspectRatio: `${aspect.width} / ${aspect.height}`, objectFit: 'cover' }
+      ? { aspectRatio: `${aspect.width} / ${aspect.height}`, objectFit: fit }
       : undefined),
-    ...(focus ? { objectPosition: focus } : undefined),
+    ...(fit === 'cover' && effectiveFocus ? { objectPosition: effectiveFocus } : undefined),
   };
 
   const picture = (
@@ -169,9 +173,9 @@ export function MediaImage({
             */
             cn(
               'absolute inset-0 h-full w-full [[data-failed]_&]:opacity-0',
-              fit === 'contain' && !aspect ? 'object-contain' : 'object-cover',
+              fit === 'contain' ? 'object-contain object-center' : 'object-cover',
             )
-          : cn('max-w-full', className),
+          : cn('max-w-full', fit === 'contain' && 'object-contain object-center', className),
         zoom && 'cursor-zoom-in',
       )}
     />
@@ -213,7 +217,11 @@ export function MediaImage({
         сквозь неё был бы виден фон страницы, и кадр моргал бы с белого в пятно.
         Тон берётся из темы, поэтому в тёмной он тоже уместен.
       */
-      className={cn('relative block overflow-hidden bg-surface', className)}
+      className={cn(
+        'relative block overflow-hidden bg-surface',
+        fit === 'contain' && 'data-[ready]:bg-transparent',
+        className,
+      )}
       style={shape ? { aspectRatio: `${shape.width} / ${shape.height}`, ...ratio } : undefined}
     >
       {/*
@@ -236,9 +244,9 @@ export function MediaImage({
         )}
         style={{
           backgroundImage: `url("${placeholder}")`,
-          backgroundSize: aspect ? 'cover' : fit,
+          backgroundSize: fit,
           // Заготовка подрезается там же, где снимок: иначе при подмене он прыгает.
-          backgroundPosition: focus ?? 'center',
+          backgroundPosition: fit === 'cover' ? (effectiveFocus ?? 'center') : 'center',
         }}
       />
       {opened}

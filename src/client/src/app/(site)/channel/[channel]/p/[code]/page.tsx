@@ -72,17 +72,19 @@ export default async function PlaylistPage({ params }: { params: Promise<Params>
   return (
     <>
       {/* Путь до плейлиста - в общей полосе страницы, как на /shop: в колонке с gap-8 крошки мерили отступы по-своему. */}
-      <div className="mx-auto max-w-wide px-4 pb-4 md:px-6 md:pb-6">
+      <div className="mx-auto max-w-wide px-4 md:px-6">
         <Breadcrumbs
           items={[
+            { label: 'Главная', href: '/' },
             { label: playlist.authorName ?? `@${channel}`, href: `/@${channel}` },
             { label: playlist.title },
           ]}
           copyLink
+          currentPath={`/@${channel}/p/${playlist.code ?? code}`}
         />
       </div>
 
-      <main className="mx-auto flex max-w-wide flex-col gap-8 px-4 pb-8 md:gap-10 md:px-6 md:pb-12">
+      <main className="mx-auto flex max-w-wide flex-col gap-8 px-4 pt-2 pb-8 md:gap-10 md:px-6 md:pt-4 md:pb-12">
         {/*
         Обложка - фон заголовка, а не картинка над ним: полосой сверху она
         только отодвигала название вниз и ничего не говорила. Название, канал

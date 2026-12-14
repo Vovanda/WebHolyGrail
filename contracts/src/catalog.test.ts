@@ -63,6 +63,12 @@ describe('состояние фильтра в адресе', () => {
     expect(readFilter({ thickness: '..2' }, CHARS)).toEqual({ thickness: { max: 2 } });
   });
 
+  it('перевёрнутые границы диапазона в адресе выравниваются от меньшего к большему', () => {
+    expect(readFilter({ thickness: '2..1.2' }, CHARS)).toEqual({
+      thickness: { min: 1.2, max: 2 },
+    });
+  });
+
   it('переключение значения добавляет и снимает, пустой выбор уходит из адреса', () => {
     const one = toggleValue({}, 'material', 'ПВХ');
     expect(one).toEqual({ material: { values: ['ПВХ'] } });

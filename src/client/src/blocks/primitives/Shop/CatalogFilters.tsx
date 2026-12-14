@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { SidePanel } from '../SidePanel';
+import { getDesktopFiltersOpen, setDesktopFiltersOpen } from './panel-memory';
 import { primaryButton } from './ui';
 
 /** Панель была открыта перед переходом: фильтр работает ссылками, и страница перезагружается. */
@@ -26,27 +28,63 @@ export function CatalogFilters({
   found,
   selected,
   resetHref,
+  locationKey,
   children,
 }: {
-  readonly found: number;
+  readonly found: number | null;
   /** Сколько условий выбрано - число на кнопке. */
   readonly selected: number;
   /** Адрес без условий фильтра; пусто - сбрасывать нечего. */
   readonly resetHref: string | null;
+  /** Канонический адрес выдачи — чтобы сбрасывать REOPEN после мягкой навигации. */
+  readonly locationKey?: string | undefined;
   readonly children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => getDesktopFiltersOpen());
+
+  const clearReopen = () => {
+    try {
+      window.sessionStorage.removeItem(REOPEN);
+    } catch {
+      // Хранилище недоступно.
+    }
+  };
 
   useEffect(() => {
     try {
-      if (window.sessionStorage.getItem(REOPEN)) setOpen(true);
+      if (window.sessionStorage.getItem(REOPEN)) {
+        setOpen(true);
+        setDesktopFiltersOpen(true);
+      }
       window.sessionStorage.removeItem(REOPEN);
     } catch {
       // Хранилище недоступно - панель просто не откроется сама после выбора.
     }
   }, []);
 
-  // Выбор внутри панели уводит на новый адрес: запоминаем, что её надо открыть снова.
+  // Если переход случился мягко внутри Next.js без перезагрузки страницы,
+  // временный флаг повторного открытия больше не нужен и не должен всплывать
+  // после закрытия панели.
+  useEffect(() => {
+    clearReopen();
+  }, [locationKey, found, selected]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/shop')) {
+        setDesktopFiltersOpen(false);
+      }
+    };
+  }, []);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    setDesktopFiltersOpen(nextOpen);
+    if (!nextOpen) clearReopen();
+  };
+
+  // Выбор внутри панели уводит на новый адрес: запоминаем, что её надо открыть снова
+  // при полной перезагрузке (без JS), но только пока панель реально открыта.
   const remember = (event: React.SyntheticEvent) => {
     const target = event.target as HTMLElement;
     if (event.type === 'submit' || target.closest('a[href]')) {
@@ -58,13 +96,16 @@ export function CatalogFilters({
     }
   };
 
+  const neutralButton =
+    'inline-flex items-center justify-center rounded-md border border-border-strong bg-surface px-5 py-2.5 font-medium text-ink transition-colors hover:bg-surface-hover';
+
   return (
     <SidePanel
       side="left"
       width="min(22rem, 88vw)"
       title="Все фильтры"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={handleOpenChange}
       trigger={({ open: show, isOpen }) => (
         <button
           type="button"
@@ -100,23 +141,25 @@ export function CatalogFilters({
       <div data-part="filter" onClickCapture={remember} onSubmitCapture={remember}>
         {children}
       </div>
-      <div className="sticky bottom-0 -mx-4 mt-6 flex items-center gap-3 border-t border-border bg-[inherit] px-4 py-3">
+      <div className="sticky bottom-0 z-[1] -mx-4 mt-6 flex items-center gap-3 border-t border-border bg-[var(--side-panel-bg,var(--color-bg))] px-4 py-3">
         {resetHref && (
-          <a
+          <Link
             href={resetHref}
+            scroll={false}
+            prefetch={false}
             onClick={remember}
             className="min-h-11 content-center px-2 text-sm text-muted transition-colors hover:text-ink"
           >
             Сбросить
-          </a>
+          </Link>
         )}
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={() => handleOpenChange(false)}
           data-part="filter-show"
-          className={`${primaryButton} min-h-11 flex-1`}
+          className={`${found === 0 ? neutralButton : primaryButton} min-h-11 flex-1`}
         >
-          {found > 0 ? `Показать ${found}` : 'Ничего не найдено'}
+          {found === null ? 'Показать' : found > 0 ? `Показать ${found}` : 'Ничего не найдено'}
         </button>
       </div>
     </SidePanel>

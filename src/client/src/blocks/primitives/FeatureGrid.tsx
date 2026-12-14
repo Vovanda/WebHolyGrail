@@ -224,86 +224,92 @@ function FeatureCard({
   const images = imagesOf(item);
   const href = item.href?.trim();
 
-  const body = (
-    <>
-      {images.length > 0 ? (
-        <div data-part="card-media" className="-mx-5 -mt-5 mb-4">
-          <CardMedia
-            images={images}
-            place={CARD_PLACE}
-            alt={item.title}
-            ratio={ratio}
-            {...(item.details
-              ? { onPick: onOpen }
-              : href
-                ? { frameHref: href, frameExternal: isExternal(href) }
-                : {})}
+  const mediaEl =
+    images.length > 0 ? (
+      <div data-part="card-media" className="-mx-5 -mt-5">
+        <CardMedia
+          images={images}
+          place={CARD_PLACE}
+          alt={item.title}
+          ratio={ratio}
+          {...(item.details
+            ? { onPick: onOpen }
+            : href
+              ? { frameHref: href, frameExternal: isExternal(href) }
+              : {})}
+        />
+      </div>
+    ) : null;
+
+  const contentEl = (
+    /*
+      Содержимое стоит по середине оставшейся высоты: карточка, растянутая
+      раскладкой через два ряда, иначе держала бы текст у верхнего края,
+      а под ним зияла пустота. Картинка в эту группу не входит - она прижата
+      к верхнему краю карточки, иначе отошла бы от него.
+    */
+    <div
+      data-part="card-content"
+      className={cn('flex flex-1 flex-col justify-center', images.length > 0 ? 'pt-4' : '')}
+    >
+      {images.length === 0 && (
+        <div data-part="card-icon" className="mx-auto mb-3">
+          <Icon
+            icon={item.icon}
+            label={item.title}
+            size={48}
+            background="accent-soft"
+            innerScale={0.55}
           />
         </div>
-      ) : null}
-      {/*
-        Содержимое стоит по середине оставшейся высоты: карточка, растянутая
-        раскладкой через два ряда, иначе держала бы текст у верхнего края,
-        а под ним зияла пустота. Картинка в эту группу не входит - она прижата
-        к верхнему краю карточки, иначе отошла бы от него.
-      */}
-      <div data-part="card-content" className="flex flex-1 flex-col justify-center">
-        {images.length === 0 && (
-          <div data-part="card-icon" className="mx-auto mb-3">
-            <Icon
-              icon={item.icon}
-              label={item.title}
-              size={48}
-              background="accent-soft"
-              innerScale={0.55}
-            />
-          </div>
-        )}
-        <div
-          data-part="card-title"
-          lang="ru"
-          /* Длинное название разрывается по слогам, а совсем длинное слово -
-           в любом месте: иначе «Металлоконструкции и перегородки» вылезали
-           за край карточки в ландшафте телефона. */
-          className="font-display font-semibold text-ink text-sm md:text-base hyphens-auto break-words"
-        >
-          {item.title}
-        </div>
-        {item.subtitle && (
-          <div data-part="card-subtitle" className="text-xs text-muted mt-1">
-            {item.subtitle}
-          </div>
-        )}
-        {item.description && (
-          <div data-part="card-body" className="text-xs text-muted/80 mt-2 leading-snug">
-            {item.description}
-          </div>
-        )}
+      )}
+      <div
+        data-part="card-title"
+        lang="ru"
+        /* Длинное название разрывается по слогам, а совсем длинное слово -
+         в любом месте: иначе «Металлоконструкции и перегородки» вылезали
+         за край карточки в ландшафте телефона. */
+        className="font-display font-semibold text-ink text-sm md:text-base hyphens-auto break-words"
+      >
+        {item.title}
       </div>
-    </>
+      {item.subtitle && (
+        <div data-part="card-subtitle" className="text-xs text-muted mt-1">
+          {item.subtitle}
+        </div>
+      )}
+      {item.description && (
+        <div data-part="card-body" className="text-xs text-muted/80 mt-2 leading-snug">
+          {item.description}
+        </div>
+      )}
+    </div>
   );
 
   const baseClass =
     'relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-bg p-5 text-center hover:shadow-md transition-shadow';
   const interactiveClass = `${baseClass} group cursor-pointer hover:border-accent/40 text-inherit`;
   /*
-    Нажатие на карточку целиком берёт отдельный слой поверх содержимого, а не
-    сама карточка: внутри неё живут стрелки и точки галереи, а кнопка в кнопке
-    и ссылка вокруг кнопки - разметка, которую браузер не принимает. Слой лежит
-    ниже органов управления, поэтому листание достаётся им.
+    Нажатие на карточку перекрывает текстовую область ниже медиаблока:
+    картинка с каруселью и её кнопками остаётся сверху (z-10) со своим onPick /
+    frameHref, чтобы геометрический центр кнопки карточки никогда не перекрывался
+    каруселью и оставался кликабельным для браузера и вспомогательных технологий.
   */
   const coverClass = 'absolute inset-0 z-0';
 
   if (item.details) {
     return (
       <div data-part="card" className={interactiveClass}>
-        {body}
-        <button
-          type="button"
-          onClick={onOpen}
-          className={coverClass}
-          aria-label={`Подробнее: ${item.title}`}
-        />
+        {mediaEl}
+        <div className="relative flex flex-1 flex-col -mx-5 -mb-5 px-5 pb-5">
+          {contentEl}
+          <button
+            type="button"
+            onClick={onOpen}
+            className={coverClass}
+            aria-label={`Подробнее: ${item.title}`}
+          />
+        </div>
       </div>
     );
   }
@@ -312,24 +318,28 @@ function FeatureCard({
     const Arrow = external ? ArrowUpRight : ArrowRight;
     return (
       <div data-part="card" className={interactiveClass}>
-        {body}
-        <Arrow
-          size={16}
-          aria-hidden="true"
-          className="absolute top-4 right-4 text-muted/60 group-hover:text-accent transition-colors"
-        />
-        <Link
-          href={href}
-          {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className={coverClass}
-          aria-label={item.title}
-        />
+        {mediaEl}
+        <div className="relative flex flex-1 flex-col -mx-5 -mb-5 px-5 pb-5">
+          {contentEl}
+          <Arrow
+            size={16}
+            aria-hidden="true"
+            className="absolute top-3 right-3 text-muted/60 group-hover:text-accent transition-colors"
+          />
+          <Link
+            href={href}
+            {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            className={coverClass}
+            aria-label={item.title}
+          />
+        </div>
       </div>
     );
   }
   return (
     <div data-part="card" className={baseClass}>
-      {body}
+      {mediaEl}
+      {contentEl}
     </div>
   );
 }

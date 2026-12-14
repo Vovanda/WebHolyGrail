@@ -79,14 +79,14 @@ export default async function SectionPage({
   return (
     <section className="block-space bg-bg">
       <div className="mx-auto max-w-wide px-4 md:px-6">
+        <Breadcrumbs items={crumbs} />
         <ShopTopBar
           query={query}
           scope={{ slug: section.slug, title: section.title }}
           tree={result.tree}
           current={result.path.map((s) => s.slug)}
         />
-        <Breadcrumbs items={crumbs} />
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="font-display text-2xl font-semibold text-ink md:text-3xl">
             {section.title}
           </h1>

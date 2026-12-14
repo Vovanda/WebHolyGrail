@@ -13,6 +13,7 @@ import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
 import { lexicalToParagraphs } from '@/lib/lexical-text';
 import { resolveMediaUrl } from '@/lib/media';
 import { pageShareImage } from '@/lib/share-image';
+import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PublishedDateBadge } from '@/blocks/primitives/Blog/PublishedDateBadge';
 import { ReadingTimeBadge } from '@/blocks/primitives/Blog/ReadingTimeBadge';
 import { AuthorBadge } from '@/blocks/primitives/Blog/AuthorBadge';
@@ -115,8 +116,22 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
 
   return (
     <article
-      className={`article-flow mx-auto ${column.className} px-4 md:px-6 py-8 md:py-12 flex flex-col gap-6`}
+      className={`article-flow mx-auto ${column.className} px-4 md:px-6 pt-2 pb-8 md:pt-4 md:pb-12 flex flex-col gap-6`}
     >
+      <div className="flow-wide">
+        <Breadcrumbs
+          items={[
+            { label: 'Главная', href: '/' },
+            { label: 'Блог', href: '/blog' },
+            ...(article.thread
+              ? [{ label: article.thread.title, href: `/blog/thread/${article.thread.slug}` }]
+              : []),
+            { label: article.title },
+          ]}
+          copyLink
+          currentPath={`/blog/${slug}`}
+        />
+      </div>
       <RefreshOnSave />
       <PreviewLiveData />
       <PreviewScrollFollower />

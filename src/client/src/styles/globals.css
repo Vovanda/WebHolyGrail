@@ -426,6 +426,7 @@
     горизонтальную полосу, а правая нет. Вылет обрезается с обеих сторон
     одинаково; clip, а не hidden, - липкая шапка остаётся липкой.
   */
+  html:has(body:is([data-side-panel-left], [data-side-panel-right])),
   body:is([data-side-panel-left], [data-side-panel-right]) {
     overflow-x: clip;
   }
@@ -514,16 +515,10 @@
   }
 
   /*
-    Как только сбоку появляется поле, закрытая панель прячется под лист целиком
-    и при открытии выходит из-под его края. Спрятать её наполовину нельзя:
-    хвост остаётся торчать в поле и виден, хотя панель никто не открывал.
-
-    Порог здесь - ширина самой средней секции, а не выбранная точка экрана:
-    ровно с неё у страницы появляются поля. Числом он записан потому, что
-    условие по ширине окна переменных не понимает; величина та же, что
-    у --container-wide.
+    Как только сбоку появляется поле (1660px+ хватает на симметричный сдвиг),
+    закрытая панель прячется под лист целиком и при открытии выходит из-под его края.
   */
-  @media (min-width: 1300px) {
+  @media (min-width: 1660px) {
     .side-panel--push[data-side='right'] {
       transform: translateX(-100%);
     }
@@ -531,12 +526,72 @@
     .side-panel--push[data-side='left'] {
       transform: translateX(100%);
     }
+  }
 
-    .side-panel--push[data-open='true'] {
-      transform: translateX(0);
+  /*
+    На 1024..1659px (включая 1280px, где свободных полей недостаточно) страница
+    сужается полями, не выталкивая правую колонку и кнопку «Найти» за экран.
+    Правило стоит ПОСЛЕ базового .side-panel--push[data-side], чтобы перебить calc(50%+...).
+  */
+  @media (min-width: 1024px) and (max-width: 1659px) {
+    body:is([data-side-panel-left], [data-side-panel-right]) {
+      --shell-shift: calc(var(--side-panel-left) - var(--side-panel-right));
+    }
+
+    body:is([data-side-panel-left], [data-side-panel-right]) [data-site-shell] {
+      margin-left: var(--side-panel-left);
+      margin-right: var(--side-panel-right);
+    }
+
+    .side-panel--push[data-side='left'] {
+      left: 0;
+      right: auto;
+      transform: translateX(-100%);
+    }
+
+    .side-panel--push[data-side='right'] {
+      right: 0;
+      left: auto;
+      transform: translateX(100%);
     }
   }
 
+  /*
+    На телефонах и планшетах (< 1024px) панель выезжает слоем поверх страницы, а каркас
+    остаётся на всю ширину — иначе в 768px колонки сжимаются втрое, а в 360px scrollWidth > 360px.
+  */
+  @media (max-width: 1023px) {
+    body:is([data-side-panel-left], [data-side-panel-right]) {
+      --shell-shift: 0px;
+    }
+
+    body:is([data-side-panel-left], [data-side-panel-right]) [data-site-shell] {
+      margin-left: 0;
+      margin-right: 0;
+    }
+
+    .side-panel--push {
+      z-index: 55;
+    }
+
+    .side-panel--push[data-side='left'] {
+      left: 0;
+      right: auto;
+      transform: translateX(-100%);
+    }
+
+    .side-panel--push[data-side='right'] {
+      right: 0;
+      left: auto;
+      transform: translateX(100%);
+    }
+
+    .side-panel--push[data-open='true'] {
+      box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+    }
+  }
+
+  /* Объявляется последним, чтобы transform: translateX(0) всегда побеждал на всех ширинах. */
   .side-panel--push[data-open='true'] {
     transform: translateX(0);
     visibility: visible;
