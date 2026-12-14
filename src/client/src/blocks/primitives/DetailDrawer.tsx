@@ -206,6 +206,7 @@ export function DetailDrawer({
         }}
         width={width}
         title={title ?? 'Подробности'}
+        keepOpenOnDesktop
         {...(className ? { className } : {})}
       >
         {(open || leaving) && children}
