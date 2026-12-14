@@ -253,6 +253,9 @@ export function SidePanel({
       if (!target) return;
       if (panelRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return;
+      // Клик по другой карточке (#d= / data-detail-dialog) обновляет содержимое
+      // открытой панели, а не закрывает её.
+      if (target.closest('[data-detail-dialog], a[href^="#d="]')) return;
       // На широком экране быстрые фильтры, сброс и поиск относятся к той же работе,
       // что и открытая панель — не захлопываем её при клике по ним.
       if (window.innerWidth >= 1024 && target.closest('[data-side-panel-keep]')) return;
