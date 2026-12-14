@@ -72,6 +72,8 @@ export interface SidePanelProps {
    * места, куда человек нажал.
    */
   readonly alignTop?: 'screen' | 'trigger';
+  /** На широком экране (>= 1024px) не закрывать панель кликом мимо — закрытие по крестику или Esc. */
+  readonly keepOpenOnDesktop?: boolean;
   readonly className?: string;
 }
 
@@ -88,6 +90,7 @@ export function SidePanel({
   alignTop = 'screen',
   open: openFromOutside,
   onOpenChange,
+  keepOpenOnDesktop = false,
   className,
 }: SidePanelProps) {
   /*
@@ -253,6 +256,9 @@ export function SidePanel({
       if (!target) return;
       if (panelRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return;
+      // На ПК сдвигающая панель стоит рядом с контентом: клик мимо неё не должен
+      // закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
+      if (keepOpenOnDesktop && window.innerWidth >= 1024) return;
       // Клик по другой карточке (#d= / data-detail-dialog) обновляет содержимое
       // открытой панели, а не закрывает её.
       if (target.closest('[data-detail-dialog], a[href^="#d="]')) return;
@@ -263,7 +269,7 @@ export function SidePanel({
     }
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
-  }, [open]);
+  }, [open, keepOpenOnDesktop]);
 
   useEffect(() => {
     if (!open) return;
