@@ -301,6 +301,7 @@ mirror	src/client/src/blocks/primitives/CopyCode.tsx
 mirror	src/client/src/blocks/primitives/CopyLinkButton.tsx
 mirror	src/client/src/blocks/primitives/CtaBanner.tsx
 mirror	src/client/src/blocks/primitives/CustomMarkup.tsx
+mirror	src/client/src/blocks/primitives/DetailDrawer.test.tsx
 mirror	src/client/src/blocks/primitives/DetailDrawer.tsx
 mirror	src/client/src/blocks/primitives/Disclosure.tsx
 mirror	src/client/src/blocks/primitives/DocumentList.tsx
