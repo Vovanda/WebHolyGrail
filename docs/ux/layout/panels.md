@@ -118,7 +118,9 @@
 - **Режим с фоновым фото (`[data-site-shell][data-backdrop]`):** `.center-side` прозрачный (`background: transparent`), чтобы не перекрывать `PageBackdrop`. Поэтому `.row-slit-glow` и `.footer-bottom::after` на `[data-backdrop]` скрыты (`display: none`), а тени `.side-panel-slit` обрезаются `.side-panel-slit-host` (`overflow: hidden`) и не выходят на поля фона.
 - **Тень глубины всегда чёрная:** токены `--side-panel-shadow-*` и `--side-panel-pre-*` заданы через `rgb(0 0 0 / ...)` (0.18 в светлой теме, 0.55 в тёмной). Использование `--color-ink` запрещено — в тёмной теме он светлый (`#fafafa`) и даёт белое свечение вместо тени.
 - **Удержание панели на ПК (`keepOpenOnDesktop`):** интерактивные панели рядом с выдачей (фильтры, каталог) не закрываются по клику мимо на `>= 1024px`. Проверка клика внутри панели использует `event.composedPath()`, чтобы не ломаться при перерендере узла внутри панели.
-- При перезагрузке или прямой ссылке с `#d=...` `SidePanelBootstrap` выставляет `data-resizing="true"` и состояние открытой стороны ещё до первого кадра, поэтому страница и панель сразу встают в финальное положение без прыжка и анимации выезда.
+- **Изоляция модалок и лайтбокса:** клики и `Escape` внутри `.yarl__root`, `.yarl__portal` и `[role="dialog"]` не закрывают `SidePanel` под открытым лайтбоксом.
+- **Тёмные scrim-токены:** подложка модалок (`[data-part="detail-backdrop"]`) и кнопки поверх фото (`.action-button--on-media`) используют `--scrim-backdrop` и `--scrim-on-media` на базе `rgb(0 0 0 / ...)`, а не `--color-ink`.
+- При перезагрузке или прямой ссылке с `#d=...` `SidePanelBootstrap` выставляет `data-resizing="true"` и `data-side-panel-*="prepaint"` ещё до первого кадра, поэтому страница и панель сразу встают в финальное положение без прыжка; после гидратации атрибут меняется на `"open"` и псевдоэлемент исчезает.
 
 ### Инварианты раскладки
 
@@ -154,4 +156,4 @@
 - `src/client/src/blocks/primitives/RowSlitGlow.tsx` — скроллящиеся цветные засветы `z-14` внутри полос.
 - `src/client/src/blocks/primitives/SidePanelBootstrap.tsx` — синхронный pre-paint bootstrap для hash-панелей.
 - `src/client/src/blocks/primitives/DetailDrawer.tsx` — hash-адресация `#d=...`, сохранение скролла при закрытии, мгновенный старт на рефреше.
-- Проверки: `panel-routes.test.ts`, `panel-visibility.test.ts`, `DetailDrawer.test.tsx`, `SiteLayout.test.tsx`.
+- Проверки: `SidePanel.test.tsx`, `playwright/side-panel.spec.ts`, `panel-routes.test.ts`, `panel-visibility.test.ts`, `DetailDrawer.test.tsx`, `SiteLayout.test.tsx`.
