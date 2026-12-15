@@ -25,6 +25,27 @@ export function AddFilter({
   const quick = new Set(place.characteristics.filter((c) => c.quick).map((c) => c.key));
   const rest = facets.filter((f) => !quick.has(f.key));
   if (rest.length === 0) return null;
+
+  // Единственный оставшийся фасет (например, «Цена» на общей /shop) не прячем
+  // за обёрткой «+ Свойство» — открываем его сразу в один клик.
+  if (rest.length === 1) {
+    const facet = rest[0]!;
+    return (
+      <Dropdown
+        label={facet.unit ? `${facet.title}, ${facet.unit}` : facet.title}
+        className="[&_[data-part=dropdown-panel]]:w-72 [&_[data-part=dropdown-panel]]:max-w-[calc(100vw-2rem)]"
+      >
+        <div data-part="add-filter" className="py-1">
+          {facet.view === 'checks' ? (
+            <FacetOptions place={place} facet={facet} />
+          ) : (
+            <RangeForm place={place} facet={facet} />
+          )}
+        </div>
+      </Dropdown>
+    );
+  }
+
   return (
     <Dropdown
       label="+ Свойство"
