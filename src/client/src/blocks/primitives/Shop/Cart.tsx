@@ -384,12 +384,16 @@ export function Cart({
                       </div>
                       <div className="col-start-2 flex items-center gap-2 sm:col-start-auto">
                         {!gone && (
-                          <QuantityStepper
-                            value={quantity}
-                            max={max}
-                            title={offer.title}
-                            onChange={(next) => cart.set(offer.id, next)}
-                          />
+                          <div className="w-32">
+                            <QuantityStepper
+                              value={quantity}
+                              max={max}
+                              title={offer.title}
+                              size="md"
+                              fullWidth
+                              onChange={(next) => cart.set(offer.id, next)}
+                            />
+                          </div>
                         )}
                         <button
                           type="button"
