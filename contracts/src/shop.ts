@@ -797,6 +797,8 @@ export interface OfferView {
   readonly stock: number | null;
   readonly summary: string | null;
   readonly image: unknown;
+  /** Дополнительные фото позиции для предпросмотра на карточке (hover-scrub / свайп). */
+  readonly gallery?: readonly unknown[] | undefined;
   readonly howToBuy: HowToBuy;
   /** Бронь за единицу; пусто - позиция без брони. */
   readonly deposit: Money | null;
