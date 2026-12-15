@@ -12,9 +12,16 @@ import { MediaImage } from '@/blocks/primitives/Media';
 const CARD_PLACE = 'min(20rem, 85vw)';
 
 /**
+ * Минимум карточек в непрерывной ленте: при 3-4 сайтах полоса едва шире
+ * контейнера 1300px, и Embla не может бесшовно перекладывать слайды в кольце.
+ * Повтор до 8+ слайдов держит запас >2x ширины экрана и даёт плавный бесконечный ход.
+ */
+const MIN_MARQUEE_SLIDES = 8;
+
+/**
  * BuiltWith — карточки реальных production-сайтов на стеке. Embla-carousel
- * с autoplay (4 сек) — создаёт динамику на desktop, на mobile единственный
- * способ показать все cards без громоздкого вертикального скрола.
+ * с непрерывным ходом (marquee + loop) — создаёт динамику на desktop, на mobile
+ * единственный способ показать все cards без громоздкого вертикального скрола.
  */
 
 export interface BuiltWithData {
@@ -42,6 +49,11 @@ export function BuiltWith({
 
   if (items.length === 0) return null;
 
+  const copies = items.length >= 2 ? Math.max(1, Math.ceil(MIN_MARQUEE_SLIDES / items.length)) : 1;
+  const trackItems = Array.from({ length: copies }, (_, copy) =>
+    items.map((item, idx) => ({ item, copy, idx })),
+  ).flat();
+
   return (
     <section className="block-space bg-page-bg">
       <div className="mx-auto max-w-wide px-4 sm:px-6">
@@ -60,19 +72,22 @@ export function BuiltWith({
         )}
 
         <div className="mt-10">
-          <CarouselDeck gap="lg" edge="gap" marquee loop label={heading}>
-            {items.map((item, i) => {
+          <CarouselDeck gap="lg" edge="gap" marquee loop speed={0.8} label={heading}>
+            {trackItems.map(({ item, copy, idx }) => {
               const preview = item.screenshot;
               // Второй снимок для тёмной темы: светлый там выбивается ярким
               // пятном. Нет второго - показываем единственный.
               const previewDark = item.screenshotDark ?? preview;
+              const isClone = copy > 0;
               return (
-                <CarouselItem key={i} width="min(20rem, 85vw)">
+                <CarouselItem key={`${copy}-${idx}`} width="min(20rem, 85vw)">
                   <Link
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-part="card"
+                    aria-hidden={isClone || undefined}
+                    tabIndex={isClone ? -1 : undefined}
                     className="group block h-full overflow-hidden rounded-xl border border-border bg-bg shadow-sm transition-all hover:border-accent/40 hover:shadow-md"
                   >
                     <div className="aspect-[16/10] bg-surface relative overflow-hidden">
