@@ -287,6 +287,7 @@ mirror	src/client/src/blocks/primitives/Blog/ThreadCard.tsx
 mirror	src/client/src/blocks/primitives/Blog/ThreadsSection.tsx
 mirror	src/client/src/blocks/primitives/BrandMark.tsx
 mirror	src/client/src/blocks/primitives/Breadcrumbs.tsx
+mirror	src/client/src/blocks/primitives/BuiltWith.test.tsx
 mirror	src/client/src/blocks/primitives/BuiltWith.tsx
 mirror	src/client/src/blocks/primitives/CardRows.tsx
 mirror	src/client/src/blocks/primitives/Carousel/index.ts
