@@ -382,6 +382,7 @@ export function payloadPorts(payload: Payload, req?: PayloadRequest): ShopPorts 
               sku: true,
               section: true,
               image: true,
+              gallery: true,
               summary: true,
               specs: true,
               priceMicros: true,
@@ -405,11 +406,15 @@ export function payloadPorts(payload: Payload, req?: PayloadRequest): ShopPorts 
           ]),
         );
         const imageIds = [
-          ...new Set(
-            [...offers.docs, ...sections.docs]
+          ...new Set([
+            ...[...offers.docs, ...sections.docs]
               .map((d) => (d as { image?: unknown }).image)
               .filter((id): id is number => typeof id === 'number'),
-          ),
+            ...offers.docs.flatMap((d) => {
+              const g = (d as { gallery?: unknown }).gallery;
+              return Array.isArray(g) ? g.filter((id): id is number => typeof id === 'number') : [];
+            }),
+          ]),
         ];
         const images = new Map<number, unknown>();
         for (let at = 0; at < imageIds.length; at += 500) {
@@ -436,6 +441,11 @@ export function payloadPorts(payload: Payload, req?: PayloadRequest): ShopPorts 
                 typeof raw['image'] === 'number'
                   ? (images.get(raw['image']) ?? null)
                   : raw['image'],
+              gallery: Array.isArray(raw['gallery'])
+                ? raw['gallery']
+                    .map((item) => (typeof item === 'number' ? (images.get(item) ?? null) : item))
+                    .filter((item) => item && typeof item === 'object')
+                : [],
             };
             return {
               ...cardFromDoc(doc),
