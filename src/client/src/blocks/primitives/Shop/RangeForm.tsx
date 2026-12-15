@@ -5,6 +5,8 @@ import Form from 'next/form';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { normalizeRangeInput } from '@/lib/shop/catalog-href';
+
 import { type FilterPlace, placeHref } from './facet-parts';
 
 const rangeInput =
@@ -21,9 +23,12 @@ function boundText(value: number | undefined): string {
 export function RangeForm({
   place,
   facet,
+  showSubmit = true,
 }: {
   readonly place: FilterPlace;
   readonly facet: Facet;
+  /** Показывать ли кнопку «Применить» под этим диапазоном (false внутри общей панели фильтров). */
+  readonly showSubmit?: boolean | undefined;
 }) {
   let router: ReturnType<typeof useRouter> | null = null;
   try {
@@ -50,19 +55,7 @@ export function RangeForm({
   const hidden = [...new URLSearchParams(placeHref(place, rest).split('?')[1] ?? '')];
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    const clamp = (raw: string): string => {
-      const trimmed = raw.trim().replace(',', '.');
-      if (!trimmed) return '';
-      const parsed = Number(trimmed);
-      if (!Number.isFinite(parsed)) return '';
-      return nonNegative && parsed < 0 ? '0' : String(parsed);
-    };
-
-    let lo = clamp(minVal);
-    let hi = clamp(maxVal);
-    if (lo !== '' && hi !== '' && Number(lo) > Number(hi)) {
-      [lo, hi] = [hi, lo];
-    }
+    const { min: lo, max: hi } = normalizeRangeInput(minVal, maxVal, nonNegative);
 
     setMinVal(lo);
     setMaxVal(hi);
@@ -97,6 +90,8 @@ export function RangeForm({
       scroll={false}
       onSubmit={handleSubmit}
       data-part="facet-range"
+      data-facet-key={facet.key}
+      data-non-negative={nonNegative ? 'true' : 'false'}
       className="grid grid-cols-2 gap-2"
     >
       {hidden.map(([name, value]) => (
@@ -130,12 +125,14 @@ export function RangeForm({
           className={rangeInput}
         />
       </label>
-      <button
-        type="submit"
-        className="col-span-2 min-h-9 rounded-md border border-border-strong text-sm text-ink transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        Применить
-      </button>
+      {showSubmit && (
+        <button
+          type="submit"
+          className="col-span-2 min-h-9 rounded-md border border-border-strong text-sm text-ink transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          Применить
+        </button>
+      )}
     </Form>
   );
 }

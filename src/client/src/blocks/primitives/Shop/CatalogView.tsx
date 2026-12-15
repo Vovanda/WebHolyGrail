@@ -62,6 +62,7 @@ export function CatalogView({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_a]:whitespace-nowrap [&_summary]:whitespace-nowrap [&_button]:whitespace-nowrap">
           {facets.length > 0 && (
             <CatalogFilters
+              place={place}
               found={result?.total ?? totalItems ?? null}
               selected={selected}
               resetHref={selected > 0 ? placeHref(place, {}) : null}

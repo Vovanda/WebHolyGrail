@@ -1,7 +1,7 @@
 import { cleanCharacteristics } from 'contracts';
 import { describe, expect, it } from 'vitest';
 
-import { rangesFromForm } from './catalog-href';
+import { applyRangePairs, normalizeRangeInput, rangesFromForm } from './catalog-href';
 
 const chars = cleanCharacteristics([
   { key: 'hours', title: 'Часы', kind: 'number' },
@@ -39,5 +39,30 @@ describe('поля диапазона в адрес фильтра', () => {
       rangesFromForm({ 'hours.min': '5000', 'hours.max': '100' }, chars)!,
     );
     expect(out.get('hours')).toBe('100..5000');
+  });
+
+  it('normalizeRangeInput чистит запятые, ограничивает неотрицательные и меняет перевёрнутые', () => {
+    expect(normalizeRangeInput(' 10,5 ', ' -5 ', true)).toEqual({ min: '0', max: '10.5' });
+    expect(normalizeRangeInput('-20', '-5', false)).toEqual({ min: '-20', max: '-5' });
+  });
+
+  it('applyRangePairs применяет несколько диапазонов разом и определяет changed', () => {
+    const initial = { format: { values: ['онлайн'] } };
+    const { nextState, changed } = applyRangePairs(initial, [
+      { key: 'price', rawMin: '1000', rawMax: '5000', nonNegative: true },
+      { key: 'hours', rawMin: '20', rawMax: '', nonNegative: true },
+    ]);
+    expect(changed).toBe(true);
+    expect(nextState).toEqual({
+      format: { values: ['онлайн'] },
+      price: { min: 1000, max: 5000 },
+      hours: { min: 20 },
+    });
+
+    const repeat = applyRangePairs(nextState, [
+      { key: 'price', rawMin: '1000', rawMax: '5000', nonNegative: true },
+      { key: 'hours', rawMin: '20', rawMax: '', nonNegative: true },
+    ]);
+    expect(repeat.changed).toBe(false);
   });
 });
