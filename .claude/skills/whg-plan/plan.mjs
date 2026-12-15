@@ -16,13 +16,19 @@
  * Ничего не чинится само. Автопочинка вида «поставлю since сам» уничтожает
  * сигнал: перестаёт быть видно, что маркер переносят неправильно.
  *
- * Лежит рядом с навыком `whg-plan`, который описывает сам формат.
+ * Лежит рядом с навыком, который описывает сам формат.
+ *
+ * Файл плана берётся из PLAN_FILE; по умолчанию - рядом со снимком сессии.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const PLAN = process.env['PLAN_FILE'] ?? '.claude/session-context/plan.kdl';
+const DEFAULT_PLAN = '.agents/session-context/plan.kdl';
+const LEGACY_PLAN = '.claude/session-context/plan.kdl';
+const PLAN =
+  process.env['PLAN_FILE'] ??
+  (existsSync(DEFAULT_PLAN) || !existsSync(LEGACY_PLAN) ? DEFAULT_PLAN : LEGACY_PLAN);
 
 /** Узел плана в том виде, в каком его удобно спрашивать. */
 class Node {
@@ -55,6 +61,9 @@ class Node {
     return !this.done && !this.dropped;
   }
 }
+
+/** Пороги формы плана: за ними план перестаёт быть списком действий. */
+const LIMITS = { planLines: 100, fieldChars: 160, comments: 3, farChecks: 2 };
 
 const HEAD = /^(\s*)(stage|step)\s+(\S+)\s+"([^"]*)"(.*)$/;
 const FIELD = /^\s*(why|how|done_when|note|check)\s+"/;
@@ -110,8 +119,14 @@ function parseAttrs(tail) {
   return attrs;
 }
 
+/**
+ * @remarks
+ * Строки режутся и по CRLF: в JS точка не берёт `\r`, и заголовок `(.*)$` на
+ * CRLF-файле не матчится ни разу - план читается пустым, «маркера нет вовсе».
+ * Так было на Windows. Окончание строк файла возвращается при записи.
+ */
 function parse(text) {
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   const nodes = [];
   let current = null;
 
@@ -149,8 +164,6 @@ function parse(text) {
 function invariants(nodes) {
   const bad = [];
   const say = (node, text) => bad.push({ line: node?.line ?? 0, id: node?.id ?? '-', text });
-  // Не прошедшая проверка закрыта, если issue= ведёт на пункт плана или задачу трекера.
-  const ids = new Set(nodes.map((n) => n.id));
 
   const marked = nodes.filter((n) => n.now);
   if (marked.length === 0) say(null, 'маркера нет вовсе: непонятно, чем занят');
@@ -180,14 +193,57 @@ function invariants(nodes) {
     if (!node.now && node.notes.length > 0 && node.pending) {
       say(node, `свободных заметок ${node.notes.length} у не-текущего пункта: расписали дальнее`);
     }
+    // fix="слаг" - починка заведена пунктом; проверка остаётся честным фактом
     for (const check of node.checks) {
-      if (check['ok'] !== 'false') continue;
-      const fix = check['issue'];
-      if (!fix) {
+      if (check['ok'] === 'false' && !nodes.some((n) => n.id === check['fix'])) {
         say(node, `проверка не прошла и не заведён пункт-починка: «${check.text.slice(0, 40)}»`);
-      } else if (!fix.startsWith('#') && !ids.has(fix)) {
-        say(node, `проверка ведёт на пункт-починку ${fix}, а его в плане нет`);
       }
+    }
+  }
+
+  /*
+    План - список действий, который собирается заново из задач трекера. То, что раздувает его в склад,
+    видно по форме, поэтому проверяется здесь, а не остаётся просьбой в тексте навыка: просьбу
+    нарушают, проверку - нет.
+  */
+  const lines = parsed.lines;
+  // Файл с переводом строки в конце даёт при разбиении лишнюю пустую строку.
+  const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+  if (count > LIMITS.planLines) {
+    say(
+      null,
+      `план ${count} строк при пороге ${LIMITS.planLines}: закрытое и дальнее - в трекер, в плане остаются действия`,
+    );
+  }
+  const comments = lines.filter((l) => /^\s*\/\//.test(l)).length;
+  if (comments > LIMITS.comments) {
+    say(
+      null,
+      `комментариев ${comments} при пороге ${LIMITS.comments}: решения и договорённости - в задачу, ADR, доку или память`,
+    );
+  }
+  for (const node of nodes) {
+    for (const [name, value] of Object.entries(node.fields)) {
+      if (value && value.length > LIMITS.fieldChars) {
+        say(
+          node,
+          `${name} ${value.length} знаков при пороге ${LIMITS.fieldChars}: строка о том, что делаем; разбор - в трекер`,
+        );
+      }
+    }
+    for (const check of node.checks) {
+      if (check.text.length > LIMITS.fieldChars) {
+        say(
+          node,
+          `check ${check.text.length} знаков: проверка - то, что прогоняется и даёт got, не договорённость`,
+        );
+      }
+    }
+    if (!node.now && node.pending && node.checks.length > LIMITS.farChecks) {
+      say(
+        node,
+        `у дальнего пункта ${node.checks.length} проверок: расписали дальнее - раскрыть, когда дошли`,
+      );
     }
   }
 
@@ -236,9 +292,7 @@ function where(nodes, tail = 6) {
   const current = at >= 0 ? queue[at] : null;
 
   if (!current) {
-    out.push(
-      'СЕЙЧАС  маркера нет - взять пункт: node .claude/skills/whg-plan/plan.mjs take <слаг>',
-    );
+    out.push('СЕЙЧАС  маркера нет - взять пункт: node plan.mjs take <слаг>');
   } else {
     const spent = current.attrs['since']
       ? forHuman(minutesSince(current.attrs['since']))
@@ -279,7 +333,7 @@ function where(nodes, tail = 6) {
 
   const bad = invariants(nodes);
   if (bad.length) {
-    out.push('', `НАРУШЕНИЙ ${bad.length} - подробно: node .claude/skills/whg-plan/plan.mjs check`);
+    out.push('', `НАРУШЕНИЙ ${bad.length} - подробно: node plan.mjs check`);
   }
   return out.join('\n');
 }
@@ -311,15 +365,20 @@ function rewriteHead(line, { drop = [], set = {} }) {
   return `${head[1]}${head[2]} ${head[3]} "${head[4]}"${tail}${brace ? ' {' : ''}`;
 }
 
-function take(parsed, slug) {
+/** Пункт вне узла, которым ограничена работа (`--within`): агент правит только свою задачу. */
+const outsideScope = (slug) =>
+  `Пункт [${slug}] вне вашей задачи: правка плана ограничена её узлом.`;
+
+function take(parsed, slug, scope) {
   const target = parsed.nodes.find((n) => n.id === slug);
   if (!target) return { text: `Пункта [${slug}] в плане нет.`, code: 1 };
+  if (scope && !scope.has(slug)) return { text: outsideScope(slug), code: 1 };
   if (target.done || target.dropped)
     return { text: `Пункт [${slug}] закрыт или отброшен.`, code: 1 };
 
   const now = stamp();
   for (const node of parsed.nodes) {
-    if (node.now && node.id !== slug) {
+    if (node.now && node.id !== slug && (!scope || scope.has(node.id))) {
       parsed.lines[node.line - 1] = rewriteHead(parsed.lines[node.line - 1], { drop: ['now'] });
     }
   }
@@ -332,9 +391,10 @@ function take(parsed, slug) {
   return { text: `Взят [${slug}] — ${target.title}\nsince=${now}`, code: 0, write: true };
 }
 
-function done(parsed, slug) {
+function done(parsed, slug, scope) {
   const target = parsed.nodes.find((n) => n.id === slug);
   if (!target) return { text: `Пункта [${slug}] в плане нет.`, code: 1 };
+  if (scope && !scope.has(slug)) return { text: outsideScope(slug), code: 1 };
   if (!target.fields.done_when) {
     return {
       text: `У [${slug}] нет done_when - закрывать нечем: непонятно, что считалось готовым.`,
@@ -364,7 +424,8 @@ function done(parsed, slug) {
   return { text: `Закрыт [${slug}] — ${target.title}\nat=${now}`, code: 0, write: true };
 }
 
-function add(parsed, slug, title, where_, anchor) {
+function add(parsed, slug, title, where_, anchor, scope) {
+  if (scope && !scope.has(anchor)) return { text: outsideScope(anchor), code: 1 };
   if (parsed.nodes.some((n) => n.id === slug))
     return { text: `Слаг [${slug}] уже занят.`, code: 1 };
   const at = parsed.nodes.find((n) => n.id === anchor);
@@ -399,47 +460,121 @@ function add(parsed, slug, title, where_, anchor) {
   };
 }
 
+/** Заполняет why / how / done_when существующего пункта: поля с лимитом, которые руками молча раздувают. */
+function set(parsed, slug, values, scope) {
+  const target = parsed.nodes.find((n) => n.id === slug);
+  if (!target) return { text: `Пункт [${slug}] в плане нет.`, code: 1 };
+  if (scope && !scope.has(slug)) return { text: outsideScope(slug), code: 1 };
+
+  for (const [name, value] of Object.entries(values)) {
+    if (value.length > LIMITS.fieldChars) {
+      return {
+        text: `${name} ${value.length} символов против лимита ${LIMITS.fieldChars}: строка в тону, что делаешь; разбей - в notes.`,
+        code: 1,
+      };
+    }
+  }
+
+  const end = Math.min(endLine(target, parsed.nodes), parsed.lines.length - 1);
+  const pad = ' '.repeat(target.indent + 4);
+  for (const [name, value] of Object.entries(values)) {
+    const line = `${pad}${name} "${value}"`;
+    let at = -1;
+    for (let i = target.line; i < end; i += 1) {
+      if (new RegExp(`^\\s*${name}\\s+"`).test(parsed.lines[i])) {
+        at = i;
+        break;
+      }
+    }
+    if (at >= 0) parsed.lines[at] = line;
+    else parsed.lines.splice(end - 1, 0, line);
+  }
+  const filled = Object.keys(values).join(', ');
+  return { text: `Заполнено [${slug}]: ${filled}.`, code: 0, write: true };
+}
+
 const [, , command = 'where', ...rest] = process.argv;
+
+// `--within <слаг>`: where, take, done и add видят и правят только потомков этого узла (план агента внутри плана владельца)
+let within = null;
+const withinAt = rest.indexOf('--within');
+if (withinAt !== -1) {
+  within = rest[withinAt + 1];
+  rest.splice(withinAt, 2);
+}
 const file = resolve(PLAN);
-const parsed = parse(readFileSync(file, 'utf8'));
+const source = readFileSync(file, 'utf8');
+const eol = source.includes('\r\n') ? '\r\n' : '\n';
+const parsed = parse(source);
+
+let scope = null;
+if (within) {
+  const owner = parsed.nodes.find((n) => n.id === within);
+  if (!owner) {
+    process.stdout.write(`Узла [${within}] для --within в плане нет.
+`);
+    process.exit(1);
+  }
+  scope = new Set(parsed.nodes.filter((n) => wraps(owner, n, parsed.nodes)).map((n) => n.id));
+}
 
 let result;
 switch (command) {
   case 'where':
-    result = { text: where(parsed.nodes, Number(rest[0] ?? 6)), code: 0 };
+    result = {
+      text: where(
+        scope ? parsed.nodes.filter((n) => scope.has(n.id)) : parsed.nodes,
+        Number(rest[0] ?? 6),
+      ),
+      code: 0,
+    };
     break;
   case 'check':
     result = check(parsed.nodes);
     break;
   case 'take':
-    result = take(parsed, rest[0]);
+    result = take(parsed, rest[0], scope);
     break;
   case 'done':
-    result = done(parsed, rest[0]);
+    result = done(parsed, rest[0], scope);
     break;
   case 'add': {
     const [slug, title, position, anchor] = rest;
     const where_ = position === '--after' ? 'after' : 'before';
-    result = add(parsed, slug, title, where_, anchor);
+    result = add(parsed, slug, title, where_, anchor, scope);
+    break;
+  }
+  case 'set': {
+    const values = {};
+    for (let i = 1; i < rest.length; i += 2) {
+      const name = rest[i].replace(/^--/, '').replace(/-/g, '_');
+      if (!(name in { why: 1, how: 1, done_when: 1 })) {
+        result = { text: `Поле <${rest[i]}> не знаю: --why, --how, --done-when.`, code: 1 };
+        break;
+      }
+      values[name] = rest[i + 1];
+    }
+    if (!result) result = set(parsed, rest[0], values, scope);
     break;
   }
   default:
     result = {
       text: [
-        'node .claude/skills/whg-plan/plan.mjs [команда]',
+        'node plan.mjs [команда]',
         '',
         '  where [N]                       где я: текущий пункт целиком и N следующих (по умолчанию 6)',
         '  check                           инварианты узлов и порядка; код возврата 1, если нарушены',
         '  take <слаг>                     взять в работу: снять прежний маркер, поставить since',
         '  done <слаг>                     закрыть: at, с проверкой done_when и непройденных check',
         '  add <слаг> "<название>" --before|--after <слаг>   завести пункт в разрыв',
+        '  set <слаг> --why "..." --how "..." --done-when "..."   заполнить поля пункта (лимит 160)',
         '',
-        'Файл плана: PLAN_FILE, по умолчанию .claude/session-context/plan.kdl',
+        'Файл плана: PLAN_FILE, по умолчанию .agents/session-context/plan.kdl (fallback .claude/session-context/plan.kdl)',
       ].join('\n'),
       code: 1,
     };
 }
 
-if (result.write) writeFileSync(file, parsed.lines.join('\n'), 'utf8');
+if (result.write) writeFileSync(file, parsed.lines.join(eol), 'utf8');
 process.stdout.write(result.text + '\n');
 process.exit(result.code);
