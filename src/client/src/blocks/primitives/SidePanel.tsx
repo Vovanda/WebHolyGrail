@@ -297,8 +297,19 @@ export function SidePanel({
     function onClick(event: MouseEvent) {
       const target = event.target as Element | null;
       if (!target) return;
-      if (panelRef.current?.contains(target)) return;
-      if (triggerRef.current?.contains(target)) return;
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (
+        panelRef.current &&
+        (panelRef.current.contains(target) || path.includes(panelRef.current))
+      ) {
+        return;
+      }
+      if (
+        triggerRef.current &&
+        (triggerRef.current.contains(target) || path.includes(triggerRef.current))
+      ) {
+        return;
+      }
       // На ПК сдвигающая панель стоит рядом с контентом (карта/каталог/новости):
       // клик мимо неё не должен закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
       if (keepOpenOnDesktop && window.innerWidth >= 1024) return;
@@ -446,6 +457,11 @@ export function SidePanel({
     setOpen((value) => !value);
   };
 
+  const layerStyle = {
+    '--side-panel-width': width,
+    ...(alignTop === 'trigger' ? { top: `${top}px` } : {}),
+  } as React.CSSProperties;
+
   return (
     <>
       {/* Своей кнопки может не быть вовсе: панель открывают снаружи. */}
@@ -476,12 +492,7 @@ export function SidePanel({
               aria-hidden="true"
               data-open={open ? 'true' : 'false'}
               data-side={side}
-              style={
-                {
-                  '--side-panel-width': width,
-                  ...(alignTop === 'trigger' ? { top: `${top}px` } : {}),
-                } as React.CSSProperties
-              }
+              style={layerStyle}
               className="side-panel-sheet"
             />
             <aside
@@ -490,12 +501,7 @@ export function SidePanel({
               data-open={open ? 'true' : 'false'}
               data-settled={settled ? 'true' : 'false'}
               data-side={side}
-              style={
-                {
-                  '--side-panel-width': width,
-                  ...(alignTop === 'trigger' ? { top: `${top}px` } : {}),
-                } as React.CSSProperties
-              }
+              style={layerStyle}
               className={cn(
                 'side-panel--push yarl__no_scroll_padding',
                 panelClasses({ side, alignTop }),
@@ -541,13 +547,21 @@ export function SidePanel({
               </div>
             </aside>
             {/*
-              Слой теней глубины щели и цветных засветов на z-18: строго выше панели
-              (z-15) и строго ниже всех раздвигающихся стенок (z-20/z-30), поэтому тени
-              симметричны при открытии и закрытии и никогда не вылезают на соседние секции.
+              Единый контейнер теней глубины щели на z-18 (строго НАД контентом z-15 и
+              ПОД стенками z-20/z-30) с overflow: hidden ровно по прямоугольнику панели:
+              тени физически не могут вылезти за край панели даже при прозрачном
+              PageBackdrop ([data-backdrop]) или в момент закрытия.
             */}
-            {/* Слой чёрной тени глубины щели (z-18: над контентом z-15, под стенками z-20). */}
-            <SidePanelSlitEdge edge="outer" side={side} open={open} />
-            <SidePanelSlitEdge edge="inner" side={side} open={open} />
+            <div
+              aria-hidden="true"
+              data-open={open ? 'true' : 'false'}
+              data-side={side}
+              style={layerStyle}
+              className="side-panel-slit-host yarl__no_scroll_padding"
+            >
+              <SidePanelSlitEdge edge="outer" side={side} open={open} />
+              <SidePanelSlitEdge edge="inner" side={side} open={open} />
+            </div>
           </>,
           document.body,
         )}
@@ -620,7 +634,7 @@ function SidePanelSlitEdge({
       data-open={open ? 'true' : 'false'}
       data-side={side}
       data-edge={edge}
-      className="side-panel-slit yarl__no_scroll_padding"
+      className="side-panel-slit"
     >
       <span className="side-panel-slit__shadow" />
     </div>
