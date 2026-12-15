@@ -469,6 +469,7 @@ mirror	src/client/src/layouts/ContentFrame.tsx
 mirror	src/client/src/layouts/presets/classic.ts
 mirror	src/client/src/layouts/presets/fallback-site-settings.ts
 mirror	src/client/src/layouts/site-layout/block-registry.engine.tsx
+mirror	src/client/src/layouts/site-layout/block-registry.test.tsx
 mirror	src/client/src/layouts/site-layout/index.ts
 mirror	src/client/src/layouts/site-layout/PageBackdrop.tsx
 mirror	src/client/src/layouts/site-layout/panel-routes.test.ts
