@@ -10,6 +10,7 @@ import {
 
 import { ThemeToggle } from './ThemeToggle';
 import { BrandMark } from '@/blocks/primitives/BrandMark';
+import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
 import { HeaderCart } from '@/blocks/primitives/Shop/HeaderCart';
 
 /**
@@ -48,7 +49,6 @@ export function Header({
   // Пункт каталога появляется сам, пока магазин включён (siteNav).
   const nav = siteNav(settings);
   const showThemeToggle = settings.theme?.userToggle ?? true;
-  const sticky = settings.header?.sticky ?? false;
   const githubUrl = data.githubUrl;
   const cta = data.primaryCta;
   const shop = isModuleEnabled(settings.toggles ?? {}, 'shop');
@@ -66,10 +66,15 @@ export function Header({
       кнопка меню. Владелец включает липкость галочкой в настройках сайта,
       когда меню должно быть под рукой всё время.
     */
-    <header className={sticky ? 'sticky top-0 flex' : 'flex'}>
-      <span aria-hidden="true" className="header-side flex-1 border-b border-border" />
+    <header className="relative flex w-full text-ink">
+      <RowSlitGlow outerColor="var(--header-bg)" innerColor="var(--header-bg)" />
+      <span
+        aria-hidden="true"
+        data-wing="left"
+        className="header-side flex-1 min-w-0 overflow-hidden border-b border-border"
+      />
 
-      <div className="header-center mx-auto flex w-full max-w-wide items-center gap-3 border-b border-border py-3 pl-4 pr-16 md:gap-4 md:pl-6 md:pr-20">
+      <div className="header-center mx-auto flex h-[var(--header-height)] w-full max-w-wide shrink-0 items-center gap-3 border-b border-border pl-4 pr-16 md:gap-4 md:pl-6 md:pr-20">
         {/* Wordmark — inline SVG mark + siteName */}
         <Link
           href="/"
@@ -130,7 +135,11 @@ export function Header({
         </div>
       </div>
 
-      <span aria-hidden="true" className="header-side flex-1 border-b border-border" />
+      <span
+        aria-hidden="true"
+        data-wing="right"
+        className="header-side flex-1 min-w-0 overflow-hidden border-b border-border"
+      />
     </header>
   );
 }

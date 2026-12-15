@@ -259,11 +259,13 @@
   .action-button--floating {
     position: fixed;
     top: 0.625rem;
-    translate: var(--shell-shift) 0;
+    transform: translateX(var(--shell-shift, 0px));
+    will-change: transform;
     transition:
       color 150ms ease,
       background-color 150ms ease,
-      translate var(--panel-motion-duration) var(--panel-motion-ease);
+      border-color 150ms ease,
+      transform var(--panel-motion-duration) var(--panel-motion-ease);
   }
 
   /* Fade-in keyframes — для появления элементов "снизу-вверх + opacity".
@@ -361,15 +363,20 @@
     /*
       Одно движение на панель и страницу: длительность и кривая общие, иначе
       они разъезжаются и панель догоняет страницу.
-
-      Движение неспешное и с мягким выходом: короткое и резкое читается как
-      подёргивание, особенно когда едет полотно во всю высоту окна.
     */
     --panel-motion-duration: 520ms;
     --panel-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
     /* Сколько отодвинуто с каждой стороны. */
     --side-panel-left: 0px;
     --side-panel-right: 0px;
+    /* Фон утопленной панели считается от основного --color-bg, чтобы сам подстраивался под палитру сайта. */
+    --side-panel-bg: color-mix(in oklab, var(--color-bg) 98%, var(--color-ink));
+    --header-bg: var(--color-page-bg);
+    --footer-bg: var(--color-page-bg);
+  }
+
+  :root[data-theme='dark'] {
+    --side-panel-bg: color-mix(in oklab, var(--color-bg) 92%, black);
   }
 
   /*
@@ -377,37 +384,13 @@
     На узком окне секция занимает всё, и поля нет вовсе.
   */
   :root {
-    --side-gutter: calc((100vw - min(100vw, var(--container-wide))) / 2);
+    --side-gutter: calc((var(--vw, 100vw) - min(var(--vw, 100vw), var(--container-wide))) / 2);
   }
 
-  /*
-    Страница отодвигается ровно на то, чего панели не хватило до края окна:
-    поместилась в свободное поле - двигать нечего, не поместилась - страница
-    уступает недостающее.
-
-    Стороны считаются порознь и гасят друг друга: открыты обе - страница
-    остаётся на месте.
-  */
-  /*
-    Насколько уехала страница. Той же величиной двигаются кнопки, висящие
-    поверх страницы: без этого они остаются на месте, пока всё едет.
-  */
   body {
     --shell-shift: 0px;
   }
 
-  /*
-    Насколько страница уступает панели. Величина одна на все случаи: панель
-    занимает поле сбоку, а чего в поле не хватило - на столько страница
-    и отъезжает.
-
-    Отсюда сами собой получаются три знакомых случая, и порогов в точках
-    экрана для них не нужно - всё считается от ширин:
-
-      поле шире панели   - уступать нечего, страница стоит;
-      поле есть, но уже  - страница отдаёт разницу;
-      поля нет вовсе     - страница отдаёт всю ширину панели.
-  */
   body:is([data-side-panel-left], [data-side-panel-right]) {
     --shell-shift: calc(
       max(0px, var(--side-panel-left) - var(--side-gutter)) -
@@ -416,234 +399,552 @@
   }
 
   /*
-    Сдвинутый каркас выходит за край окна на величину сдвига. Вылет обрезается
-    с обеих сторон одинаково; clip, а не hidden, - липкая шапка остаётся липкой.
+    Всегда обрезаем горизонтальный вылет сдвигаемого каркаса и скрытых полос
+    засвета (-220px), чтобы при закрытии панели или ресайзе окна не появлялся
+    горизонтальный скролл; clip сохраняет sticky.
   */
-  html:has(body:is([data-side-panel-left], [data-side-panel-right])),
-  body:is([data-side-panel-left], [data-side-panel-right]) {
+  html,
+  body {
     overflow-x: clip;
   }
 
   /*
-    GPU-сдвиг слотов через transform вместо margin-left/margin-right (эталон
-    dotskit.sawking.tech): ноль layout reflow, ноль сжатия сетки и карты на
-    кадрах анимации (60 FPS). Transform вешается на прямые слоты, а не на
-    родительский [data-site-shell], поэтому position: sticky у шапки работает.
+    GPU-сдвиг центральных полос (шапки, середины и подвала) через transform:
+    ноль layout reflow, ноль сжатия сетки. Слоты top и bottom без transform/z-index,
+    чтобы не заводить stacking context и держать все слои в корневом z-index.
   */
-  [data-site-shell] > :is([data-slot='top'], [data-slot='center'], [data-slot='bottom']) {
+  [data-slot='center'],
+  [data-slot='top'] .header-center,
+  [data-slot='bottom'] .footer-center {
     transform: translateX(var(--shell-shift, 0px));
     transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
     will-change: transform;
   }
 
-  body[data-resizing]
-    [data-site-shell]
-    > :is([data-slot='top'], [data-slot='center'], [data-slot='bottom']),
+  /*
+    Боковые крылья всех трёх полос физически раздвигаются панелью:
+    левое крыло уезжает влево, правое — вправо.
+  */
+  [data-slot='top'] .header-side[data-wing='left'],
+  [data-slot-row='center'] .center-side[data-wing='left'],
+  [data-slot='bottom'] .footer-side[data-wing='left'] {
+    transform: translateX(calc(var(--shell-shift, 0px) - var(--side-panel-left, 0px)));
+    transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+    will-change: transform;
+  }
+
+  [data-slot='top'] .header-side[data-wing='right'],
+  [data-slot-row='center'] .center-side[data-wing='right'],
+  [data-slot='bottom'] .footer-side[data-wing='right'] {
+    transform: translateX(calc(var(--shell-shift, 0px) + var(--side-panel-right, 0px)));
+    transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+    will-change: transform;
+  }
+
+  body[data-resizing] [data-slot='center'],
+  body[data-resizing] [data-slot='top'] .header-center,
+  body[data-resizing] [data-slot='top'] .header-side,
+  body[data-resizing] [data-slot-row='center'] .center-side,
+  body[data-resizing] [data-slot='bottom'] .footer-center,
+  body[data-resizing] [data-slot='bottom'] .footer-side,
   body[data-resizing] .side-panel--push,
+  body[data-resizing] .side-panel-sheet,
+  body[data-resizing] .side-panel-slit,
+  body[data-resizing] .side-panel-slit__shadow,
+  body[data-resizing] .row-slit-glow,
+  body[data-resizing] .footer-bottom::after,
   body[data-resizing] .action-button--floating {
     transition: none;
   }
 
-  .side-panel--push {
-    /* Вровень с шапкой от самого верха (top: 0).
-       z-index: 15 — ниже центрального листа (20) и шапки (30), чтобы на 1660px+
-       панель пряталась ПОД листом и выезжала из-под его края (как плейлист),
-       но выше подвала (10), чтобы подвал не наползал на открытую панель. */
+  .side-panel--push,
+  .side-panel-sheet {
+    /* z-13 — бумажная подложка, z-14 — цветной фон-засвет, z-15 — контент панели,
+       z-18 — тень глубины щели, z-20/30 — стенки страницы. */
+    position: fixed;
     top: 0;
+    bottom: 0;
     width: var(--side-panel-width);
-    --side-panel-bg: var(--color-bg);
-    background: var(--side-panel-bg);
-    z-index: 15;
     visibility: hidden;
     will-change: transform;
+    transition:
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      filter var(--panel-motion-duration) var(--panel-motion-ease),
+      visibility 0s linear var(--panel-motion-duration);
+  }
+
+  /*
+    Pre-paint подложка панели на z-12 (ниже .side-panel-sheet z-13 и RowSlitGlow z-14):
+    на кадре 0 рефреша с `#d=...`, до гидратации React-портала, в щели сразу виден
+    лист панели с тенью кромок.
+  */
+  body[data-side-panel-left]::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: max(0px, calc(var(--side-gutter) - var(--side-panel-left)));
+    width: var(--side-panel-left);
+    z-index: 12;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
+        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
+        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        transparent 70px
+      ),
+      linear-gradient(
+        to left,
+        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
+        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
+        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        transparent 70px
+      ),
+      var(--side-panel-bg);
+  }
+
+  @media (max-width: 1300px) {
+    body[data-side-panel-left]::before {
+      background:
+        linear-gradient(
+          to left,
+          color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
+          color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
+          color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+          transparent 70px
+        ),
+        var(--side-panel-bg);
+    }
+  }
+
+  body[data-side-panel-right]::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    right: max(0px, calc(var(--side-gutter) - var(--side-panel-right)));
+    width: var(--side-panel-right);
+    z-index: 12;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
+        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
+        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        transparent 70px
+      ),
+      linear-gradient(
+        to left,
+        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
+        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
+        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        transparent 70px
+      ),
+      var(--side-panel-bg);
+  }
+
+  @media (max-width: 1300px) {
+    body[data-side-panel-right]::after {
+      background:
+        linear-gradient(
+          to right,
+          color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
+          color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
+          color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+          transparent 70px
+        ),
+        var(--side-panel-bg);
+    }
+  }
+
+  .side-panel-sheet {
+    background-color: var(--side-panel-bg);
+    z-index: 13;
+    pointer-events: none;
+  }
+
+  /* Деликатная бумажная шероховатость подложки панели (inline SVG-шум, 0 сетевых запросов). */
+  .side-panel-sheet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 256px 256px;
+  }
+
+  .side-panel--push {
+    background: transparent;
+    z-index: 15;
+  }
+
+  /* Тонкий скроллбар внутри панели: появляется после раскрытия (`data-settled="true"`). */
+  .side-panel__body {
+    scrollbar-gutter: stable;
+  }
+
+  .side-panel__body::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .side-panel__body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .side-panel__body::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  .side-panel--push[data-open='true'][data-settled='true']
+    .side-panel__body::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-ink) 18%, transparent);
+  }
+
+  .side-panel--push[data-open='true'][data-settled='true']
+    .side-panel__body::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--color-ink) 34%, transparent);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    .side-panel__body {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+
+    .side-panel--push[data-open='true'][data-settled='true'] .side-panel__body {
+      scrollbar-color: color-mix(in oklab, var(--color-ink) 20%, transparent) transparent;
+    }
+  }
+
+  .side-panel--push[data-side='right'],
+  .side-panel-sheet[data-side='right'] {
+    right: max(0px, calc(var(--side-gutter) - var(--side-panel-width)));
+    left: auto;
+    transform: translateX(0);
+    filter: brightness(0.84);
+  }
+
+  .side-panel--push[data-side='left'],
+  .side-panel-sheet[data-side='left'] {
+    left: max(0px, calc(var(--side-gutter) - var(--side-panel-width)));
+    right: auto;
+    transform: translateX(0);
+    filter: brightness(0.84);
+  }
+
+  @media (min-width: 1301px) {
+    .side-panel--push[data-side='right'],
+    .side-panel-sheet[data-side='right'] {
+      transform: translateX(calc(-1 * min(var(--side-panel-width), var(--side-gutter))));
+    }
+
+    .side-panel--push[data-side='left'],
+    .side-panel-sheet[data-side='left'] {
+      transform: translateX(min(var(--side-panel-width), var(--side-gutter)));
+    }
+  }
+
+  @media (min-width: 1024px) and (max-width: 1300px) {
+    .side-panel--push[data-side='left'],
+    .side-panel-sheet[data-side='left'] {
+      left: 0;
+      right: auto;
+      transform: translateX(-100%);
+    }
+
+    .side-panel--push[data-side='right'],
+    .side-panel-sheet[data-side='right'] {
+      right: 0;
+      left: auto;
+      transform: translateX(100%);
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .side-panel--push,
+    .side-panel-sheet {
+      top: 0;
+    }
+
+    .side-panel--push[data-side='left'],
+    .side-panel-sheet[data-side='left'] {
+      left: 0;
+      right: auto;
+      transform: translateX(-100%);
+    }
+
+    .side-panel--push[data-side='right'],
+    .side-panel-sheet[data-side='right'] {
+      right: 0;
+      left: auto;
+      transform: translateX(100%);
+    }
+  }
+
+  /* Объявляется последним, чтобы transform: translateX(0) всегда побеждал на всех ширинах. */
+  .side-panel--push[data-open='true'],
+  .side-panel-sheet[data-open='true'] {
+    transform: translateX(0);
+    filter: brightness(1);
+    visibility: visible;
+    transition:
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      filter var(--panel-motion-duration) var(--panel-motion-ease),
+      visibility 0s;
+  }
+
+  .center-side {
+    position: relative;
+    z-index: 20;
+    background: var(--color-page-bg);
+  }
+
+  .side-panel-slit {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    width: 220px;
+    z-index: 18;
+    pointer-events: none;
+    visibility: hidden;
+    will-change: transform;
+    --slit-dir: to right;
+    --slit-origin: left center;
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
       visibility 0s linear var(--panel-motion-duration);
   }
 
-  .side-panel--push[data-side='right'] {
-    left: calc(50% + min(50vw, var(--container-wide) / 2) + var(--shell-shift, 0px));
-    right: auto;
-    transform: translateX(0);
-  }
-
-  .side-panel--push[data-side='left'] {
-    right: calc(50% + min(50vw, var(--container-wide) / 2) - var(--shell-shift, 0px));
-    left: auto;
-    transform: translateX(0);
-  }
-
-  /*
-    На 1660px+ свободного поля хватает: лист стоит на месте (--shell-shift: 0px),
-    закрытая панель прячется под лист и плавно выходит на GPU из-под его края.
-  */
-  @media (min-width: 1660px) {
-    .side-panel--push[data-side='right'] {
-      transform: translateX(-100%);
-    }
-
-    .side-panel--push[data-side='left'] {
-      transform: translateX(100%);
-    }
-  }
-
-  /*
-    На 1024..1659px панель выезжает от края окна на GPU, а слоты страницы
-    отъезжают на GPU на недостающую разницу (panelW - gutter) без сжатия ширины.
-  */
-  @media (min-width: 1024px) and (max-width: 1659px) {
-    .side-panel--push[data-side='left'] {
-      left: 0;
-      right: auto;
-      transform: translateX(-100%);
-    }
-
-    .side-panel--push[data-side='right'] {
-      right: 0;
-      left: auto;
-      transform: translateX(100%);
-    }
-  }
-
-  /*
-    На телефонах и планшетах (< 1024px) панель тоже выталкивает страницу на GPU
-    на свою ширину (--shell-shift = panelW, оставляя полоску страницы сбоку),
-    без сжатия контента и с z-55 от самого верха экрана.
-  */
-  @media (max-width: 1023px) {
-    .side-panel--push {
-      top: 0;
-      z-index: 55;
-    }
-
-    .side-panel--push[data-side='left'] {
-      left: 0;
-      right: auto;
-      transform: translateX(-100%);
-    }
-
-    .side-panel--push[data-side='right'] {
-      right: 0;
-      left: auto;
-      transform: translateX(100%);
-    }
-
-    .side-panel--push[data-open='true'] {
-      box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
-    }
-  }
-
-  /* Объявляется последним, чтобы transform: translateX(0) всегда побеждал на всех ширинах. */
-  .side-panel--push[data-open='true'] {
-    transform: translateX(0);
+  .side-panel-slit[data-open='true'] {
     visibility: visible;
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
       visibility 0s;
   }
 
-  /*
-    Полосы шапки. Средняя - над содержимым и над панелью; боковые - ниже
-    панели, чтобы приехавшая панель их закрывала.
+  .side-panel-slit__shadow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 1;
+    transform-origin: var(--slit-origin);
+    transform: scaleX(1);
+    background: linear-gradient(
+      var(--slit-dir),
+      color-mix(in oklab, var(--color-ink) 18%, transparent) 0%,
+      color-mix(in oklab, var(--color-ink) 7%, transparent) 24%,
+      color-mix(in oklab, var(--color-ink) 1.5%, transparent) 54%,
+      transparent 100%
+    );
+    transition:
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      opacity var(--panel-motion-duration) var(--panel-motion-ease);
+  }
 
-    Фон и размытие только у средней: по краям под шапкой ничего не проезжает,
-    и полоса фона там лишь мешала бы панели.
-  */
+  .side-panel-slit[data-open='true'] .side-panel-slit__shadow {
+    opacity: 0.6;
+    transform: scaleX(0.32);
+  }
+
+  .side-panel-slit[data-edge='outer'][data-side='left'] {
+    left: var(--side-gutter);
+    transform: translateX(calc(var(--shell-shift, 0px) - var(--side-panel-left, 0px)));
+    --slit-dir: to right;
+    --slit-origin: left center;
+  }
+
+  .side-panel-slit[data-edge='inner'][data-side='left'] {
+    left: calc(var(--side-gutter) - 220px);
+    transform: translateX(var(--shell-shift, 0px));
+    --slit-dir: to left;
+    --slit-origin: right center;
+  }
+
+  .side-panel-slit[data-edge='outer'][data-side='right'] {
+    right: var(--side-gutter);
+    transform: translateX(calc(var(--shell-shift, 0px) + var(--side-panel-right, 0px)));
+    --slit-dir: to left;
+    --slit-origin: right center;
+  }
+
+  .side-panel-slit[data-edge='inner'][data-side='right'] {
+    right: calc(var(--side-gutter) - 220px);
+    transform: translateX(var(--shell-shift, 0px));
+    --slit-dir: to right;
+    --slit-origin: left center;
+  }
+
+  /* Цветные засветы от стенок на z-14 (под контентом z-15, над листом z-13). */
+  .row-slit-glow {
+    position: absolute;
+    top: -48px;
+    bottom: -48px;
+    width: 220px;
+    z-index: 14;
+    pointer-events: none;
+    visibility: hidden;
+    will-change: transform;
+    --glow-dir: to right;
+    --glow-color: transparent;
+    background: linear-gradient(
+      var(--glow-dir),
+      color-mix(in oklab, var(--glow-color) 34%, transparent) 0%,
+      color-mix(in oklab, var(--glow-color) 14%, transparent) 46%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0px,
+      black 96px,
+      black calc(100% - 96px),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0px,
+      black 96px,
+      black calc(100% - 96px),
+      transparent 100%
+    );
+    transition:
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      visibility 0s linear var(--panel-motion-duration);
+  }
+
+  body[data-side-panel-left] .row-slit-glow[data-side='left'],
+  body[data-side-panel-right] .row-slit-glow[data-side='right'],
+  body:is([data-side-panel-left], [data-side-panel-right]) .row-slit-glow[data-edge='bottom'] {
+    visibility: visible;
+    transition:
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      visibility 0s;
+  }
+
+  .row-slit-glow[data-side='left'][data-edge='outer'] {
+    left: var(--side-gutter);
+    transform: translateX(calc(var(--shell-shift, 0px) - var(--side-panel-left, 0px)));
+    --glow-dir: to right;
+    --glow-color: var(--row-glow-outer);
+  }
+
+  .row-slit-glow[data-side='left'][data-edge='inner'] {
+    left: calc(var(--side-gutter) - 220px);
+    transform: translateX(var(--shell-shift, 0px));
+    --glow-dir: to left;
+    --glow-color: var(--row-glow-inner);
+  }
+
+  .row-slit-glow[data-side='right'][data-edge='outer'] {
+    right: var(--side-gutter);
+    transform: translateX(calc(var(--shell-shift, 0px) + var(--side-panel-right, 0px)));
+    --glow-dir: to left;
+    --glow-color: var(--row-glow-outer);
+  }
+
+  .row-slit-glow[data-side='right'][data-edge='inner'] {
+    right: calc(var(--side-gutter) - 220px);
+    transform: translateX(var(--shell-shift, 0px));
+    --glow-dir: to right;
+    --glow-color: var(--row-glow-inner);
+  }
+
+  .row-slit-glow[data-edge='bottom'] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 200px;
+    mask-image: none;
+    -webkit-mask-image: none;
+    --glow-dir: to top;
+    --glow-color: var(--row-glow-bottom);
+  }
+
+  @media (max-width: 1300px) {
+    .side-panel-slit[data-edge='outer'],
+    .row-slit-glow[data-edge='outer'] {
+      display: none;
+    }
+  }
+
+  .footer-bottom::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 96px;
+    pointer-events: none;
+    transform-origin: bottom center;
+    opacity: 1;
+    transform: scaleY(1);
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-ink) 18%, transparent) 0%,
+      color-mix(in oklab, var(--color-ink) 7%, transparent) 32%,
+      transparent 100%
+    );
+    transition:
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      opacity var(--panel-motion-duration) var(--panel-motion-ease);
+  }
+
+  body:is([data-side-panel-left], [data-side-panel-right]) .footer-bottom::after {
+    opacity: 0.6;
+    transform: scaleY(0.32);
+  }
+
   .header-center {
     position: relative;
     z-index: 30;
-    background: color-mix(in oklab, var(--color-page-bg) 80%, transparent);
+    background: color-mix(in oklab, var(--header-bg) 80%, transparent);
     backdrop-filter: blur(12px);
   }
 
   .header-side {
     position: relative;
-    z-index: 5;
-  }
-
-  /*
-    При фоне страницы по краям шапки уже не сплошной цвет, а фото: без своей
-    подложки боковые полосы обрывали шапку на краях листа. Подложка та же,
-    что у средней, слой прежний - панель их по-прежнему закрывает.
-  */
-  [data-site-shell][data-backdrop] .header-side {
-    background: color-mix(in oklab, var(--color-page-bg) 80%, transparent);
+    z-index: 20;
+    background: color-mix(in oklab, var(--header-bg) 80%, transparent);
     backdrop-filter: blur(12px);
   }
 
-  /*
-    Слои вокруг панели: средняя секция выше неё и закрывает собой, а шапка
-    с подвалом ниже - они растянуты на всю ширину и даже сдвинутые заходили бы
-    под панель полосой фона.
+  .footer-center,
+  .footer-side {
+    position: relative;
+    z-index: 20;
+    background: var(--footer-bg);
+  }
 
-    Слоя самим местам шапки и подвала не задаём. Номер при относительном
-    положении заводит собственный ящик слоёв, и полосы внутри спорят уже
-    только друг с другом: центральная полоса шапки, какой бы высокий номер
-    ей ни поставили, наружу не поднимается - панель приезжает и накрывает её,
-    срезая пункты меню. Без номера полосы остаются в общем ящике страницы
-    и меряются с панелью напрямую: боковые ниже неё, центральная выше.
-  */
   [data-slot='center'] {
     position: relative;
     z-index: 20;
   }
 
-  /*
-    Средняя секция подведена под шапку: её лист начинается от самого верха,
-    а содержимое отступает вниз ровно на высоту шапки и остаётся на месте.
-
-    Шапка полупрозрачна и с размытием, поэтому сквозь неё видно то, что лежит
-    ниже: без подведённого листа там просвечивала приехавшая панель. Теперь
-    под шапкой лист секции, и панель, заезжая за него, пропадает целиком.
-
-    Только когда шапка есть: без неё поднимать нечего.
-  */
-  [data-slot='top'] + [data-slot='center'] {
+  [data-slot='top'][data-sticky] + [data-slot='center'],
+  [data-slot='top'][data-sticky] + [data-slot-row='center'] {
     margin-top: calc(-1 * var(--header-height));
     padding-top: var(--header-height);
   }
 
-  /*
-    Слот шапки несёт transform (GPU-сдвиг при открытии SidePanel), а любой
-    transform заводит stacking context. Без явного z-index этот контекст
-    получает уровень 0, и [data-slot='center'] (z-index: 20, поднятый на
-    -var(--header-height)) накрывает шапку целиком. Уровень 30 держит шапку
-    над контентом (20) и ниже кнопки меню (50); pointer-events: none по бокам
-    не перехватывает клик по крестику боковой панели.
-  */
   [data-slot='top'] {
     position: relative;
-    z-index: 30;
-    pointer-events: none;
   }
 
-  [data-slot='top'] header > * {
-    pointer-events: auto;
-  }
-
-  /*
-    Липкость включает владелец галочкой в настройках сайта. Липнет само место
-    шапки, а не шапка внутри него: липкость держится в пределах родителя,
-    а он ростом ровно с шапку - она уехала бы вместе с ним за верх экрана.
-
-    Липкое место всегда заводит собственный ящик слоёв - так устроен sticky
-    в CSS. Без номера ящик оказывался ниже средней секции, и прокручиваемое
-    содержимое шло поверх шапки. Номер выше средней секции и панели: шапка
-    остаётся над всем, а приехавшая панель начинается под ней.
-  */
   [data-slot='top'][data-sticky] {
     position: sticky;
     top: 0;
     z-index: 30;
   }
 
-  /*
-    Подвал ниже боковой панели (15) и центра (20): при прокрутке до низа
-    подвал не должен перекрывать открытую боковую панель.
-  */
   [data-slot='bottom'] {
     position: relative;
-    z-index: 10;
   }
 
   /*
@@ -660,10 +961,10 @@
     делает элемент контейнером для position:fixed, и окна карточек внутри
     полосы открывались от её верха, а не посреди экрана.
   */
-  [data-site-shell][data-backdrop] > [data-slot='center'] {
+  [data-site-shell][data-backdrop] [data-slot='center'] {
     background-color: transparent;
   }
-  [data-site-shell][data-backdrop] > [data-slot='center']::before {
+  [data-site-shell][data-backdrop] [data-slot='center']::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -672,8 +973,13 @@
     backdrop-filter: blur(22px) saturate(1.15);
   }
 
+  /* При фоновом фото страницы крылья не должны перекрывать PageBackdrop сплошным цветом. */
+  [data-site-shell][data-backdrop] .center-side {
+    background: transparent;
+  }
+
   /* Тёмная пара фона и так приглушена - вуаль тоньше, иначе фото пропадает. */
-  :root[data-theme='dark'] [data-site-shell][data-backdrop] > [data-slot='center']::before {
+  :root[data-theme='dark'] [data-site-shell][data-backdrop] [data-slot='center']::before {
     background-color: color-mix(in oklab, var(--color-bg) 55%, transparent);
   }
 
@@ -697,7 +1003,7 @@
     opacity: var(--veil-dark);
   }
 
-  [data-site-shell][data-backdrop] > [data-slot='center'] section.bg-bg {
+  [data-site-shell][data-backdrop] [data-slot='center'] section.bg-bg {
     background-color: transparent;
   }
 }

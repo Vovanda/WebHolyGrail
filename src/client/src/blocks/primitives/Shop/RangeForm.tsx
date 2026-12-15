@@ -1,7 +1,8 @@
 'use client';
 
-import type { Facet } from 'contracts';
+import type { Facet, FilterState } from 'contracts';
 import Form from 'next/form';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { type FilterPlace, placeHref } from './facet-parts';
@@ -24,6 +25,12 @@ export function RangeForm({
   readonly place: FilterPlace;
   readonly facet: Facet;
 }) {
+  let router: ReturnType<typeof useRouter> | null = null;
+  try {
+    router = useRouter();
+  } catch {
+    // SSR / юнит-тесты без AppRouterContext.
+  }
   const isRange = facet.view === 'range';
   const selectedMin = isRange ? boundText(facet.selected.min) : '';
   const selectedMax = isRange ? boundText(facet.selected.max) : '';
@@ -60,7 +67,24 @@ export function RangeForm({
     setMinVal(lo);
     setMaxVal(hi);
 
-    // Next <Form> читает значения прямо из элементов формы во время submit.
+    // С JS сразу переходим на канонический URL (`?price=430..1000`) через router.push,
+    // минуя промежуточный серверный редирект с `?price.min=...&price.max=...` и мерцание.
+    // Без JS форма продолжает работать штатно как GET на `place.basePath` (R14).
+    if (router) {
+      event.preventDefault();
+      const nextState: FilterState =
+        lo !== '' || hi !== ''
+          ? {
+              ...rest,
+              [facet.key]: {
+                ...(lo !== '' ? { min: Number(lo) } : {}),
+                ...(hi !== '' ? { max: Number(hi) } : {}),
+              },
+            }
+          : rest;
+      router.push(placeHref(place, nextState), { scroll: false });
+      return;
+    }
     const minEl = event.currentTarget.elements.namedItem(`${facet.key}.min`);
     const maxEl = event.currentTarget.elements.namedItem(`${facet.key}.max`);
     if (minEl instanceof HTMLInputElement) minEl.value = lo;

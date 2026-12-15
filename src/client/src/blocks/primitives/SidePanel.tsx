@@ -117,10 +117,39 @@ export function SidePanel({
     setMounted(true);
   }, []);
 
+  // Скроллбар панели показывается только после завершения выезда и мгновенно
+  // прячется при начале закрытия, чтобы серая полоса не портила кромку в движении.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setSettled(false);
+      return;
+    }
+    if (typeof document !== 'undefined' && document.body.dataset['resizing'] === 'true') {
+      setSettled(true);
+      return;
+    }
+    const raw =
+      typeof window !== 'undefined'
+        ? getComputedStyle(document.documentElement)
+            .getPropertyValue('--panel-motion-duration')
+            .trim()
+        : '';
+    const parsed = raw.endsWith('ms')
+      ? parseFloat(raw)
+      : raw.endsWith('s')
+        ? parseFloat(raw) * 1000
+        : 520;
+    const ms = Number.isFinite(parsed) && parsed > 0 ? parsed : 520;
+    const t = setTimeout(() => setSettled(true), ms);
+    return () => clearTimeout(t);
+  }, [open]);
+
   const close = useCallback(() => setOpen(false), [setOpen]);
 
   const triggerRef = useRef<HTMLSpanElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   // Верх панели: с какой высоты экрана она начинается.
   const [top, setTop] = useState(0);
 
@@ -222,7 +251,20 @@ export function SidePanel({
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    // Публикуем реальную ширину окна без полосы прокрутки (как foqlens/panel.js),
+    // чтобы --side-gutter и положение панели совпадали с листом пиксель в пиксель.
+    function syncViewportWidth() {
+      const w = document.body.clientWidth || document.documentElement.clientWidth;
+      document.documentElement.style.setProperty('--vw', `${w}px`);
+    }
+    syncViewportWidth();
+
+    // ResizeObserver на <body> ловит появление/исчезновение скроллбара (как в foqlens/panel.js).
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncViewportWidth) : null;
+    ro?.observe(document.body);
+
     function onResize() {
+      syncViewportWidth();
       document.body.dataset['resizing'] = 'true';
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
@@ -232,6 +274,7 @@ export function SidePanel({
 
     window.addEventListener('resize', onResize);
     return () => {
+      ro?.disconnect();
       window.removeEventListener('resize', onResize);
       if (timer) clearTimeout(timer);
       delete document.body.dataset['resizing'];
@@ -256,8 +299,8 @@ export function SidePanel({
       if (!target) return;
       if (panelRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return;
-      // На ПК сдвигающая панель стоит рядом с контентом: клик мимо неё не должен
-      // закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
+      // На ПК сдвигающая панель стоит рядом с контентом (карта/каталог/новости):
+      // клик мимо неё не должен закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
       if (keepOpenOnDesktop && window.innerWidth >= 1024) return;
       // Клик по другой карточке (#d= / data-detail-dialog) обновляет содержимое
       // открытой панели, а не закрывает её.
@@ -279,6 +322,124 @@ export function SidePanel({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, close]);
+
+  /*
+    Закрытие боковой панели свайпом к её краю на тачскринах:
+    для left — свайп влево, для right — свайп вправо. Во время жеста
+    синхронно двигаем и саму панель, и --side-panel-<side> на body, чтобы
+    страница, крылья и тени ехали за пальцем 1:1; карусели и вертикальный
+    скролл внутри панели не перехватываются.
+  */
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
+    const dir = side === 'left' ? -1 : 1;
+
+    let tracking = false;
+    let lockedHorizontal = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let dragPx = 0;
+    let panelW = 0;
+
+    const hasHorizontalScroller = (target: EventTarget | null): boolean => {
+      let el = target instanceof Element ? target : null;
+      while (el && el !== panel) {
+        if (el.getAttribute('data-part') === 'carousel-viewport') return true;
+        if (el.scrollWidth > el.clientWidth + 2) {
+          const ox = window.getComputedStyle(el).overflowX;
+          if (ox === 'auto' || ox === 'scroll') return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    };
+
+    const resetInlineDrag = () => {
+      delete document.body.dataset['resizing'];
+      panel.style.removeProperty('transform');
+      sheetRef.current?.style.removeProperty('transform');
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      if (hasHorizontalScroller(e.target)) return;
+      const t = e.touches[0]!;
+      tracking = true;
+      lockedHorizontal = false;
+      startX = t.clientX;
+      startY = t.clientY;
+      startTime = Date.now();
+      dragPx = 0;
+      panelW = panel.getBoundingClientRect().width || 320;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const t = e.touches[0]!;
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (!lockedHorizontal) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+          tracking = false;
+          return;
+        }
+        if (dx * dir > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          lockedHorizontal = true;
+          document.body.dataset['resizing'] = 'true';
+        } else {
+          return;
+        }
+      }
+
+      if (e.cancelable) e.preventDefault();
+      dragPx = Math.max(0, Math.min(panelW, dx * dir));
+      const tx = `translateX(${dir * dragPx}px)`;
+      panel.style.transform = tx;
+      if (sheetRef.current) sheetRef.current.style.transform = tx;
+      document.body.style.setProperty(cssKey, `max(0px, calc(${width} - ${dragPx}px))`);
+    };
+
+    const onTouchEnd = () => {
+      if (!tracking) return;
+      tracking = false;
+      if (!lockedHorizontal) return;
+      lockedHorizontal = false;
+
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const velocity = dragPx / elapsed;
+      const shouldClose =
+        dragPx >= Math.max(72, panelW * 0.25) || (dragPx >= 36 && velocity >= 0.45);
+
+      resetInlineDrag();
+      if (shouldClose) {
+        close();
+      } else {
+        document.body.style.setProperty(cssKey, width);
+      }
+    };
+
+    panel.addEventListener('touchstart', onTouchStart, { passive: true });
+    panel.addEventListener('touchmove', onTouchMove, { passive: false });
+    panel.addEventListener('touchend', onTouchEnd, { passive: true });
+    panel.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    return () => {
+      panel.removeEventListener('touchstart', onTouchStart);
+      panel.removeEventListener('touchmove', onTouchMove);
+      panel.removeEventListener('touchend', onTouchEnd);
+      panel.removeEventListener('touchcancel', onTouchEnd);
+      if (lockedHorizontal) {
+        resetInlineDrag();
+        document.body.style.setProperty(cssKey, width);
+      }
+    };
+  }, [open, side, width, close]);
 
   const toggle = () => {
     followTrigger();
@@ -303,24 +464,43 @@ export function SidePanel({
       {mounted &&
         createPortal(
           <>
-            <aside
-              ref={panelRef}
-              aria-hidden={!open}
-              // Признаки читает CSS: на широком экране панель не выезжает, а
-              // проступает из-под страницы, и правило должно знать сторону
-              // и состояние.
+            {/*
+              Слои панели в едином глобальном порядке z-index:
+              - z-13: непрозрачный лист фона панели (.side-panel-sheet)
+              - z-14: цветные засветы от стенок (RowSlitGlow внутри Header/center/Footer — скроллятся 1:1 с ними!)
+              - z-15: контент панели (.side-panel--push, прозрачный фон — фото и кнопки не красятся)
+              - z-18: чёрная тень глубины щели (строго НАД контентом панели и ПОД стенками z-20)
+            */}
+            <div
+              ref={sheetRef}
+              aria-hidden="true"
               data-open={open ? 'true' : 'false'}
               data-side={side}
-              // Ширина идёт переменной, а не готовым правилом: на широком экране
-              // её задаёт раскладка - панель встаёт вплотную к средней секции,
-              // и заданное здесь число там только мешало бы.
               style={
                 {
                   '--side-panel-width': width,
                   ...(alignTop === 'trigger' ? { top: `${top}px` } : {}),
                 } as React.CSSProperties
               }
-              className={cn('side-panel--push', panelClasses({ side, alignTop }), className)}
+              className="side-panel-sheet"
+            />
+            <aside
+              ref={panelRef}
+              aria-hidden={!open}
+              data-open={open ? 'true' : 'false'}
+              data-settled={settled ? 'true' : 'false'}
+              data-side={side}
+              style={
+                {
+                  '--side-panel-width': width,
+                  ...(alignTop === 'trigger' ? { top: `${top}px` } : {}),
+                } as React.CSSProperties
+              }
+              className={cn(
+                'side-panel--push yarl__no_scroll_padding',
+                panelClasses({ side, alignTop }),
+                className,
+              )}
             >
               {/*
                 Шапка панели стоит на месте: прокручивается только содержимое.
@@ -356,10 +536,18 @@ export function SidePanel({
               </div>
 
               {/* Прокручивается содержимое, а не панель целиком. */}
-              <div className="side-panel__body flex-1 overflow-y-auto overscroll-contain p-4">
+              <div className="side-panel__body flex-1 overflow-y-auto overscroll-contain p-4 pb-16">
                 {children}
               </div>
             </aside>
+            {/*
+              Слой теней глубины щели и цветных засветов на z-18: строго выше панели
+              (z-15) и строго ниже всех раздвигающихся стенок (z-20/z-30), поэтому тени
+              симметричны при открытии и закрытии и никогда не вылезают на соседние секции.
+            */}
+            {/* Слой чёрной тени глубины щели (z-18: над контентом z-15, под стенками z-20). */}
+            <SidePanelSlitEdge edge="outer" side={side} open={open} />
+            <SidePanelSlitEdge edge="inner" side={side} open={open} />
           </>,
           document.body,
         )}
@@ -401,9 +589,8 @@ export function panelClasses({
     // Верх задан в стилях, а не классом: на широком экране панель начинается
     // ниже шапки сайта - шапка лежит слоем выше и накрывала бы её.
     alignTop === 'trigger' ? 'border-t' : '',
-    // Заливка задана в стилях: она считается от фона листа, а классом
-    // перебивалась бы.
-    'border-border shadow-[inset_0_2px_6px_-4px_rgb(0_0_0/0.35)]',
+    // Заливка и лёгкая тень шва заданы в globals.css (.side-panel--push).
+    'border-border',
     // Границы с обеих сторон: на широком экране панель встаёт по краю страницы,
     // а до края окна остаётся ещё поле, и внешний край панели повисает в пустоте.
     // Прижатая к краю окна вторую границу не показывает - она уходит за край.
@@ -412,4 +599,30 @@ export function panelClasses({
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/**
+ * Одна кромка чёрной тени глубины щели (`z-18`, над контентом панели `z-15` и под стенками `z-20`).
+ * Цветные засветы живут внутри самих полос (`RowSlitGlow`, `z-14`), поэтому скроллятся 1:1 с ними.
+ */
+function SidePanelSlitEdge({
+  edge,
+  side,
+  open,
+}: {
+  readonly edge: 'outer' | 'inner';
+  readonly side: 'left' | 'right';
+  readonly open: boolean;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-open={open ? 'true' : 'false'}
+      data-side={side}
+      data-edge={edge}
+      className="side-panel-slit yarl__no_scroll_padding"
+    >
+      <span className="side-panel-slit__shadow" />
+    </div>
+  );
 }

@@ -351,6 +351,7 @@ mirror	src/client/src/blocks/primitives/RichText/hasLexicalContent.test.ts
 mirror	src/client/src/blocks/primitives/RichText/index.ts
 mirror	src/client/src/blocks/primitives/RichText/LexicalRenderer.tsx
 mirror	src/client/src/blocks/primitives/RichText/RichTextBlock.tsx
+mirror	src/client/src/blocks/primitives/RowSlitGlow.tsx
 mirror	src/client/src/blocks/primitives/ScrollList/index.ts
 mirror	src/client/src/blocks/primitives/SectionEyebrow.test.tsx
 mirror	src/client/src/blocks/primitives/SectionEyebrow.tsx
@@ -391,6 +392,7 @@ mirror	src/client/src/blocks/primitives/Shop/SpecTable.tsx
 mirror	src/client/src/blocks/primitives/Shop/ui.ts
 mirror	src/client/src/blocks/primitives/SidePanel.test.ts
 mirror	src/client/src/blocks/primitives/SidePanel.tsx
+mirror	src/client/src/blocks/primitives/SidePanelBootstrap.tsx
 mirror	src/client/src/blocks/primitives/SocialIcon.tsx
 mirror	src/client/src/blocks/primitives/StackTransparency.tsx
 mirror	src/client/src/blocks/primitives/Tilt.tsx

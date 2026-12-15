@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <ThemeBootstrap config={themeConfig} />
         <PaletteOverride config={themeConfig} />
       </head>
-      <body className="min-h-screen font-sans">
+      <body suppressHydrationWarning className="min-h-screen font-sans">
         <SiteLayout config={layoutConfig} settings={settings} pathname={pathname}>
           {children}
         </SiteLayout>
