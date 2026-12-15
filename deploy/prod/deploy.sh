@@ -591,6 +591,16 @@ if [ "$HEALTHY" != true ]; then
   exit 1
 fi
 
+rollback_inactive() {
+  docker logs --tail 30 "$SITE_SLUG-cms-$INACTIVE" 2>&1 | sed 's/^/     /'
+  SITE_SLUG=$SITE_SLUG \
+  COLOR=$INACTIVE \
+  CMS_PORT=$INACTIVE_CMS_PORT \
+  CLIENT_PORT=$INACTIVE_CLIENT_PORT \
+  TAG=$TAG \
+    "${INFISICAL_RUN[@]}" -p "$SITE_SLUG-$INACTIVE" -f "$COMPOSE_FILE" down
+}
+
 # 3.5. Auto-migrate. Идемпотентно: `payload migrate` skip'ает уже применённые.
 # Запускается ДО switch nginx — чтобы новый цвет получил актуальную schema до
 # того как принять traffic. Старый цвет ещё работает на старой schema; для
@@ -606,19 +616,37 @@ if ! docker exec "$SITE_SLUG-cms-$INACTIVE" pnpm --filter cms migrate >"$MIGRATE
   echo "   ✗ migrate failed — rolling back"
   echo "   ── вывод миграции ──"
   sed 's/^/     /' "$MIGRATE_LOG"
-  docker logs --tail 30 "$SITE_SLUG-cms-$INACTIVE" 2>&1 | sed 's/^/     /'
-  SITE_SLUG=$SITE_SLUG \
-  COLOR=$INACTIVE \
-  CMS_PORT=$INACTIVE_CMS_PORT \
-  CLIENT_PORT=$INACTIVE_CLIENT_PORT \
-  TAG=$TAG \
-    "${INFISICAL_RUN[@]}" -p "$SITE_SLUG-$INACTIVE" -f "$COMPOSE_FILE" down
   rm -f "$MIGRATE_LOG"
+  rollback_inactive
   exit 1
 fi
 sed 's/^/     /' "$MIGRATE_LOG"
 rm -f "$MIGRATE_LOG"
-echo "   ✓ migrations applied"
+
+# 3.5b. Verify: `payload migrate` может тихо выйти с кодом 0 без применения новой
+# миграции. Проверяем через `migrate:status`, что в колонке Ran не осталось `No`.
+MIGRATE_STATUS_LOG=$(mktemp)
+if ! docker exec "$SITE_SLUG-cms-$INACTIVE" pnpm --filter cms migrate:status >"$MIGRATE_STATUS_LOG" 2>&1; then
+  echo "   ✗ migrate:status failed — rolling back"
+  echo "   ── вывод migrate:status ──"
+  sed 's/^/     /' "$MIGRATE_STATUS_LOG"
+  rm -f "$MIGRATE_STATUS_LOG"
+  rollback_inactive
+  exit 1
+fi
+ESC=$(printf '\033')
+PENDING_MIGRATIONS=$(sed "s/${ESC}\[[0-9;]*[A-Za-z]//g" "$MIGRATE_STATUS_LOG" \
+  | grep -E '([│|][[:space:]]*No[[:space:]]*[│|]|Pending migrations)' || true)
+if [ -n "$PENDING_MIGRATIONS" ]; then
+  echo "   ✗ migrate exited 0, but unapplied migrations remain — rolling back"
+  echo "   ── неприменённые миграции ──"
+  printf '%s\n' "$PENDING_MIGRATIONS" | sed 's/^/     /'
+  rm -f "$MIGRATE_STATUS_LOG"
+  rollback_inactive
+  exit 1
+fi
+rm -f "$MIGRATE_STATUS_LOG"
+echo "   ✓ migrations applied and verified"
 
 # 3.6. Seed — идемпотентный засев стартового контента (home page, initial admin
 # если задан ADMIN_INITIAL_PASSWORD). На существующей БД — no-op: home создаётся
