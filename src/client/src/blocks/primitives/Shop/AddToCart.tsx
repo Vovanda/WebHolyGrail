@@ -10,14 +10,23 @@ import { cn } from '@/lib/utils';
 import { QuantityStepper } from './QuantityStepper';
 import { primaryButton } from './ui';
 
+const subtleButton =
+  'inline-flex items-center justify-center rounded-md border border-border-strong bg-surface font-medium text-ink transition-colors hover:border-ink hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50';
+
+const SIZE_CLASS = {
+  sm: 'h-8 px-3 text-xs',
+  md: 'h-10 px-4 text-sm',
+  lg: 'h-11 px-5 text-sm',
+} as const;
+
 /**
- * Кнопка «В корзину» на карточке позиции, а после - счётчик количества.
+ * Кнопка «В корзину» на карточке позиции, а после - счётчик количества той же высоты.
  *
  * @remarks
- * Позиция уже в корзине - карточка показывает счётчик с числом из корзины,
- * в том числе после обновления страницы, и ссылку в корзину. Минус до нуля
- * убирает позицию, и карточка снова предлагает «В корзину». Плюс гаснет на
- * остатке: штучную второй раз не взять.
+ * Позиция уже в корзине - вместо кнопки появляется единая капсула счётчика `− N +`
+ * ровно той же высоты и ширины, поэтому карточка и сетка не дёргаются ни на пиксель.
+ * В сетке используется спокойный `tone="subtle"`, чтобы 20 карточек не рябили акцентом,
+ * а уже добавленные позиции выделялись акцентным степпером; на странице позиции - `tone="primary"`.
  *
  * Корзина живёт в браузере, на сервере её нет. Пока она не прочитана, кнопка
  * неактивна: иначе нажатие до чтения положило бы вторую штуку незаметно.
@@ -27,9 +36,11 @@ export function AddToCart({
   snapshot,
   title,
   available,
-  cartHref = '/cart',
+  cartHref: _cartHref = '/cart',
   label = 'В корзину',
-  className = 'min-h-11 w-full',
+  tone = 'primary',
+  size = 'lg',
+  className,
 }: {
   readonly offer: number;
   /** Карточка как её видит покупатель: корзина покажет строку сразу, не дожидаясь сервера. */
@@ -38,8 +49,13 @@ export function AddToCart({
   readonly title?: string;
   /** Сколько можно взять; пусто - без ограничений. */
   readonly available: number | null;
+  /** Сохранён для обратной совместимости (R10). */
   readonly cartHref?: string;
-  /** Размер кнопки: карточка витрины ставит компактную, страница позиции - во всю ширину. */
+  /** Визуальный вес кнопки: `subtle` для сетки карточек, `primary` для одиночного CTA. */
+  readonly tone?: 'primary' | 'subtle' | undefined;
+  /** Единая высота для кнопки и степпера, чтобы переключение не меняло высоту карточки. */
+  readonly size?: 'sm' | 'md' | 'lg' | undefined;
+  /** Дополнительные классы для кнопки. */
   readonly className?: string;
   /** Надпись на кнопке: «В корзину» или «Оставить заявку» у позиции по заявке. */
   readonly label?: string;
@@ -52,22 +68,16 @@ export function AddToCart({
 
   if (ready && inCart > 0) {
     return (
-      <div
-        data-part="card-action"
-        className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1"
-      >
+      <div data-part="card-action" className="w-full">
         <QuantityStepper
           value={inCart}
           max={available ?? MAX_QUANTITY}
           title={title ?? snapshot?.title ?? 'позиция'}
+          size={size}
+          variant="accent"
+          fullWidth
           onChange={(next) => cart.set(offer, next)}
         />
-        <a
-          href={cartHref}
-          className="whitespace-nowrap text-sm text-accent underline-offset-2 hover:underline"
-        >
-          В корзине
-        </a>
       </div>
     );
   }
@@ -76,7 +86,12 @@ export function AddToCart({
       type="button"
       data-part="card-action"
       disabled={!ready}
-      className={cn(primaryButton, className)}
+      className={cn(
+        tone === 'subtle' ? subtleButton : primaryButton,
+        'w-full',
+        SIZE_CLASS[size],
+        className,
+      )}
       onClick={() => {
         if (snapshot) writeSnapshots(OFFER_SNAPSHOTS, { [String(offer)]: snapshot });
         cart.add(offer);
