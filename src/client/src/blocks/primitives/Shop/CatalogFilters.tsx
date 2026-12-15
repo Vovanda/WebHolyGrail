@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+
+import { applyRangePairs, type RangePairInput } from '@/lib/shop/catalog-href';
 
 import { SidePanel } from '../SidePanel';
-import { getDesktopFiltersOpen, setDesktopFiltersOpen } from './panel-memory';
+import { type FilterPlace, placeHref } from './facet-parts';
+import { getDesktopFiltersOpen, isDesktopViewport, setDesktopFiltersOpen } from './panel-memory';
 import { primaryButton } from './ui';
 
 /** Панель была открыта перед переходом: фильтр работает ссылками, и страница перезагружается. */
@@ -25,12 +29,15 @@ const REOPEN = 'whg-filters-open';
  * выбирает несколько значений подряд, не открывая её заново.
  */
 export function CatalogFilters({
+  place,
   found,
   selected,
   resetHref,
   locationKey,
   children,
 }: {
+  /** Контекст выдачи для единого применения всех диапазонов кнопкой внизу панели. */
+  readonly place?: FilterPlace | undefined;
   readonly found: number | null;
   /** Сколько условий выбрано - число на кнопке. */
   readonly selected: number;
@@ -40,7 +47,15 @@ export function CatalogFilters({
   readonly locationKey?: string | undefined;
   readonly children: React.ReactNode;
 }) {
+  let router: ReturnType<typeof useRouter> | null = null;
+  try {
+    router = useRouter();
+  } catch {
+    // SSR / юнит-тесты без AppRouterContext.
+  }
   const [open, setOpen] = useState(() => getDesktopFiltersOpen());
+  const [hasPendingRanges, setHasPendingRanges] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
 
   const clearReopen = () => {
     try {
@@ -67,6 +82,7 @@ export function CatalogFilters({
   // после закрытия панели.
   useEffect(() => {
     clearReopen();
+    setHasPendingRanges(false);
   }, [locationKey, found, selected]);
 
   useEffect(() => {
@@ -95,6 +111,50 @@ export function CatalogFilters({
       }
     }
   };
+
+  const collectRangePairs = (): RangePairInput[] => {
+    const root = filterRef.current;
+    if (!root) return [];
+    const forms = root.querySelectorAll<HTMLFormElement>(
+      '[data-part="facet-range"][data-facet-key]',
+    );
+    const pairs: RangePairInput[] = [];
+    for (const form of forms) {
+      const key = form.dataset.facetKey;
+      if (!key) continue;
+      const minEl = form.elements.namedItem(`${key}.min`);
+      const maxEl = form.elements.namedItem(`${key}.max`);
+      pairs.push({
+        key,
+        rawMin: minEl instanceof HTMLInputElement ? minEl.value : '',
+        rawMax: maxEl instanceof HTMLInputElement ? maxEl.value : '',
+        nonNegative: form.dataset.nonNegative !== 'false',
+      });
+    }
+    return pairs;
+  };
+
+  const handleApply = () => {
+    if (place && router) {
+      const { nextState, changed } = applyRangePairs(place.state, collectRangePairs());
+      if (changed) {
+        setHasPendingRanges(false);
+        router.push(placeHref(place, nextState), { scroll: false });
+      }
+    }
+    // На ПК боковая панель стоит рядом с выдачей и не захлопывается; на мобилке закрывает шторку.
+    if (!isDesktopViewport()) {
+      handleOpenChange(false);
+    }
+  };
+
+  const buttonLabel = hasPendingRanges
+    ? 'Применить'
+    : found === null
+      ? 'Показать'
+      : found > 0
+        ? `Показать ${found}`
+        : 'Ничего не найдено';
 
   const neutralButton =
     'inline-flex items-center justify-center rounded-md border border-border-strong bg-surface px-5 py-2.5 font-medium text-ink transition-colors hover:bg-surface-hover';
@@ -139,7 +199,17 @@ export function CatalogFilters({
         </button>
       )}
     >
-      <div data-part="filter" onClickCapture={remember} onSubmitCapture={remember}>
+      <div
+        ref={filterRef}
+        data-part="filter"
+        onClickCapture={remember}
+        onSubmitCapture={remember}
+        onInput={() => {
+          if (!place) return;
+          const { changed } = applyRangePairs(place.state, collectRangePairs());
+          setHasPendingRanges(changed);
+        }}
+      >
         {children}
       </div>
       <div className="sticky bottom-0 z-[1] -mx-4 mt-6 flex items-center gap-3 border-t border-border bg-[var(--side-panel-bg,var(--color-bg))] px-4 py-3">
@@ -156,11 +226,11 @@ export function CatalogFilters({
         )}
         <button
           type="button"
-          onClick={() => handleOpenChange(false)}
+          onClick={handleApply}
           data-part="filter-show"
-          className={`${found === 0 ? neutralButton : primaryButton} min-h-11 flex-1`}
+          className={`${!hasPendingRanges && found === 0 ? neutralButton : primaryButton} min-h-11 flex-1`}
         >
-          {found === null ? 'Показать' : found > 0 ? `Показать ${found}` : 'Ничего не найдено'}
+          {buttonLabel}
         </button>
       </div>
     </SidePanel>

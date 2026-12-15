@@ -45,7 +45,7 @@ export function FacetPanel({
                 {facet.view === 'checks' ? (
                   <FacetOptions place={place} facet={facet} />
                 ) : (
-                  <RangeForm place={place} facet={facet} />
+                  <RangeForm place={place} facet={facet} showSubmit={false} />
                 )}
               </section>
             ))}

@@ -56,6 +56,7 @@ vi.mock('../SidePanel', () => ({
 
 const { AddFilter } = await import('./AddFilter');
 const { CatalogFilters } = await import('./CatalogFilters');
+const { FacetPanel } = await import('./FacetPanel');
 const { QuickFilters } = await import('./QuickFilters');
 const { RangeForm } = await import('./RangeForm');
 const { ShopSearchBar } = await import('./ShopSearchBar');
@@ -183,6 +184,14 @@ describe('фильтры магазина (стабилизация F1–F9)', (
     };
     const tempHtml = renderToStaticMarkup(<RangeForm place={PLACE} facet={tempFacet} />);
     expect(tempHtml).not.toContain('min="0"');
+    expect(tempHtml).toContain('Применить');
+
+    const panelHtml = renderToStaticMarkup(
+      <FacetPanel place={PLACE} facets={[priceFacet, tempFacet]} />,
+    );
+    expect(panelHtml).not.toContain('Применить');
+    expect(panelHtml).toContain('data-facet-key="price"');
+    expect(panelHtml).toContain('data-facet-key="temp"');
   });
 
   it('AddFilter ограничивает ширину выпадающей панели экраном', () => {
