@@ -84,7 +84,7 @@ export default async function OfferPage({ params }: { params: Promise<Params> })
   const path = `/shop/item/${offer.slug ?? ''}`;
 
   return (
-    <section className="block-space bg-bg">
+    <section className="bg-bg pt-2 pb-12 md:pt-4 md:pb-16">
       <div className="mx-auto max-w-wide px-4 md:px-6">
         <Breadcrumbs items={crumbs} copyLink />
         <ShopTopBar tree={place?.tree ?? []} current={(place?.path ?? []).map((s) => s.slug)} />
