@@ -61,4 +61,13 @@ describe('SidePanel — инварианты геометрии, теней и p
     expect(SIDEPANEL_TSX).toContain('.yarl__root');
     expect(SIDEPANEL_TSX).toContain('[role="dialog"]');
   });
+
+  it('подложка модалок и кнопки поверх фото используют тёмные scrim-токены, а не --color-ink', () => {
+    expect(GLOBALS_CSS).toMatch(/--scrim-on-media:\s*rgb\(0 0 0/);
+    expect(GLOBALS_CSS).toMatch(/--scrim-backdrop:\s*rgb\(0 0 0/);
+    expect(GLOBALS_CSS).toMatch(/\.action-button--on-media\s*\{[^}]*var\(--scrim-on-media\)/s);
+    expect(GLOBALS_CSS).toMatch(
+      /\[data-part='detail-backdrop'\]\s*\{[^}]*var\(--scrim-backdrop\)/s,
+    );
+  });
 });
