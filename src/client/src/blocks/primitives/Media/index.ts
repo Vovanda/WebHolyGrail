@@ -12,4 +12,5 @@
  */
 export { MediaImage } from './MediaImage';
 export { MediaReveal } from './MediaReveal';
+export { MediaScrub, type MediaScrubItem } from './MediaScrub';
 export { PageLightbox } from './PageLightbox';

@@ -1,11 +1,12 @@
-import type { MediaRef, OfferView } from 'contracts';
+import type { OfferView } from 'contracts';
 import { discountPercent, formatMoney } from 'contracts';
 
 import { CopyCode } from '@/blocks/primitives/CopyCode';
-import { MediaImage } from '@/blocks/primitives/Media';
+import { MediaImage, MediaScrub } from '@/blocks/primitives/Media';
 import { MediaPlaceholder } from '@/blocks/primitives/Media/MediaPlaceholder';
 
 import { AddToCart } from './AddToCart';
+import { offerMediaItems } from './ui';
 
 /** Наличие одной строкой: покупатель видит, можно ли взять и сколько. */
 function availability(offer: OfferView, gone: boolean) {
@@ -39,7 +40,7 @@ export function OfferCard({
   readonly offer: OfferView;
   readonly cartHref: string;
 }) {
-  const image = typeof offer.image === 'object' && offer.image ? (offer.image as MediaRef) : null;
+  const photos = offerMediaItems(offer);
   const price = offer.price;
   const stock = typeof offer.stock === 'number' ? offer.stock : null;
   const gone = stock !== null && stock <= 0;
@@ -47,15 +48,25 @@ export function OfferCard({
   const discount = discountPercent(price, offer.listPrice);
   const stockLine = availability(offer, gone);
   const title = href ? <a href={href}>{offer.title}</a> : offer.title;
-  const picture = image ? (
-    <MediaImage
-      media={image}
-      place="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 300px"
-      alt=""
-      zoom={false}
-      className={`h-full w-full object-cover${gone ? ' opacity-60 grayscale' : ''}`}
-    />
-  ) : null;
+  const imgClass = `h-full w-full object-cover${gone ? ' opacity-60 grayscale' : ''}`;
+  const mediaPlace = '(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 300px';
+  const picture =
+    photos.length > 1 ? (
+      <MediaScrub
+        items={photos}
+        place={mediaPlace}
+        className="h-full w-full"
+        imgClassName={imgClass}
+      />
+    ) : photos.length === 1 ? (
+      <MediaImage
+        media={photos[0]!.media}
+        place={mediaPlace}
+        alt=""
+        zoom={false}
+        className={imgClass}
+      />
+    ) : null;
   // Фото нет - нейтральное поле с иконкой той же высоты, название стоит на своём месте ниже.
   const media = picture ?? <MediaPlaceholder />;
   return (
