@@ -126,7 +126,7 @@ ssh deploy@<vps> "SLUG=<slug> \
 4. **Pull** images для inactive color
 5. **Up** inactive color через `compose.bluegreen.yml`
 6. **Healthcheck loop** 60s (cms + client)
-7. **Apply migrations** через `docker exec ... pnpm migrate`
+7. **Apply & verify migrations** через `docker exec ... pnpm --filter cms migrate` + проверка `migrate:status`: если осталась неприменённая миграция (`│ No │` или `Pending migrations`), `rollback_inactive` останавливает неактивный цвет до переключения nginx
 8. **Switch nginx upstream** symlink → inactive → reload
 9. **Save** active color в `ACTIVE_COLOR` файл
 10. **Stop** old color (5s grace)
