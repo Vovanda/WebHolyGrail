@@ -220,36 +220,33 @@
     затемняет ровно настолько, чтобы значок читался на любом кадре, и берётся
     от чернил палитры: на смуглой палитре чистый чёрный выглядит провалом.
   */
+  /*
+    Кнопка поверх фотографии всегда на тёмной подложке со светлым значком:
+    в тёмной теме --color-ink становится белым и высветлял бы кнопку вместо затемнения.
+  */
   .action-button--on-media {
     height: 2.5rem;
     width: 2.5rem;
     border: 0;
     border-radius: var(--radius-full);
-    background: color-mix(in oklab, var(--color-ink) 45%, transparent);
+    background: var(--scrim-on-media);
     backdrop-filter: none;
-    color: var(--color-bg);
+    color: var(--color-on-accent, #fff);
   }
 
   .action-button--on-media:hover {
-    background: color-mix(in oklab, var(--color-ink) 70%, transparent);
-    color: var(--color-bg);
+    background: var(--scrim-on-media-hover);
+    color: var(--color-on-accent, #fff);
   }
 
   /*
-    Фон под окнами (подтверждение, карточка DetailDrawer) затемняет страницу: в светлой теме чернилами
-    палитры, в тёмной - её фоном, потому что чернила там светлые. Утилита
-    bg-ink/55 здесь не годится - цвет задан переменной, и Tailwind не строит
-    для него класс с прозрачностью.
+    Фон под окнами (подтверждение, карточка DetailDrawer) всегда тёмный
+    в обеих темах: токен --scrim-backdrop на базе rgb(0 0 0 / ...).
   */
   [data-part='confirm']::backdrop,
   [data-part='detail-backdrop'] {
-    background: color-mix(in oklab, var(--color-ink) 55%, transparent);
+    background: var(--scrim-backdrop);
     backdrop-filter: blur(2px);
-  }
-
-  :root[data-theme='dark'] [data-part='confirm']::backdrop,
-  :root[data-theme='dark'] [data-part='detail-backdrop'] {
-    background: color-mix(in oklab, var(--color-bg) 70%, transparent);
   }
 
   /*
@@ -378,6 +375,9 @@
     --side-panel-pre-strong: rgb(0 0 0 / 0.11);
     --side-panel-pre-mid: rgb(0 0 0 / 0.04);
     --side-panel-pre-soft: rgb(0 0 0 / 0.01);
+    --scrim-on-media: rgb(0 0 0 / 0.48);
+    --scrim-on-media-hover: rgb(0 0 0 / 0.72);
+    --scrim-backdrop: rgb(0 0 0 / 0.52);
     --header-bg: var(--color-page-bg);
     --footer-bg: var(--color-page-bg);
   }
@@ -390,6 +390,7 @@
     --side-panel-pre-strong: rgb(0 0 0 / 0.38);
     --side-panel-pre-mid: rgb(0 0 0 / 0.15);
     --side-panel-pre-soft: rgb(0 0 0 / 0.04);
+    --scrim-backdrop: rgb(0 0 0 / 0.7);
   }
 
   /*
