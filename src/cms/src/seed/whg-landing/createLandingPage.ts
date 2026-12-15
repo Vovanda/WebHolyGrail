@@ -215,6 +215,7 @@ function buildLandingPageData(media: MediaMap) {
       // 3. Stack transparency — brand-logos через simple-icons CDN (brand-colors).
       {
         blockType: 'stack-transparency' as const,
+        blockName: 'stack',
         heading: 'Что под капотом',
         subtitle: 'Решения зафиксированы — фокусируйтесь на продукте.',
         items: [
@@ -260,6 +261,7 @@ function buildLandingPageData(media: MediaMap) {
       //   emoji где simple-icons нет ниши (architecture).
       {
         blockType: 'feature-grid' as const,
+        blockName: 'features',
         heading: 'Что вам не придётся решать',
         items: [
           {
@@ -367,6 +369,7 @@ function buildLandingPageData(media: MediaMap) {
       // (паттерн Supabase/Resend "Build in a weekend / Scale to millions").
       {
         blockType: 'project-types-grid' as const,
+        blockName: 'growth',
         heading: 'Одна архитектура. Несколько сценариев роста.',
         headingAccent: 'Несколько сценариев роста.',
         subtitle:

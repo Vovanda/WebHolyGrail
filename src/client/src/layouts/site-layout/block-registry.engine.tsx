@@ -188,12 +188,19 @@ export function renderBlockNode(
     на пустой промежуточный узел.
   */
   const css = scopedAppearance(String(node.id ?? ''), blockCss(node), 'child');
-  if (!css) return vClass ? <div className={vClass}>{rendered}</div> : rendered;
+  const anchor = blockAnchor(node);
+  const wrapperClass = [anchor ? 'scroll-mt-24' : '', vClass].filter(Boolean).join(' ');
+
+  if (!css && !wrapperClass && !anchor) return rendered;
 
   return (
     <>
-      <style>{css}</style>
-      <div className={vClass || undefined} data-block={String(node.id ?? '')}>
+      {css ? <style>{css}</style> : null}
+      <div
+        id={anchor}
+        className={wrapperClass || undefined}
+        data-block={css ? String(node.id ?? '') : undefined}
+      >
         {rendered}
       </div>
     </>
@@ -205,4 +212,22 @@ function blockCss(node: BlockNode): string {
   const data = node.data as Record<string, unknown> | undefined;
   const css = data?.['appearanceCss'];
   return typeof css === 'string' ? css : '';
+}
+
+/**
+ * Якорь секции для ссылок вида `/#stack`, `/#features`, `/#growth`.
+ *
+ * @remarks
+ * Берётся из явного `anchor` или стандартного поля Payload `blockName` —
+ * без отдельной миграции БД. Принимает только латинский slug (`[a-zA-Z][a-zA-Z0-9_-]*`),
+ * чтобы произвольные подписи блоков в админке не становились битыми `id`.
+ * Для `request-form` якорь ставит сам компонент, дубль здесь не нужен.
+ */
+export function blockAnchor(node: BlockNode): string | undefined {
+  if (node.blockType === 'request-form') return undefined;
+  const data = node.data as Record<string, unknown> | undefined;
+  const raw = data?.['anchor'] ?? data?.['blockName'];
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(trimmed) ? trimmed : undefined;
 }
