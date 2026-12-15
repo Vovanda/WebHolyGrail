@@ -362,6 +362,7 @@ mirror	src/client/src/blocks/primitives/SectionEyebrow.tsx
 mirror	src/client/src/blocks/primitives/Separator/index.ts
 mirror	src/client/src/blocks/primitives/Separator/WaveDivider.tsx
 mirror	src/client/src/blocks/primitives/Shop/ActiveFilters.tsx
+mirror	src/client/src/blocks/primitives/Shop/AddFilter.test.tsx
 mirror	src/client/src/blocks/primitives/Shop/AddFilter.tsx
 mirror	src/client/src/blocks/primitives/Shop/AddToCart.tsx
 mirror	src/client/src/blocks/primitives/Shop/Cart.tsx
