@@ -67,7 +67,7 @@ export function OfferTile({
         {price && !gone && (
           <div
             data-part="tile-action"
-            className="absolute inset-x-1.5 bottom-1.5 rounded-lg bg-bg/90 p-1 opacity-0 transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100"
+            className="absolute inset-x-1.5 bottom-1.5 rounded-lg border border-border bg-bg/95 p-1 opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100"
           >
             <AddToCart
               offer={offer.id}
@@ -75,7 +75,8 @@ export function OfferTile({
               title={offer.title}
               available={stock}
               cartHref={cartHref}
-              className="min-h-8 w-full px-3 py-1 text-sm"
+              tone="subtle"
+              size="sm"
               label={offer.howToBuy === 'request' ? 'Оставить заявку' : 'В корзину'}
             />
           </div>

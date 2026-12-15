@@ -77,24 +77,22 @@ export function OfferCard({
       <div className="mt-3 flex flex-1 flex-col">
         <div data-part="card-price">
           {price ? (
-            <>
+            <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
               {discount !== null && (
                 <span
                   data-part="card-discount"
-                  className="mb-1 inline-block rounded-md bg-success px-1.5 py-0.5 text-sm font-medium leading-none text-accent-fg"
+                  className="self-center rounded bg-success px-1.5 py-0.5 text-xs font-medium leading-none text-accent-fg"
                 >
                   −{discount}%
                 </span>
               )}
-              <p className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-                <span className="text-xl font-bold leading-6 text-ink">{formatMoney(price)}</span>
-                {offer.listPrice && (
-                  <s data-part="card-list-price" className="text-sm text-muted">
-                    {formatMoney(offer.listPrice)}
-                  </s>
-                )}
-              </p>
-            </>
+              <span className="text-lg font-bold leading-6 text-ink">{formatMoney(price)}</span>
+              {offer.listPrice && (
+                <s data-part="card-list-price" className="text-xs text-muted">
+                  {formatMoney(offer.listPrice)}
+                </s>
+              )}
+            </p>
           ) : (
             <p className="text-base font-medium leading-6 text-muted">Цена по запросу</p>
           )}
@@ -116,13 +114,11 @@ export function OfferCard({
               Бронь {formatMoney(offer.deposit)} вперёд
             </p>
           )}
-          {/* Наличие своей строкой над кнопкой: «В наличии: 1000 шт.» не упрётся в неё. */}
+          {/* Наличие спокойной строкой над кнопкой, чтобы не дублировать зелёный акцент со скидкой. */}
           <p
             data-part="card-stock"
             data-state={stockLine.state}
-            className={`text-[13px] leading-4 ${
-              stockLine.state === 'in-stock' ? 'text-success' : 'text-muted'
-            }`}
+            className="text-xs leading-4 text-muted"
           >
             {stockLine.text}
           </p>
@@ -134,7 +130,8 @@ export function OfferCard({
                 title={offer.title}
                 available={stock}
                 cartHref={cartHref}
-                className="min-h-9 px-4 py-1.5 text-sm"
+                tone="subtle"
+                size="md"
                 label={offer.howToBuy === 'request' ? 'Оставить заявку' : 'В корзину'}
               />
             </div>
