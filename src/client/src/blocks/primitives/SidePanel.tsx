@@ -310,6 +310,18 @@ export function SidePanel({
       ) {
         return;
       }
+      // Порталы поверх панели (PhotoLightbox / yet-another-react-lightbox, диалоги)
+      // монтируются прямо в document.body снаружи panelRef: клик по их кнопкам
+      // (зум, стрелки, слайд) не должен закрывать SidePanel на мобилке (< 1024px).
+      if (
+        target.closest('.yarl__root, .yarl__portal, [role="dialog"]') ||
+        path.some(
+          (node) =>
+            node instanceof Element && node.matches('.yarl__root, .yarl__portal, [role="dialog"]'),
+        )
+      ) {
+        return;
+      }
       // На ПК сдвигающая панель стоит рядом с контентом (карта/каталог/новости):
       // клик мимо неё не должен закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
       if (keepOpenOnDesktop && window.innerWidth >= 1024) return;
@@ -328,7 +340,14 @@ export function SidePanel({
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') close();
+      if (event.key !== 'Escape') return;
+      // Escape должен закрывать только верхний модал (PhotoLightbox / диалог), а не панель под ним.
+      if (
+        document.querySelector('.yarl__portal, .yarl__root, [role="dialog"][aria-modal="true"]')
+      ) {
+        return;
+      }
+      close();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
