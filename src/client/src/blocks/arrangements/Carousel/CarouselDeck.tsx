@@ -238,20 +238,21 @@ export function CarouselDeck({
     return list;
   }, [transition, marquee, speed, pauseOnHover, pauseOnInteraction, autoplay, autoplayFirst]);
 
+  const [measured, setMeasured] = useState(false);
   const [fits, setFits] = useState(false);
-  // Когда все карточки помещаются в окно без прокрутки, зеркальный RTL прижимал бы
-  // каждую вторую ленту к правому краю с пустой дырой слева — отключаем RTL при fits.
-  const effectiveReverse = reverse && !fits;
+  // До первого замера и когда все карточки помещаются в окно без прокрутки,
+  // зеркальный RTL прижимал бы каждую вторую ленту к правому краю с рывком при рефреше.
+  const effectiveReverse = measured && reverse && !fits;
 
   const options = useMemo(
     () => ({
-      loop,
+      loop: loop && !fits,
       align: mode === 'single' ? ('center' as const) : ('start' as const),
       containScroll: 'trimSnaps' as const,
       // Обратный ход - зеркальная лента: шаг «вперёд» у движка идёт справа налево.
       direction: effectiveReverse ? ('rtl' as const) : ('ltr' as const),
     }),
-    [loop, mode, effectiveReverse],
+    [loop, fits, mode, effectiveReverse],
   );
 
   const [viewportRef, embla] = useEmblaCarousel(options, plugins);
@@ -292,6 +293,7 @@ export function CarouselDeck({
       const slides = embla.slideNodes();
       const width = slides.reduce((sum, node) => sum + node.getBoundingClientRect().width, 0);
       setFits(width <= viewport.clientWidth + 1);
+      setMeasured(true);
     };
     measure();
     embla.on('reInit', measure);
@@ -348,7 +350,7 @@ export function CarouselDeck({
     Признак не от числа плиток, а от их настоящей ширины: одна и та же лента
     умещается на широком экране и не умещается на среднем.
   */
-  const scrollable = !fits && (loop || canPrev || canNext);
+  const scrollable = measured && !fits && (loop || canPrev || canNext);
 
   return (
     <div
@@ -373,6 +375,9 @@ export function CarouselDeck({
           data-part="carousel-track"
           className={cn(
             'flex items-stretch',
+            // Короткая лента центрируется чистым CSS с первого кадра SSR,
+            // при переполнении safe center откатывается к началу без обрезания и сдвига.
+            mode === 'row' && '[justify-content:safe_center]',
             (height || (mode === 'single' && aspect)) && 'min-h-0',
             // Зазор берётся из переменной, а не из класса: так его переопределяют
             // видом блока - той же строкой «свойство: значение», что и отступы.
@@ -414,7 +419,7 @@ export function CarouselDeck({
         </>
       )}
 
-      {dots && !single && !fits && (
+      {dots && measured && !single && !fits && (
         <div
           data-part="carousel-dots"
           className={cn(

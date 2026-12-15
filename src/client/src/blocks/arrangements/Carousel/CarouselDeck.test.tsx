@@ -120,4 +120,16 @@ describe('CarouselDeck', () => {
     expect(withEdge).toContain('px-4');
     expect(without).not.toContain('px-4');
   });
+
+  it('на первом кадре SSR нет стрелок и RTL-прыжка, короткая лента центрируется CSS', () => {
+    const html = renderToStaticMarkup(
+      <CarouselDeck loop reverse arrows dots>
+        {cards(5)}
+      </CarouselDeck>,
+    );
+    expect(html).not.toContain('data-part="carousel-arrow"');
+    expect(html).not.toContain('data-part="carousel-dots"');
+    expect(html).not.toContain('dir="rtl"');
+    expect(html).toContain('[justify-content:safe_center]');
+  });
 });
