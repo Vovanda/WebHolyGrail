@@ -97,6 +97,7 @@ export interface OfferCard {
   /** Слаг раздела каталога. */
   readonly section: string | null;
   readonly specs: Readonly<Record<string, SpecValue>>;
+  readonly gallery?: readonly unknown[] | undefined;
 }
 
 /** Позиция в индексе каталога: карточка и время создания - для сортировки «новинки». */

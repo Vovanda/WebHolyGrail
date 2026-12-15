@@ -106,6 +106,7 @@ export function toOfferView(card: OfferCard, money: MoneyPort, now: Date): Offer
     stock: card.stock,
     summary: card.summary,
     image: card.image,
+    ...(card.gallery && card.gallery.length > 0 ? { gallery: card.gallery } : {}),
     howToBuy: card.howToBuy,
     deposit: card.deposit === null ? null : money.at(card.deposit, now),
     slug: card.slug,
