@@ -74,10 +74,10 @@ export function NavDrawer({
         className={[
           // Вид у всех кнопок-действий один и описан в стилях: они стоят в одной
           // полосе по верху окна и разными читались бы как чужие друг другу.
-          'action-button action-button--floating z-50',
+          'action-button action-button--floating yarl__no_scroll_padding z-50',
           isLeft
-            ? 'left-[max(16px,calc((100vw-1300px)/2+24px))]'
-            : 'right-[max(16px,calc((100vw-1300px)/2+24px))]',
+            ? 'left-[calc(var(--side-gutter,0px)+24px)]'
+            : 'right-[calc(var(--side-gutter,0px)+24px)]',
         ].join(' ')}
       >
         {open ? <IconX /> : <IconBurger />}
@@ -112,7 +112,7 @@ export function NavDrawer({
             Лого по центру и кликабельно → главная. */}
         {/* Drawer header — высота и отступы как у sticky-Header сайта
             (py-3 + h-9 monogram = 60px, pl-4 md:pl-6) для visual continuity. */}
-        <div className="flex items-center gap-2 py-3 pl-4 md:pl-6 pr-4 border-b border-border">
+        <div className="flex h-[var(--header-height)] shrink-0 items-center gap-2 pl-4 md:pl-6 pr-4 border-b border-border">
           <Link
             href="/"
             onClick={() => setOpen(false)}

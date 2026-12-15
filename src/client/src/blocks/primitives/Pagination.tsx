@@ -9,14 +9,31 @@ export interface PaginationProps {
   readonly currentPage: number;
   readonly totalPages: number;
   readonly hrefBuilder?: (page: number) => string;
+  /** Клиентское переключение страницы без перезагрузки URL (для локальных списков). */
+  readonly onPageChange?: (page: number) => void;
   readonly className?: string;
 }
 
-export function Pagination({ currentPage, totalPages, hrefBuilder, className }: PaginationProps) {
+export function Pagination({
+  currentPage,
+  totalPages,
+  hrefBuilder,
+  onPageChange,
+  className,
+}: PaginationProps) {
   if (totalPages <= 1) return null;
   const href = hrefBuilder ?? ((p: number) => `?page=${p}`);
 
   const pages = buildPageList(currentPage, totalPages);
+  const clickHandler = (target: number) =>
+    onPageChange
+      ? {
+          onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+            e.preventDefault();
+            onPageChange(target);
+          },
+        }
+      : {};
 
   return (
     <nav
@@ -27,6 +44,7 @@ export function Pagination({ currentPage, totalPages, hrefBuilder, className }: 
         data-part="action"
         href={currentPage > 1 ? href(currentPage - 1) : undefined}
         aria-disabled={currentPage <= 1}
+        {...(currentPage > 1 ? clickHandler(currentPage - 1) : {})}
         className={cn(
           'px-3 py-1.5 rounded-md text-sm font-semibold',
           currentPage > 1
@@ -47,6 +65,7 @@ export function Pagination({ currentPage, totalPages, hrefBuilder, className }: 
             href={href(p)}
             data-part="item"
             aria-current={p === currentPage ? 'page' : undefined}
+            {...clickHandler(p)}
             className={cn(
               'min-w-[36px] px-2 py-1.5 rounded-md text-sm font-semibold text-center',
               p === currentPage
@@ -62,6 +81,7 @@ export function Pagination({ currentPage, totalPages, hrefBuilder, className }: 
         data-part="action"
         href={currentPage < totalPages ? href(currentPage + 1) : undefined}
         aria-disabled={currentPage >= totalPages}
+        {...(currentPage < totalPages ? clickHandler(currentPage + 1) : {})}
         className={cn(
           'px-3 py-1.5 rounded-md text-sm font-semibold',
           currentPage < totalPages

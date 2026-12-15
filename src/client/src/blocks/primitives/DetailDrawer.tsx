@@ -25,6 +25,8 @@ import { SidePanel } from './SidePanel';
 export interface DetailDrawerProps {
   /** Уникальный ключ — должен совпадать с тем что `openDetail(type, id)` пушит. */
   readonly slug: string;
+  /** Префиксы (до `:`), которые обслуживает эта панель (например `['dog', 'rkf']`), чтобы смена вида не дёргала закрытие. */
+  readonly kinds?: readonly string[];
   /** Контент внутри. */
   readonly children: React.ReactNode;
   /** Класс на сам drawer (по умолчанию 440px). */
@@ -96,6 +98,25 @@ export function closeDetail(): void {
     if (!window.location.hash.startsWith('#d=')) return;
     const ours = (window.history.state as { d?: string } | null)?.d;
     if (ours) {
+      // Сохраняем текущую позицию прокрутки: history.back() иначе возвращает
+      // scrollY к моменту открытия панели и телепортирует страницу наверх.
+      const prevX = window.scrollX;
+      const prevY = window.scrollY;
+      const prevRestoration =
+        'scrollRestoration' in window.history ? window.history.scrollRestoration : undefined;
+      if (prevRestoration !== undefined) {
+        window.history.scrollRestoration = 'manual';
+      }
+      const restore = () => {
+        window.scrollTo({ left: prevX, top: prevY, behavior: 'instant' });
+        requestAnimationFrame(() => {
+          window.scrollTo({ left: prevX, top: prevY, behavior: 'instant' });
+          if (prevRestoration !== undefined) {
+            window.history.scrollRestoration = prevRestoration;
+          }
+        });
+      };
+      window.addEventListener('popstate', restore, { once: true });
       window.history.back();
       return;
     }
@@ -108,6 +129,7 @@ export function closeDetail(): void {
 
 export function DetailDrawer({
   slug,
+  kinds,
   children,
   className,
   title,
@@ -131,7 +153,22 @@ export function DetailDrawer({
     if (wasOpen.current && !open) {
       setLeaving(true);
       if (isSide) {
-        timer = setTimeout(() => setLeaving(false), 260);
+        // Держим содержимое ровно до конца --panel-motion-duration (раньше было
+        // захардкожено 260ms при длительности 520ms, из-за чего контент пропадал
+        // на середине закрытия).
+        const raw =
+          typeof window !== 'undefined'
+            ? getComputedStyle(document.documentElement)
+                .getPropertyValue('--panel-motion-duration')
+                .trim()
+            : '';
+        const parsed = raw.endsWith('ms')
+          ? parseFloat(raw)
+          : raw.endsWith('s')
+            ? parseFloat(raw) * 1000
+            : 520;
+        const durationMs = Number.isFinite(parsed) && parsed > 0 ? parsed : 520;
+        timer = setTimeout(() => setLeaving(false), durationMs + 40);
       }
     }
     if (open) setLeaving(false);
@@ -147,26 +184,41 @@ export function DetailDrawer({
     closeDetail();
   }, [open]);
 
+  const initializedRef = useRef(false);
+
   useEffect(() => {
-    function check() {
+    function matchHash(): boolean {
       const h = parseHash();
-      // Открыт пока kind (префикс до `:`) совпадает — каскадная смена ключа
-      // внутри того же kind (например rkf:OLD → rkf:NEW при клике родителя)
-      // НЕ закрывает drawer. Контент перерисуется через `key` извне (slug
-      // меняется → children обновятся), но визуально drawer остаётся
-      // открытым. Без этого был flicker close→open 300ms на каждом каскаде.
-      if (!h) {
-        setOpen(false);
-        return;
-      }
+      if (!h) return false;
       const myKind = slug.split(':')[0];
       const hKind = h.split(':')[0];
-      if (myKind && hKind) {
-        setOpen(myKind === hKind);
-      } else {
-        setOpen(h === slug);
+      if (kinds && kinds.length > 0 && hKind) {
+        return kinds.includes(hKind);
       }
+      if (myKind && hKind) {
+        return myKind === hKind;
+      }
+      return h === slug;
     }
+
+    function check() {
+      const shouldOpen = matchHash();
+      // На старте страницы с уже открытым `#d=...` в URL (рефреш / прямая ссылка)
+      // панель и сдвиг каркаса встают на место мгновенно без анимации выезда.
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        if (shouldOpen && isSide && typeof document !== 'undefined') {
+          document.body.dataset['resizing'] = 'true';
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              delete document.body.dataset['resizing'];
+            });
+          });
+        }
+      }
+      setOpen(shouldOpen);
+    }
+
     check();
     window.addEventListener('hashchange', check);
     window.addEventListener('popstate', check);
@@ -174,7 +226,16 @@ export function DetailDrawer({
       window.removeEventListener('hashchange', check);
       window.removeEventListener('popstate', check);
     };
-  }, [slug]);
+  }, [slug, kinds, isSide]);
+
+  // При переключении на другую сущность возвращаем прокрутку тела панели к верху.
+  useEffect(() => {
+    if (!open || !isSide) return;
+    const body = document.querySelector<HTMLElement>(
+      `aside.side-panel--push[data-side="${placement}"][data-open="true"] .side-panel__body`,
+    );
+    if (body) body.scrollTop = 0;
+  }, [slug, open, isSide, placement]);
 
   // Esc to close (для центрального диалога; у SidePanel свой слушатель Esc).
   useEffect(() => {

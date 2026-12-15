@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { PanelConfig, SiteLayoutConfig, SiteSettings, SlotName } from 'contracts';
 
 import { MediaReveal, PageLightbox } from '@/blocks/primitives/Media';
+import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
 
 import { blockSpaceVars, hasBackdrop } from '@/lib/page-backdrop';
 
@@ -89,18 +90,46 @@ export function SiteLayout({
         </div>
       )}
 
-      <div data-slot="center" className={centerContentClass}>
-        {grouped.center.length > 0
-          ? grouped.center.map((panel) => (
-              <PanelHost
-                key={panel.id}
-                panel={panel}
-                settings={settings}
-                pageChildren={isPageOutletPanel(panel) ? children : undefined}
-              />
-            ))
-          : children}
-      </div>
+      {isClassicSite ? (
+        <div data-slot-row="center" className="relative flex flex-1 w-full">
+          <RowSlitGlow outerColor="var(--color-page-bg)" innerColor="var(--color-bg)" />
+          <div
+            aria-hidden="true"
+            data-wing="left"
+            className="center-side flex-1 min-w-0 overflow-hidden"
+          />
+          <div data-slot="center" className={centerContentClass}>
+            {grouped.center.length > 0
+              ? grouped.center.map((panel) => (
+                  <PanelHost
+                    key={panel.id}
+                    panel={panel}
+                    settings={settings}
+                    pageChildren={isPageOutletPanel(panel) ? children : undefined}
+                  />
+                ))
+              : children}
+          </div>
+          <div
+            aria-hidden="true"
+            data-wing="right"
+            className="center-side flex-1 min-w-0 overflow-hidden"
+          />
+        </div>
+      ) : (
+        <div data-slot="center" className={centerContentClass}>
+          {grouped.center.length > 0
+            ? grouped.center.map((panel) => (
+                <PanelHost
+                  key={panel.id}
+                  panel={panel}
+                  settings={settings}
+                  pageChildren={isPageOutletPanel(panel) ? children : undefined}
+                />
+              ))
+            : children}
+        </div>
+      )}
 
       {grouped.bottom.length > 0 && (
         <div data-slot="bottom" className="flex flex-col">

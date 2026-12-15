@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { Github } from 'lucide-react';
 import { type BlockNode, siteNav, type SiteSettings } from 'contracts';
 
+import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
+
 /**
  * Footer — минималистичный нижний слой template'а.
  *
@@ -72,80 +74,99 @@ export function Footer({
   const columns = 1 + (hasDocs ? 1 : 0) + (hasProject ? 1 : 0) + (hasSettingsNav ? 1 : 0);
 
   return (
-    <footer className="border-t border-border bg-page-bg text-ink">
-      <div
-        className={[
-          // mobile = 2 cols (wordmark занимает full-width через col-span-2 ниже);
-          // sm+ = 2 cols (wordmark тоже full-width на узких sm-tablets);
-          // md+ = равные 1/2/3 cols
-          'mx-auto max-w-wide px-4 md:px-6 py-10 md:py-14 grid gap-6 md:gap-12 grid-cols-2',
-          columns === 3 ? 'md:grid-cols-3' : columns === 2 ? 'md:grid-cols-2' : 'md:grid-cols-1',
-        ].join(' ')}
-      >
-        {/* Col 1 — wordmark + tagline. Full-width на mobile/sm (col-span-2),
+    <footer className="relative text-ink">
+      <div className="relative flex w-full">
+        <RowSlitGlow
+          outerColor="var(--footer-bg)"
+          innerColor="var(--footer-bg)"
+          bottomColor="var(--footer-bg)"
+        />
+        <div
+          aria-hidden="true"
+          data-wing="left"
+          className="footer-side flex-1 min-w-0 overflow-hidden border-t border-border"
+        />
+        <div
+          className={[
+            // mobile = 2 cols (wordmark занимает full-width через col-span-2 ниже);
+            // sm+ = 2 cols (wordmark тоже full-width на узких sm-tablets);
+            // md+ = равные 1/2/3 cols
+            'footer-center mx-auto w-full max-w-wide shrink-0 border-t border-border px-4 md:px-6 py-10 md:py-14 grid gap-6 md:gap-12 grid-cols-2',
+            columns === 3 ? 'md:grid-cols-3' : columns === 2 ? 'md:grid-cols-2' : 'md:grid-cols-1',
+          ].join(' ')}
+        >
+          {/* Col 1 — wordmark + tagline. Full-width на mobile/sm (col-span-2),
             на md+ занимает свою равную колонку. */}
-        <div className="col-span-2 md:col-span-1">
-          <div className="font-display text-lg font-semibold text-ink">{siteName}</div>
-          {tagline && <p className="mt-3 text-sm text-muted leading-relaxed max-w-xs">{tagline}</p>}
-          {githubUrl && (
-            <a
-              href={githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${siteName} on GitHub`}
-              className="icon-button icon-button--outlined mt-4"
-            >
-              <Github size={16} />
-            </a>
+          <div className="col-span-2 md:col-span-1">
+            <div className="font-display text-lg font-semibold text-ink">{siteName}</div>
+            {tagline && (
+              <p className="mt-3 text-sm text-muted leading-relaxed max-w-xs">{tagline}</p>
+            )}
+            {githubUrl && (
+              <a
+                href={githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${siteName} on GitHub`}
+                className="icon-button icon-button--outlined mt-4"
+              >
+                <Github size={16} />
+              </a>
+            )}
+          </div>
+
+          {/* Col 2 — Документация (если есть) */}
+          {hasDocs && (
+            <nav>
+              <div className="font-display font-semibold text-ink text-sm mb-3">Документация</div>
+              <ul className="space-y-2">
+                {docs.map((item) => (
+                  <li key={item.href}>
+                    <FooterLink href={item.href} label={item.label} />
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          {/* Col 3 — Проект (если есть) */}
+          {hasProject && (
+            <nav>
+              <div className="font-display font-semibold text-ink text-sm mb-3">Проект</div>
+              <ul className="space-y-2">
+                {project.map((item) => (
+                  <li key={item.href}>
+                    <FooterLink href={item.href} label={item.label} />
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          {/* Fallback: если node.data не задал docsLinks/projectLinks — показываем
+            SiteSettings.footerNav (или mainNav) единой колонкой "Навигация". */}
+          {hasSettingsNav && (
+            <nav>
+              <div className="font-display font-semibold text-ink text-sm mb-3">Навигация</div>
+              <ul className="space-y-2">
+                {settingsNav.map((item) => (
+                  <li key={item.href}>
+                    <FooterLink href={item.href} label={item.label} />
+                  </li>
+                ))}
+              </ul>
+            </nav>
           )}
         </div>
-
-        {/* Col 2 — Документация (если есть) */}
-        {hasDocs && (
-          <nav>
-            <div className="font-display font-semibold text-ink text-sm mb-3">Документация</div>
-            <ul className="space-y-2">
-              {docs.map((item) => (
-                <li key={item.href}>
-                  <FooterLink href={item.href} label={item.label} />
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-
-        {/* Col 3 — Проект (если есть) */}
-        {hasProject && (
-          <nav>
-            <div className="font-display font-semibold text-ink text-sm mb-3">Проект</div>
-            <ul className="space-y-2">
-              {project.map((item) => (
-                <li key={item.href}>
-                  <FooterLink href={item.href} label={item.label} />
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-
-        {/* Fallback: если node.data не задал docsLinks/projectLinks — показываем
-            SiteSettings.footerNav (или mainNav) единой колонкой "Навигация". */}
-        {hasSettingsNav && (
-          <nav>
-            <div className="font-display font-semibold text-ink text-sm mb-3">Навигация</div>
-            <ul className="space-y-2">
-              {settingsNav.map((item) => (
-                <li key={item.href}>
-                  <FooterLink href={item.href} label={item.label} />
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+        <div
+          aria-hidden="true"
+          data-wing="right"
+          className="footer-side flex-1 min-w-0 overflow-hidden border-t border-border"
+        />
       </div>
 
-      {/* Bottom bar */}
-      <div className="border-t border-border">
+      {/* Bottom bar — цельная полоса копирайта (z-19) над утопленной панелью */}
+      <div className="footer-bottom relative z-[19] border-t border-border bg-page-bg">
         <div className="mx-auto max-w-wide px-4 md:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
           {/* MIT — лицензия движка, а не сайта на нём. По умолчанию только
               копирайт; приписку вроде «ИП Иванов» редактор задаёт в data.legal. */}
