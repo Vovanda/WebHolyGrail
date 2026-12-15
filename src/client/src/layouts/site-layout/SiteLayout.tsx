@@ -63,7 +63,7 @@ export function SiteLayout({
   //   тень листа - токен --shadow-sheet; нижний край скруглён.
   const isClassicSite = (config.grid?.template ?? 'classic-site') === 'classic-site';
   const centerContentClass = isClassicSite
-    ? 'relative flex-1 flex flex-col mx-auto w-full max-w-wide bg-bg shadow-[var(--shadow-sheet)] rounded-b-[18px] overflow-hidden'
+    ? 'relative shrink-0 flex flex-col w-full max-w-wide bg-bg shadow-[var(--shadow-sheet)] rounded-b-[18px] overflow-hidden'
     : 'flex-1 flex flex-col';
 
   return (

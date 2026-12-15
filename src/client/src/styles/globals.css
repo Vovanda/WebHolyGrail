@@ -927,7 +927,8 @@
     z-index: 20;
   }
 
-  [data-slot='top'][data-sticky] + [data-slot='center'] {
+  [data-slot='top'][data-sticky] + [data-slot='center'],
+  [data-slot='top'][data-sticky] + [data-slot-row='center'] {
     margin-top: calc(-1 * var(--header-height));
     padding-top: var(--header-height);
   }
@@ -960,10 +961,10 @@
     делает элемент контейнером для position:fixed, и окна карточек внутри
     полосы открывались от её верха, а не посреди экрана.
   */
-  [data-site-shell][data-backdrop] > [data-slot='center'] {
+  [data-site-shell][data-backdrop] [data-slot='center'] {
     background-color: transparent;
   }
-  [data-site-shell][data-backdrop] > [data-slot='center']::before {
+  [data-site-shell][data-backdrop] [data-slot='center']::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -972,8 +973,13 @@
     backdrop-filter: blur(22px) saturate(1.15);
   }
 
+  /* При фоновом фото страницы крылья не должны перекрывать PageBackdrop сплошным цветом. */
+  [data-site-shell][data-backdrop] .center-side {
+    background: transparent;
+  }
+
   /* Тёмная пара фона и так приглушена - вуаль тоньше, иначе фото пропадает. */
-  :root[data-theme='dark'] [data-site-shell][data-backdrop] > [data-slot='center']::before {
+  :root[data-theme='dark'] [data-site-shell][data-backdrop] [data-slot='center']::before {
     background-color: color-mix(in oklab, var(--color-bg) 55%, transparent);
   }
 
@@ -997,7 +1003,7 @@
     opacity: var(--veil-dark);
   }
 
-  [data-site-shell][data-backdrop] > [data-slot='center'] section.bg-bg {
+  [data-site-shell][data-backdrop] [data-slot='center'] section.bg-bg {
     background-color: transparent;
   }
 }
