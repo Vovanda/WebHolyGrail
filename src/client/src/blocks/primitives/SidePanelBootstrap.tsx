@@ -3,10 +3,13 @@
  * открывающихся по hash-адресу `#d=<kind>:<key>` (например, `DetailDrawer`).
  *
  * Запускается в начале `<body>` до первого кадра и гидратации React:
- * выставляет `data-resizing="true"`, `data-side-panel-{left|right}="open"`,
+ * выставляет `data-resizing="true"`, `data-side-panel-{left|right}="prepaint"`,
  * ширину панели и реальную ширину окна `--vw` без скроллбара.
  * Благодаря этому при F5 или переходе по прямой ссылке с `#d=...` страница
  * сразу рисуется в открытом положении без прыжка и без анимации выезда.
+ * После гидратации `SidePanel` переводит атрибут в `"open"`, и pre-paint
+ * псевдоэлемент `body::before`/`::after` исчезает (не накладывается на тени
+ * и не просвечивает сквозь прозрачные крылья во время анимации).
  */
 export function SidePanelBootstrap({
   side,
@@ -26,7 +29,7 @@ export function SidePanelBootstrap({
   if (!escapedKinds) return null;
 
   const safeWidth = width.replace(/['"\\;]/g, '');
-  const code = `(function(){try{if(/^#d=(${escapedKinds})(:|%3A)/i.test(location.hash)){var b=document.body;b.dataset.resizing='true';b.dataset.${dataKey}='open';b.style.setProperty('${cssKey}','${safeWidth}');var w=b.clientWidth||document.documentElement.clientWidth;if(w)document.documentElement.style.setProperty('--vw',w+'px');}}catch(e){}})();`;
+  const code = `(function(){try{if(/^#d=(${escapedKinds})(:|%3A)/i.test(location.hash)){var b=document.body;b.dataset.resizing='true';b.dataset.${dataKey}='prepaint';b.style.setProperty('${cssKey}','${safeWidth}');var w=b.clientWidth||document.documentElement.clientWidth;if(w)document.documentElement.style.setProperty('--vw',w+'px');}}catch(e){}})();`;
 
   return <script dangerouslySetInnerHTML={{ __html: code }} />;
 }

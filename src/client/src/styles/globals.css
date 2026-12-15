@@ -503,7 +503,7 @@
     на кадре 0 рефреша с `#d=...`, до гидратации React-портала, в щели сразу виден
     лист панели с тенью кромок.
   */
-  body[data-side-panel-left]::before {
+  body[data-side-panel-left='prepaint']::before {
     content: '';
     position: fixed;
     top: 0;
@@ -531,7 +531,7 @@
   }
 
   @media (max-width: 1300px) {
-    body[data-side-panel-left]::before {
+    body[data-side-panel-left='prepaint']::before {
       background:
         linear-gradient(
           to left,
@@ -544,7 +544,7 @@
     }
   }
 
-  body[data-side-panel-right]::after {
+  body[data-side-panel-right='prepaint']::after {
     content: '';
     position: fixed;
     top: 0;
@@ -572,7 +572,7 @@
   }
 
   @media (max-width: 1300px) {
-    body[data-side-panel-right]::after {
+    body[data-side-panel-right='prepaint']::after {
       background:
         linear-gradient(
           to right,
