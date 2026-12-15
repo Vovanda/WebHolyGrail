@@ -11,7 +11,7 @@ import { QuantityStepper } from './QuantityStepper';
 import { primaryButton } from './ui';
 
 const subtleButton =
-  'inline-flex items-center justify-center rounded-md border border-border-strong bg-surface font-medium text-ink transition-colors hover:border-ink hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50';
+  'inline-flex items-center justify-center rounded-md border border-border-strong bg-surface font-medium text-ink transition-colors hover:border-accent hover:bg-accent hover:text-accent-fg focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50';
 
 const SIZE_CLASS = {
   sm: 'h-8 px-3 text-xs',
