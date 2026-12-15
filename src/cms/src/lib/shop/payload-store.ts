@@ -108,6 +108,9 @@ export function cardFromDoc(doc: Record<string, unknown>, now = new Date()): Off
       cleanCharacteristics(sectionOf(doc['section'])?.characteristics),
       specsOf(doc['specs']),
     ),
+    gallery: Array.isArray(doc['gallery'])
+      ? doc['gallery'].filter((m) => m && typeof m === 'object')
+      : [],
   };
 }
 
