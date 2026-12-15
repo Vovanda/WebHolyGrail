@@ -50,6 +50,7 @@ export function CatalogTree({
       side="right"
       width="min(22rem, 88vw)"
       title="Каталог"
+      keepOpenOnDesktop
       open={drawerOpen}
       onOpenChange={handleOpenChange}
       trigger={({ open: show, isOpen }) => (

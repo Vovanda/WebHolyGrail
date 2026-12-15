@@ -104,6 +104,7 @@ export function CatalogFilters({
       side="left"
       width="min(22rem, 88vw)"
       title="Все фильтры"
+      keepOpenOnDesktop
       open={open}
       onOpenChange={handleOpenChange}
       trigger={({ open: show, isOpen }) => (

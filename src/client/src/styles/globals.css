@@ -371,12 +371,25 @@
     --side-panel-right: 0px;
     /* Фон утопленной панели считается от основного --color-bg, чтобы сам подстраивался под палитру сайта. */
     --side-panel-bg: color-mix(in oklab, var(--color-bg) 98%, var(--color-ink));
+    /* Тени щели всегда тёмные: в тёмной теме --color-ink белый и давал бы светлое свечение вместо тени. */
+    --side-panel-shadow-strong: rgb(0 0 0 / 0.18);
+    --side-panel-shadow-mid: rgb(0 0 0 / 0.07);
+    --side-panel-shadow-soft: rgb(0 0 0 / 0.015);
+    --side-panel-pre-strong: rgb(0 0 0 / 0.11);
+    --side-panel-pre-mid: rgb(0 0 0 / 0.04);
+    --side-panel-pre-soft: rgb(0 0 0 / 0.01);
     --header-bg: var(--color-page-bg);
     --footer-bg: var(--color-page-bg);
   }
 
   :root[data-theme='dark'] {
     --side-panel-bg: color-mix(in oklab, var(--color-bg) 92%, black);
+    --side-panel-shadow-strong: rgb(0 0 0 / 0.55);
+    --side-panel-shadow-mid: rgb(0 0 0 / 0.24);
+    --side-panel-shadow-soft: rgb(0 0 0 / 0.06);
+    --side-panel-pre-strong: rgb(0 0 0 / 0.38);
+    --side-panel-pre-mid: rgb(0 0 0 / 0.15);
+    --side-panel-pre-soft: rgb(0 0 0 / 0.04);
   }
 
   /*
@@ -449,6 +462,7 @@
   body[data-resizing] [data-slot='bottom'] .footer-side,
   body[data-resizing] .side-panel--push,
   body[data-resizing] .side-panel-sheet,
+  body[data-resizing] .side-panel-slit-host,
   body[data-resizing] .side-panel-slit,
   body[data-resizing] .side-panel-slit__shadow,
   body[data-resizing] .row-slit-glow,
@@ -458,7 +472,8 @@
   }
 
   .side-panel--push,
-  .side-panel-sheet {
+  .side-panel-sheet,
+  .side-panel-slit-host {
     /* z-13 — бумажная подложка, z-14 — цветной фон-засвет, z-15 — контент панели,
        z-18 — тень глубины щели, z-20/30 — стенки страницы. */
     position: fixed;
@@ -466,11 +481,21 @@
     bottom: 0;
     width: var(--side-panel-width);
     visibility: hidden;
-    will-change: transform;
+    opacity: 0;
+    will-change: transform, opacity;
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
       filter var(--panel-motion-duration) var(--panel-motion-ease),
+      opacity var(--panel-motion-duration) var(--panel-motion-ease),
+      mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+      -webkit-mask-position var(--panel-motion-duration) var(--panel-motion-ease),
       visibility 0s linear var(--panel-motion-duration);
+  }
+
+  .side-panel-slit-host {
+    z-index: 18;
+    pointer-events: none;
+    overflow: hidden;
   }
 
   /*
@@ -490,16 +515,16 @@
     background:
       linear-gradient(
         to right,
-        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
-        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
-        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        var(--side-panel-pre-strong) 0px,
+        var(--side-panel-pre-mid) 17px,
+        var(--side-panel-pre-soft) 38px,
         transparent 70px
       ),
       linear-gradient(
         to left,
-        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
-        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
-        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        var(--side-panel-pre-strong) 0px,
+        var(--side-panel-pre-mid) 17px,
+        var(--side-panel-pre-soft) 38px,
         transparent 70px
       ),
       var(--side-panel-bg);
@@ -510,9 +535,9 @@
       background:
         linear-gradient(
           to left,
-          color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
-          color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
-          color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+          var(--side-panel-pre-strong) 0px,
+          var(--side-panel-pre-mid) 17px,
+          var(--side-panel-pre-soft) 38px,
           transparent 70px
         ),
         var(--side-panel-bg);
@@ -531,16 +556,16 @@
     background:
       linear-gradient(
         to right,
-        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
-        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
-        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        var(--side-panel-pre-strong) 0px,
+        var(--side-panel-pre-mid) 17px,
+        var(--side-panel-pre-soft) 38px,
         transparent 70px
       ),
       linear-gradient(
         to left,
-        color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
-        color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
-        color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+        var(--side-panel-pre-strong) 0px,
+        var(--side-panel-pre-mid) 17px,
+        var(--side-panel-pre-soft) 38px,
         transparent 70px
       ),
       var(--side-panel-bg);
@@ -551,9 +576,9 @@
       background:
         linear-gradient(
           to right,
-          color-mix(in oklab, var(--color-ink) 11%, transparent) 0px,
-          color-mix(in oklab, var(--color-ink) 4%, transparent) 17px,
-          color-mix(in oklab, var(--color-ink) 1%, transparent) 38px,
+          var(--side-panel-pre-strong) 0px,
+          var(--side-panel-pre-mid) 17px,
+          var(--side-panel-pre-soft) 38px,
           transparent 70px
         ),
         var(--side-panel-bg);
@@ -623,43 +648,86 @@
   }
 
   .side-panel--push[data-side='right'],
-  .side-panel-sheet[data-side='right'] {
+  .side-panel-sheet[data-side='right'],
+  .side-panel-slit-host[data-side='right'] {
     right: max(0px, calc(var(--side-gutter) - var(--side-panel-width)));
     left: auto;
     transform: translateX(0);
-    filter: brightness(0.84);
   }
 
   .side-panel--push[data-side='left'],
-  .side-panel-sheet[data-side='left'] {
+  .side-panel-sheet[data-side='left'],
+  .side-panel-slit-host[data-side='left'] {
     left: max(0px, calc(var(--side-gutter) - var(--side-panel-width)));
     right: auto;
     transform: translateX(0);
+  }
+
+  .side-panel--push[data-side='right'],
+  .side-panel-sheet[data-side='right'],
+  .side-panel--push[data-side='left'],
+  .side-panel-sheet[data-side='left'] {
     filter: brightness(0.84);
   }
 
   @media (min-width: 1301px) {
     .side-panel--push[data-side='right'],
-    .side-panel-sheet[data-side='right'] {
+    .side-panel-sheet[data-side='right'],
+    .side-panel-slit-host[data-side='right'] {
       transform: translateX(calc(-1 * min(var(--side-panel-width), var(--side-gutter))));
+      /* При закрытии правая панель заезжает влево под центральную колонку:
+         маска растворяет её начиная с заезжающего левого края. */
+      mask-image: linear-gradient(to right, transparent 0%, transparent 18%, black 50%, black 100%);
+      -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0%,
+        transparent 18%,
+        black 50%,
+        black 100%
+      );
+      mask-size: 200% 100%;
+      -webkit-mask-size: 200% 100%;
+      mask-repeat: no-repeat;
+      -webkit-mask-repeat: no-repeat;
+      mask-position: 0% 0%;
+      -webkit-mask-position: 0% 0%;
     }
 
     .side-panel--push[data-side='left'],
-    .side-panel-sheet[data-side='left'] {
+    .side-panel-sheet[data-side='left'],
+    .side-panel-slit-host[data-side='left'] {
       transform: translateX(min(var(--side-panel-width), var(--side-gutter)));
+      /* При закрытии левая панель заезжает вправо под центральную колонку:
+         маска растворяет её начиная с заезжающего правого края. */
+      mask-image: linear-gradient(to right, black 0%, black 50%, transparent 82%, transparent 100%);
+      -webkit-mask-image: linear-gradient(
+        to right,
+        black 0%,
+        black 50%,
+        transparent 82%,
+        transparent 100%
+      );
+      mask-size: 200% 100%;
+      -webkit-mask-size: 200% 100%;
+      mask-repeat: no-repeat;
+      -webkit-mask-repeat: no-repeat;
+      mask-position: 100% 0%;
+      -webkit-mask-position: 100% 0%;
     }
   }
 
   @media (min-width: 1024px) and (max-width: 1300px) {
     .side-panel--push[data-side='left'],
-    .side-panel-sheet[data-side='left'] {
+    .side-panel-sheet[data-side='left'],
+    .side-panel-slit-host[data-side='left'] {
       left: 0;
       right: auto;
       transform: translateX(-100%);
     }
 
     .side-panel--push[data-side='right'],
-    .side-panel-sheet[data-side='right'] {
+    .side-panel-sheet[data-side='right'],
+    .side-panel-slit-host[data-side='right'] {
       right: 0;
       left: auto;
       transform: translateX(100%);
@@ -668,19 +736,22 @@
 
   @media (max-width: 1023px) {
     .side-panel--push,
-    .side-panel-sheet {
+    .side-panel-sheet,
+    .side-panel-slit-host {
       top: 0;
     }
 
     .side-panel--push[data-side='left'],
-    .side-panel-sheet[data-side='left'] {
+    .side-panel-sheet[data-side='left'],
+    .side-panel-slit-host[data-side='left'] {
       left: 0;
       right: auto;
       transform: translateX(-100%);
     }
 
     .side-panel--push[data-side='right'],
-    .side-panel-sheet[data-side='right'] {
+    .side-panel-sheet[data-side='right'],
+    .side-panel-slit-host[data-side='right'] {
       right: 0;
       left: auto;
       transform: translateX(100%);
@@ -689,14 +760,39 @@
 
   /* Объявляется последним, чтобы transform: translateX(0) всегда побеждал на всех ширинах. */
   .side-panel--push[data-open='true'],
-  .side-panel-sheet[data-open='true'] {
+  .side-panel-sheet[data-open='true'],
+  .side-panel-slit-host[data-open='true'] {
     transform: translateX(0);
-    filter: brightness(1);
+    opacity: 1;
     visibility: visible;
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
       filter var(--panel-motion-duration) var(--panel-motion-ease),
+      opacity calc(var(--panel-motion-duration) * 0.7) var(--panel-motion-ease),
+      mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+      -webkit-mask-position var(--panel-motion-duration) var(--panel-motion-ease),
       visibility 0s;
+  }
+
+  .side-panel--push[data-open='true'],
+  .side-panel-sheet[data-open='true'] {
+    filter: brightness(1);
+  }
+
+  @media (min-width: 1301px) {
+    .side-panel--push[data-side='left'][data-open='true'],
+    .side-panel-sheet[data-side='left'][data-open='true'],
+    .side-panel-slit-host[data-side='left'][data-open='true'] {
+      mask-position: 0% 0%;
+      -webkit-mask-position: 0% 0%;
+    }
+
+    .side-panel--push[data-side='right'][data-open='true'],
+    .side-panel-sheet[data-side='right'][data-open='true'],
+    .side-panel-slit-host[data-side='right'][data-open='true'] {
+      mask-position: 100% 0%;
+      -webkit-mask-position: 100% 0%;
+    }
   }
 
   .center-side {
@@ -706,26 +802,13 @@
   }
 
   .side-panel-slit {
-    position: fixed;
+    position: absolute;
     top: 0;
     bottom: 0;
     width: 220px;
-    z-index: 18;
     pointer-events: none;
-    visibility: hidden;
-    will-change: transform;
     --slit-dir: to right;
     --slit-origin: left center;
-    transition:
-      transform var(--panel-motion-duration) var(--panel-motion-ease),
-      visibility 0s linear var(--panel-motion-duration);
-  }
-
-  .side-panel-slit[data-open='true'] {
-    visibility: visible;
-    transition:
-      transform var(--panel-motion-duration) var(--panel-motion-ease),
-      visibility 0s;
   }
 
   .side-panel-slit__shadow {
@@ -737,9 +820,9 @@
     transform: scaleX(1);
     background: linear-gradient(
       var(--slit-dir),
-      color-mix(in oklab, var(--color-ink) 18%, transparent) 0%,
-      color-mix(in oklab, var(--color-ink) 7%, transparent) 24%,
-      color-mix(in oklab, var(--color-ink) 1.5%, transparent) 54%,
+      var(--side-panel-shadow-strong) 0%,
+      var(--side-panel-shadow-mid) 24%,
+      var(--side-panel-shadow-soft) 54%,
       transparent 100%
     );
     transition:
@@ -753,29 +836,29 @@
   }
 
   .side-panel-slit[data-edge='outer'][data-side='left'] {
-    left: var(--side-gutter);
-    transform: translateX(calc(var(--shell-shift, 0px) - var(--side-panel-left, 0px)));
+    left: 0;
+    right: auto;
     --slit-dir: to right;
     --slit-origin: left center;
   }
 
   .side-panel-slit[data-edge='inner'][data-side='left'] {
-    left: calc(var(--side-gutter) - 220px);
-    transform: translateX(var(--shell-shift, 0px));
+    right: 0;
+    left: auto;
     --slit-dir: to left;
     --slit-origin: right center;
   }
 
   .side-panel-slit[data-edge='outer'][data-side='right'] {
-    right: var(--side-gutter);
-    transform: translateX(calc(var(--shell-shift, 0px) + var(--side-panel-right, 0px)));
+    right: 0;
+    left: auto;
     --slit-dir: to left;
     --slit-origin: right center;
   }
 
   .side-panel-slit[data-edge='inner'][data-side='right'] {
-    right: calc(var(--side-gutter) - 220px);
-    transform: translateX(var(--shell-shift, 0px));
+    left: 0;
+    right: auto;
     --slit-dir: to right;
     --slit-origin: left center;
   }
@@ -883,12 +966,12 @@
     height: 96px;
     pointer-events: none;
     transform-origin: bottom center;
-    opacity: 1;
-    transform: scaleY(1);
+    opacity: 0;
+    transform: scaleY(0);
     background: linear-gradient(
       to top,
-      color-mix(in oklab, var(--color-ink) 18%, transparent) 0%,
-      color-mix(in oklab, var(--color-ink) 7%, transparent) 32%,
+      var(--side-panel-shadow-strong) 0%,
+      var(--side-panel-shadow-mid) 32%,
       transparent 100%
     );
     transition:
@@ -973,9 +1056,14 @@
     backdrop-filter: blur(22px) saturate(1.15);
   }
 
-  /* При фоновом фото страницы крылья не должны перекрывать PageBackdrop сплошным цветом. */
+  /* При фоновом фото страницы крылья не должны перекрывать PageBackdrop сплошным цветом,
+     а цветные засветы и тень подвала не должны просвечивать поверх прозрачных полей. */
   [data-site-shell][data-backdrop] .center-side {
     background: transparent;
+  }
+  [data-site-shell][data-backdrop] .row-slit-glow,
+  [data-site-shell][data-backdrop] .footer-bottom::after {
+    display: none;
   }
 
   /* Тёмная пара фона и так приглушена - вуаль тоньше, иначе фото пропадает. */
