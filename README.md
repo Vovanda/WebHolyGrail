@@ -8,7 +8,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-[Что это и зачем — `docs/whg/00-overview.md`](docs/whg/00-overview.md) · [README in English](docs/README.en.md) · [README на русском](docs/README.ru.md)
+[Что это и зачем — `docs/whg/00-overview.md`](docs/whg/00-overview.md) · [Деплой на VPS — `DEPLOY.md`](DEPLOY.md) · [История релизов — `version.json`](version.json)
 
 ## Quick start
 
@@ -34,18 +34,18 @@ CMS хранит у себя и сама раздаёт. Докер и хран�
 
 ## Стек
 
-| Слой       | Выбор                                              |
-| ---------- | -------------------------------------------------- |
-| Frontend   | Next.js 15 (App Router) + React 19                 |
-| UI         | shadcn/ui + Tailwind + CSS-токены                  |
-| CMS        | Payload 3.x (TypeScript-first, админка на русском) |
-| Database   | SQLite / Postgres (адаптер одной строкой)          |
-| Contracts  | `contracts/` workspace (one-way seam)              |
-| Containers | Docker compose + blue-green в проде                |
-| Storage    | своё на стенде, S3-совместимое на боевом сайте     |
-| Secrets    | `.env.local` на стенде, Infisical на боевом сайте  |
-| Tests      | Vitest + Playwright (scaffolded; coverage WIP)     |
-| Video      | Своя раздача: нарезка ffmpeg, шифрование, плеер    |
+| Слой       | Выбор                                                      |
+| ---------- | ---------------------------------------------------------- |
+| Frontend   | Next.js 15 (App Router) + React 19                         |
+| UI         | shadcn/ui + Tailwind + CSS-токены                          |
+| CMS        | Payload 3.x (TypeScript-first, админка на русском)         |
+| Database   | SQLite / Postgres (адаптер одной строкой)                  |
+| Contracts  | `contracts/` workspace (one-way seam)                      |
+| Containers | Docker compose + blue-green в проде                        |
+| Storage    | своё на стенде, S3-совместимое на боевом сайте             |
+| Secrets    | `.env.local` на стенде, Infisical на боевом сайте          |
+| Tests      | Vitest (unit) + Playwright (E2E: smoke, video, side-panel) |
+| Video      | Своя раздача: нарезка ffmpeg, шифрование, плеер            |
 
 Обоснование выбора каждого слоя — [`docs/whg/15-vision.md`](docs/whg/15-vision.md).
 
@@ -80,15 +80,19 @@ CMS хранит у себя и сама раздаёт. Докер и хран�
 
 ## Docs
 
-| File                                                  | What                                                  |
-| ----------------------------------------------------- | ----------------------------------------------------- |
-| [`00-overview.md`](docs/whg/00-overview.md)           | Категория, боль которую закрывает, что в коробке      |
-| [`15-vision.md`](docs/whg/15-vision.md)               | Stack rationale: почему именно эти выборы             |
-| [`30-philosophy.md`](docs/whg/30-philosophy.md)       | R-rules R1-R9                                         |
-| [`32-structure.md`](docs/whg/32-structure.md)         | Структура монорепо, growth models, project types      |
-| [`37-scaffolding.md`](docs/whg/37-scaffolding.md)     | Создание нового сайта (gh template → Infisical → dev) |
-| [`45-data-location.md`](docs/whg/45-data-location.md) | Где живут значения — Payload / Infisical / код        |
-| [`stack/`](docs/stack/)                               | Per-component reference                               |
+| File                                                    | What                                                  |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| [`00-overview.md`](docs/whg/00-overview.md)             | Категория, боль которую закрывает, что в коробке      |
+| [`15-vision.md`](docs/whg/15-vision.md)                 | Stack rationale: почему именно эти выборы             |
+| [`30-philosophy.md`](docs/whg/30-philosophy.md)         | Архитектурные правила R0–R15                          |
+| [`32-structure.md`](docs/whg/32-structure.md)           | Структура монорепо, growth models, project types      |
+| [`37-scaffolding.md`](docs/whg/37-scaffolding.md)       | Создание нового сайта (gh template → Infisical → dev) |
+| [`39-video.md`](docs/whg/39-video.md)                   | Модуль видео: нарезка, шифрование, коды доступа       |
+| [`43-shop.md`](docs/whg/43-shop.md)                     | Магазин: позиции, корзина, заказ, счёт                |
+| [`44-catalog-search.md`](docs/whg/44-catalog-search.md) | Каталог, фасетные фильтры и поиск                     |
+| [`45-data-location.md`](docs/whg/45-data-location.md)   | Где живут значения — Payload / Infisical / код        |
+| [`docs/ux/`](docs/ux/layout/panels.md)                  | UX-примитивы: боковые панели, карусель, медиа, плитки |
+| [`stack/`](docs/stack/)                                 | Справочник по компонентам стека                       |
 
 ## License
 
