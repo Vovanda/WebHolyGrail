@@ -238,15 +238,20 @@ export function CarouselDeck({
     return list;
   }, [transition, marquee, speed, pauseOnHover, pauseOnInteraction, autoplay, autoplayFirst]);
 
+  const [fits, setFits] = useState(false);
+  // Когда все карточки помещаются в окно без прокрутки, зеркальный RTL прижимал бы
+  // каждую вторую ленту к правому краю с пустой дырой слева — отключаем RTL при fits.
+  const effectiveReverse = reverse && !fits;
+
   const options = useMemo(
     () => ({
       loop,
       align: mode === 'single' ? ('center' as const) : ('start' as const),
       containScroll: 'trimSnaps' as const,
       // Обратный ход - зеркальная лента: шаг «вперёд» у движка идёт справа налево.
-      direction: reverse ? ('rtl' as const) : ('ltr' as const),
+      direction: effectiveReverse ? ('rtl' as const) : ('ltr' as const),
     }),
-    [loop, mode, reverse],
+    [loop, mode, effectiveReverse],
   );
 
   const [viewportRef, embla] = useEmblaCarousel(options, plugins);
@@ -279,8 +284,6 @@ export function CarouselDeck({
       embla.off('reInit', sync);
     };
   }, [embla]);
-
-  const [fits, setFits] = useState(false);
 
   useEffect(() => {
     if (!embla) return;
@@ -362,7 +365,7 @@ export function CarouselDeck({
         )}
         style={rounded ? { borderRadius: rounded } : undefined}
         ref={viewportRef}
-        dir={reverse ? 'rtl' : undefined}
+        dir={effectiveReverse ? 'rtl' : undefined}
       >
         <div
           /* Карточки тянутся до общей высоты: иначе соседи разной длины дают
@@ -398,14 +401,14 @@ export function CarouselDeck({
         <>
           <CarouselArrow
             side="left"
-            onClick={reverse ? next : prev}
-            disabled={!loop && !(reverse ? canNext : canPrev)}
+            onClick={effectiveReverse ? next : prev}
+            disabled={!loop && !(effectiveReverse ? canNext : canPrev)}
             controls={controls}
           />
           <CarouselArrow
             side="right"
-            onClick={reverse ? prev : next}
-            disabled={!loop && !(reverse ? canPrev : canNext)}
+            onClick={effectiveReverse ? prev : next}
+            disabled={!loop && !(effectiveReverse ? canPrev : canNext)}
             controls={controls}
           />
         </>
