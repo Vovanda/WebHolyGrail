@@ -95,15 +95,17 @@ export function OfferSuggestions({
                   <span className="hidden sm:block">
                     <QuantityStepper
                       value={quantity[o.id] ?? 1}
+                      min={1}
                       max={stock ?? MAX_QUANTITY}
                       title={o.title}
+                      size="md"
                       onChange={(next) => setQuantity((q) => ({ ...q, [o.id]: Math.max(1, next) }))}
                     />
                   </span>
                   <button
                     type="button"
                     onClick={() => add(o)}
-                    className={`min-h-9 min-w-24 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                    className={`h-10 min-w-24 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
                       added === o.id
                         ? 'border-success text-success'
                         : 'border-border-strong text-ink hover:border-accent hover:text-accent'
