@@ -1,20 +1,19 @@
-import type { MediaRef, OfferView } from 'contracts';
+import type { OfferView } from 'contracts';
 import { discountPercent, formatMoney } from 'contracts';
 
-import { MediaImage } from '@/blocks/primitives/Media';
+import { MediaImage, MediaScrub } from '@/blocks/primitives/Media';
 import { MediaPlaceholder } from '@/blocks/primitives/Media/MediaPlaceholder';
 
 import { AddToCart } from './AddToCart';
+import { offerMediaItems } from './ui';
 
 /**
- * Позиция в ленте: фото, цена и название - почти квадратная плитка.
+ * Позиция в ленте: фото (с hover-scrub/свайпом при >= 2 кадрах), цена, название и кнопка снизу.
  *
  * @remarks
- * Лента показывает, что есть в разделе, а выбирают в выдаче, где стоит полная
- * `OfferCard`. Поэтому здесь только то, за что цепляется глаз: фото 4:3, цена
- * со скидкой одной строкой, название в две строки. Артикула и строки наличия
- * нет; позиции не в наличии фото серое с пометкой. «В корзину» появляется
- * поверх низа фото при наведении и фокусе и места в карточке не занимает.
+ * Кнопка «В корзину» / степпер живёт под названием (`tile-action`), а не поверх фото:
+ * так она не перекрывает картинку и индикатор кадров `MediaScrub` и читается
+ * одинаково чисто в светлой и тёмной темах.
  *
  * Части: `tile`, `tile-media`, `tile-price`, `tile-title`, `tile-action`.
  */
@@ -25,23 +24,33 @@ export function OfferTile({
   readonly offer: OfferView;
   readonly cartHref: string;
 }) {
-  const image = typeof offer.image === 'object' && offer.image ? (offer.image as MediaRef) : null;
+  const photos = offerMediaItems(offer);
   const price = offer.price;
   const stock = typeof offer.stock === 'number' ? offer.stock : null;
   const gone = stock !== null && stock <= 0;
   const href = offer.slug ? `/shop/item/${offer.slug}` : null;
   const discount = discountPercent(price, offer.listPrice);
-  const media = image ? (
-    <MediaImage
-      media={image}
-      place="(max-width: 767px) 45vw, 220px"
-      alt=""
-      zoom={false}
-      className={`h-full w-full object-cover${gone ? ' opacity-60 grayscale' : ''}`}
-    />
-  ) : (
-    <MediaPlaceholder size={32} />
-  );
+  const imgClass = `h-full w-full object-cover${gone ? ' opacity-60 grayscale' : ''}`;
+  const mediaPlace = '(max-width: 767px) 45vw, 220px';
+  const media =
+    photos.length > 1 ? (
+      <MediaScrub
+        items={photos}
+        place={mediaPlace}
+        className="h-full w-full"
+        imgClassName={imgClass}
+      />
+    ) : photos.length === 1 ? (
+      <MediaImage
+        media={photos[0]!.media}
+        place={mediaPlace}
+        alt=""
+        zoom={false}
+        className={imgClass}
+      />
+    ) : (
+      <MediaPlaceholder size={32} />
+    );
   return (
     <article
       data-part="tile"
@@ -58,28 +67,6 @@ export function OfferTile({
           </a>
         ) : (
           media
-        )}
-        {gone && (
-          <span className="absolute bottom-2 left-2 rounded-md bg-bg/90 px-1.5 py-0.5 text-xs text-muted">
-            Нет в наличии
-          </span>
-        )}
-        {price && !gone && (
-          <div
-            data-part="tile-action"
-            className="absolute inset-x-1.5 bottom-1.5 rounded-lg border border-border bg-bg/95 p-1 opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100"
-          >
-            <AddToCart
-              offer={offer.id}
-              snapshot={offer}
-              title={offer.title}
-              available={stock}
-              cartHref={cartHref}
-              tone="subtle"
-              size="sm"
-              label={offer.howToBuy === 'request' ? 'Оставить заявку' : 'В корзину'}
-            />
-          </div>
         )}
       </div>
       <p
@@ -109,6 +96,24 @@ export function OfferTile({
       >
         {href ? <a href={href}>{offer.title}</a> : offer.title}
       </h3>
+      <div data-part="tile-action" className="mt-auto pt-2">
+        {price && !gone ? (
+          <AddToCart
+            offer={offer.id}
+            snapshot={offer}
+            title={offer.title}
+            available={stock}
+            cartHref={cartHref}
+            tone="subtle"
+            size="sm"
+            label={offer.howToBuy === 'request' ? 'Оставить заявку' : 'В корзину'}
+          />
+        ) : (
+          <span className="flex h-8 items-center text-xs text-muted">
+            {gone ? 'Нет в наличии' : 'По запросу'}
+          </span>
+        )}
+      </div>
     </article>
   );
 }
