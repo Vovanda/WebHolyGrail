@@ -561,7 +561,7 @@ export function SidePanel({
               </div>
 
               {/* Прокручивается содержимое, а не панель целиком. */}
-              <div className="side-panel__body flex-1 overflow-y-auto overscroll-contain p-4 pb-16">
+              <div className="side-panel__body flex-1 overflow-y-auto overscroll-contain p-4">
                 {children}
               </div>
             </aside>
