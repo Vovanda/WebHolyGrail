@@ -105,7 +105,7 @@ Self-hosted, MIT. Конструктор будет частью того же �
 - [`30-philosophy.md`](30-philosophy.md) — R-rules R1–R9 целиком.
 - [`32-structure.md`](32-structure.md) — структура монорепо, 4 уровня компонентов, growth models.
 - [`../ux/layout.md`](../ux/layout.md) — каркас сайта: слоты, режимы боковых панелей, две оси ширины.
-- [`../ux/side-panels.md`](../ux/side-panels.md) — как появляется боковая панель и почему так.
+- [`../ux/layout/panels.md`](../ux/layout/panels.md) — как появляется боковая панель, слои `z-12..z-30` и инварианты.
 - [`35-frontend-stack.md`](35-frontend-stack.md) — фронт-стек и блочная модель.
 - [`36-block-coverage.md`](36-block-coverage.md) — что покрывает Payload-блочная модель, что нет.
 - [`37-scaffolding.md`](37-scaffolding.md) — workflow создания нового сайта.
