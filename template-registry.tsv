@@ -267,8 +267,6 @@ mirror	src/client/src/blocks/arrangements/ScrollList/ScrollList.tsx
 mirror	src/client/src/blocks/layout/Footer.tsx
 mirror	src/client/src/blocks/layout/Header.tsx
 mirror	src/client/src/blocks/layout/NavDrawer.tsx
-mirror	src/client/src/blocks/layout/NoticeBar.test.tsx
-mirror	src/client/src/blocks/layout/NoticeBar.tsx
 mirror	src/client/src/blocks/layout/ThemeToggle.tsx
 mirror	src/client/src/blocks/primitives/AchievementBanner.tsx
 mirror	src/client/src/blocks/primitives/BannerSlider.tsx
@@ -744,8 +742,6 @@ overlay	src/cms/migrations/20261023_200616_catalog_section_tree.json
 overlay	src/cms/migrations/20261023_200616_catalog_section_tree.ts
 overlay	src/cms/migrations/20261211_162908_carousel_card_crop.json
 overlay	src/cms/migrations/20261211_162908_carousel_card_crop.ts
-overlay	src/cms/migrations/20261221_132317_site_notice_and_cart_notice.json
-overlay	src/cms/migrations/20261221_132317_site_notice_and_cart_notice.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts

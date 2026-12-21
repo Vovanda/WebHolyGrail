@@ -25,32 +25,6 @@ export interface NavItem {
   readonly children?: readonly LinkRef[];
 }
 
-export interface NoticeLink {
-  /** Подпись ссылки в верхней полосе объявления. */
-  readonly label: string;
-  /** Внутренний путь (`/sites`) или абсолютный URL. */
-  readonly href: string;
-  /** Открывать ли в новой вкладке. */
-  readonly external?: boolean;
-}
-
-/**
- * Верхняя полоса объявления под шапкой сайта.
- *
- * @remarks
- * Пустой текст означает, что полоса не рисуется. Тон берётся из токенов темы:
- * `accent` — заметная плашка (например для демо-стенда или срочного уведомления),
- * `neutral` — спокойная полоса на поверхности.
- */
-export interface SiteNotice {
-  /** Текст объявления в верхней полосе под шапкой. Пусто - полоса не рисуется. */
-  readonly text?: string | null;
-  /** Тон полосы: акцент или спокойная поверхность. */
-  readonly tone?: 'accent' | 'neutral' | null;
-  /** Короткие ссылки-действия справа от текста (до 3). */
-  readonly links?: readonly NoticeLink[] | null;
-}
-
 /**
  * Глобальные настройки сайта — синглтон. Источник правды — Payload Global `SiteSettings`.
  *
@@ -66,8 +40,6 @@ export interface SiteSettings {
   readonly logo?: MediaRef;
   /** Контакты для footer и блока Contacts. */
   readonly contacts: ContactsInfo;
-  /** Верхняя полоса объявления под шапкой (опционально). */
-  readonly notice?: SiteNotice | null;
   /** Как оплатить счёт: реквизиты, показываются у неоплаченного счёта. */
   readonly paymentNote?: string | null;
   /** Магазин: реквизиты, сроки, анкета; как есть из CMS - читается через `shopSettings`. */

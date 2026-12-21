@@ -48,8 +48,6 @@ export type { PageDoc, PageSeo } from './pages';
 
 export type {
   SiteSettings,
-  NoticeLink,
-  SiteNotice,
   ContactsInfo,
   SocialLink,
   PageBackgroundSettings,

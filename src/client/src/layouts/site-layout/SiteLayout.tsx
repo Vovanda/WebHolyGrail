@@ -3,7 +3,6 @@ import type { PanelConfig, SiteLayoutConfig, SiteSettings, SlotName } from 'cont
 
 import { MediaReveal, PageLightbox } from '@/blocks/primitives/Media';
 import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
-import { NoticeBar } from '@/blocks/layout/NoticeBar';
 
 import { blockSpaceVars, hasBackdrop } from '@/lib/page-backdrop';
 
@@ -67,8 +66,6 @@ export function SiteLayout({
     ? 'relative shrink-0 flex flex-col w-full max-w-wide bg-bg shadow-[var(--shadow-sheet)] rounded-b-[18px] overflow-hidden'
     : 'flex-1 flex flex-col';
 
-  const hasNotice = Boolean(settings.notice?.text?.trim());
-
   return (
     /*
       Слоты идут вплотную: общий зазор между ними отделял шапку от содержимого
@@ -81,17 +78,15 @@ export function SiteLayout({
       style={blockSpaceVars(settings)}
     >
       <PageBackdrop background={settings.pageBackground} />
-      {(grouped.top.length > 0 || hasNotice) && (
+      {grouped.top.length > 0 && (
         <div
           data-slot="top"
           data-sticky={settings.header?.sticky ? '' : undefined}
-          data-has-notice={hasNotice ? '' : undefined}
           className="flex flex-col"
         >
           {grouped.top.map((panel) => (
             <PanelHost key={panel.id} panel={panel} settings={settings} />
           ))}
-          {hasNotice && <NoticeBar notice={settings.notice} />}
         </div>
       )}
 

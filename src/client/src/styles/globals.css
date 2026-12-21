@@ -1011,8 +1011,8 @@
     z-index: 20;
   }
 
-  [data-slot='top'][data-sticky]:not([data-has-notice]) + [data-slot='center'],
-  [data-slot='top'][data-sticky]:not([data-has-notice]) + [data-slot-row='center'] {
+  [data-slot='top'][data-sticky] + [data-slot='center'],
+  [data-slot='top'][data-sticky] + [data-slot-row='center'] {
     margin-top: calc(-1 * var(--header-height));
     padding-top: var(--header-height);
   }
