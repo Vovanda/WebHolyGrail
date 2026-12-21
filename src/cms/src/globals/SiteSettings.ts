@@ -94,6 +94,51 @@ export const SiteSettings: GlobalConfig = {
                 },
               ],
             },
+            {
+              name: 'notice',
+              label: 'Верхняя полоса (объявление)',
+              type: 'group',
+              admin: {
+                description:
+                  'Тонкая полоса под шапкой на всех страницах сайта (например для демо-стенда или важного объявления). Пустой текст — полоса скрыта.',
+              },
+              fields: [
+                {
+                  name: 'text',
+                  label: 'Текст',
+                  type: 'text',
+                  maxLength: 240,
+                },
+                {
+                  name: 'tone',
+                  label: 'Тон полосы',
+                  type: 'select',
+                  defaultValue: 'accent',
+                  options: [
+                    { label: 'Акцентное', value: 'accent' },
+                    { label: 'Спокойное', value: 'neutral' },
+                  ],
+                },
+                {
+                  name: 'links',
+                  label: 'Ссылки-действия',
+                  type: 'array',
+                  maxRows: 3,
+                  labels: { singular: 'Ссылка', plural: 'Ссылки' },
+                  fields: [
+                    {
+                      name: 'label',
+                      label: 'Подпись',
+                      type: 'text',
+                      required: true,
+                      maxLength: 40,
+                    },
+                    { name: 'href', label: 'Ссылка', type: 'text', required: true },
+                    { name: 'external', label: 'Открывать в новой вкладке', type: 'checkbox' },
+                  ],
+                },
+              ],
+            },
           ],
         },
         {

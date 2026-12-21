@@ -24,5 +24,14 @@ export const ShopCartBlock: Block = {
       type: 'text',
       defaultValue: '/privacy',
     },
+    {
+      name: 'checkoutNotice',
+      label: 'Пояснение перед формой заказа',
+      type: 'textarea',
+      admin: {
+        description:
+          'Показывается заметной плашкой над формой оформления (например предупреждение для демо-режима). Пусто — плашка не рисуется.',
+      },
+    },
   ],
 };
