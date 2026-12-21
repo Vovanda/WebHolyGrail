@@ -51,6 +51,7 @@ export interface CartData {
   readonly heading?: string;
   readonly emptyText?: string;
   readonly policyHref?: string;
+  readonly checkoutNotice?: string;
 }
 
 const MESSAGES: Record<string, string> = {
@@ -440,6 +441,16 @@ export function Cart({
               <p className="mt-1 text-sm text-muted">
                 Оплата - по счёту: продавец выставит его, когда подтвердит заказ.
               </p>
+
+              {data.checkoutNotice?.trim() && (
+                <p
+                  data-part="checkout-notice"
+                  role="note"
+                  className="mt-4 rounded-lg border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-sm leading-snug text-ink"
+                >
+                  {data.checkoutNotice.trim()}
+                </p>
+              )}
 
               <form onSubmit={submit} onBlur={checkField} noValidate className="mt-6 grid gap-3">
                 <input

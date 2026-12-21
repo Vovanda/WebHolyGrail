@@ -62,4 +62,19 @@ describe('отбор панелей по адресу', () => {
   it('адрес неизвестен - панель показывается', () => {
     expect(panelsOn(null, ['/video'])).toContain('только-видео');
   });
+
+  it.each([
+    { notice: undefined, expectBar: false },
+    { notice: { text: '   ' }, expectBar: false },
+    { notice: { text: 'Демо-стенд' }, expectBar: true },
+  ])('верхняя полоса объявления в слоте top (%j)', ({ notice, expectBar }) => {
+    const siteSettings: SiteSettings = notice ? { ...settings, notice } : settings;
+    const html = renderToStaticMarkup(
+      <SiteLayout config={layoutWith()} settings={siteSettings} pathname="/">
+        <main>содержимое</main>
+      </SiteLayout>,
+    );
+    expect(html.includes('data-part="notice-bar"')).toBe(expectBar);
+    expect(html.includes('data-has-notice')).toBe(expectBar);
+  });
 });
