@@ -50,13 +50,22 @@ export type {
   SiteSettings,
   FooterSettings,
   FooterCreditItem,
+  AnalyticsSettings,
+  AnalyticsCounter,
+  AnalyticsProvider,
+  ConsentCategory,
   ContactsInfo,
   SocialLink,
   PageBackgroundSettings,
   VideoSettings,
   VideoDeniedSettings,
 } from './globals';
-export { FOOTER_ENGINE_CREDIT_KEY, FOOTER_CREDITS_KEY, siteNav } from './globals';
+export {
+  COOKIE_BANNER_KEY,
+  FOOTER_ENGINE_CREDIT_KEY,
+  FOOTER_CREDITS_KEY,
+  siteNav,
+} from './globals';
 
 export type { ThemeConfig, ThemeName } from './theme';
 

@@ -56,6 +56,8 @@ export interface SiteSettings {
   readonly header?: HeaderSettings;
   /** Подпись в нижней строке подвала. */
   readonly footer?: FooterSettings;
+  /** Счётчики аналитики и рекламы (грузятся только после согласия по категории). */
+  readonly analytics?: AnalyticsSettings;
   /** Шаг секции по вертикали - общий для всех блоков страницы. */
   readonly blockSpace?: BlockSpaceSettings;
   /** Фон страницы - картинка под всем содержимым. */
@@ -117,6 +119,27 @@ export interface FooterCreditItem {
   readonly name?: string | null;
   /** Ссылка (`http://` или `https://`). */
   readonly url?: string | null;
+}
+
+/** Ключ системного флага показа cookie-баннера согласия в `feature-toggles`. */
+export const COOKIE_BANNER_KEY = 'privacy.cookieBanner';
+
+/** Категория счётчика или пикселя для проверки согласия пользователя. */
+export type ConsentCategory = 'necessary' | 'analytics' | 'marketing';
+
+/** Провайдер подключаемого счётчика аналитики или рекламы. */
+export type AnalyticsProvider = 'yandex_metrika' | 'google_analytics' | 'vk_pixel';
+
+/** Один подключаемый счётчик/пиксель из админки. */
+export interface AnalyticsCounter {
+  readonly provider: AnalyticsProvider;
+  readonly counterId: string;
+  readonly category?: Exclude<ConsentCategory, 'necessary'>;
+}
+
+/** Настройки подключаемых счётчиков (Яндекс.Метрика, GA4, VK Pixel). */
+export interface AnalyticsSettings {
+  readonly counters?: readonly AnalyticsCounter[] | null;
 }
 
 /**

@@ -264,6 +264,7 @@ mirror	src/client/src/blocks/arrangements/Carousel/types.ts
 mirror	src/client/src/blocks/arrangements/ScrollList/index.ts
 mirror	src/client/src/blocks/arrangements/ScrollList/ScrollList.test.tsx
 mirror	src/client/src/blocks/arrangements/ScrollList/ScrollList.tsx
+mirror	src/client/src/blocks/layout/CookieConsentBanner.tsx
 mirror	src/client/src/blocks/layout/Footer.test.tsx
 mirror	src/client/src/blocks/layout/Footer.tsx
 mirror	src/client/src/blocks/layout/Header.tsx
@@ -496,6 +497,8 @@ overlay	src/client/src/lib/cms-url.test.ts
 overlay	src/client/src/lib/cms-url.ts
 overlay	src/client/src/lib/contrast.test.ts
 overlay	src/client/src/lib/contrast.ts
+overlay	src/client/src/lib/cookie-consent.test.ts
+overlay	src/client/src/lib/cookie-consent.ts
 overlay	src/client/src/lib/editor.test.ts
 overlay	src/client/src/lib/editor.ts
 overlay	src/client/src/lib/forwarded-for.test.ts
@@ -747,6 +750,8 @@ overlay	src/cms/migrations/20261222_070704_footer_credits.json
 overlay	src/cms/migrations/20261222_070704_footer_credits.ts
 overlay	src/cms/migrations/20261222_072644_rkn_status_fields.json
 overlay	src/cms/migrations/20261222_072644_rkn_status_fields.ts
+overlay	src/cms/migrations/20261222_073546_analytics_counters.json
+overlay	src/cms/migrations/20261222_073546_analytics_counters.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
