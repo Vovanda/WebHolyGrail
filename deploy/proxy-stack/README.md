@@ -16,9 +16,14 @@ deploy/proxy-stack/
 │   │   ├── site-upstream-blue.conf.template   # ← per-site, переименовать <site>-upstream-blue.conf
 │   │   └── site-upstream-green.conf.template  # ← per-site
 │   └── conf.d/
+│       ├── 00-limits.conf         # общие зоны частоты обращений (limit_req_zone) для всех сайтов VPS
 │       └── site.conf.template     # ← per-site vhost (HTTP→HTTPS, /admin /api /_payload в upstream)
 └── certs/                          # /etc/letsencrypt/ bind-mount (генерируется certbot'ом)
 ```
+
+## Лимиты частоты (`conf.d/00-limits.conf`)
+
+Файл общий для всех сайтов на VPS: vhost'ы ссылаются на зоны из него (`limit_req zone=hls ...` и т.п.). Деплой сайта (`deploy/prod/deploy.sh`) не перезаписывает файл, а только дописывает недостающие зоны - новый сайт с новой зоной не ломает старый, а деплой сайта на старом шаблоне не откатывает зоны нового.
 
 ## Деплой на новый VPS
 

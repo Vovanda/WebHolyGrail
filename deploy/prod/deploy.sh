@@ -332,14 +332,38 @@ else
 fi
 CERT_LIVE="$CERTS_ROOT/live/$CERT_NAME"
 
-# Общие счётчики частоты. Лежат рядом с vhost'ами и подключаются в том же
-# http-контексте, поэтому едут обычной раскаткой и не требуют правки общего
-# nginx.conf, который делят все сайты на сервере.
+# Общие счётчики частоты (00-limits.conf) - не сайта, а VPS: файл один на все
+# сайты в /opt/proxy/nginx/conf.d, и шаблоны vhost'ов на зоны из него ссылаются
+# (zone=hls, ...). Копировать его из каждого сайта нельзя: деплой сайта на
+# старой версии шаблона откатил бы файл к своим зонам, и чужой vhost перестал
+# бы грузиться - nginx не принял бы конфиг целиком, легли бы все сайты разом.
 #
-# Кладём до vhost'а: тот на зоны ссылается, и без них nginx не примет конфиг
-# целиком - упадут все сайты разом, а не один.
+# Поэтому сайт только дописывает недостающие ему зоны: объявлений зоны, которых
+# ещё нет в общем файле, взять негде, а лишние строки vhost'ам не мешают. Сам
+# файл на VPS ставится из deploy/proxy-stack (см. README) и здесь не
+# уменьшается.
 if [ -f "$TEMPLATE_DIR/conf.d/00-limits.conf" ]; then
-  sudo cp "$TEMPLATE_DIR/conf.d/00-limits.conf" "$NGINX_CONFD/00-limits.conf"
+  shared_limits="$NGINX_CONFD/00-limits.conf"
+  current_limits="$(sudo cat "$shared_limits" 2>/dev/null || true)"
+  missing_zones=""
+  while IFS= read -r line; do
+    case "$line" in *limit_req_zone*) ;; *) continue ;; esac
+    zone="$(sed -n 's/.*limit_req_zone[[:space:]].*zone=\([A-Za-z0-9_]*\):.*/\1/p' <<< "$line")"
+    [ -n "$zone" ] || continue
+    if ! grep -q "zone=${zone}:" <<< "$current_limits"; then
+      missing_zones="$missing_zones$line"$'\n'
+    fi
+  done < <(grep 'limit_req_zone' "$TEMPLATE_DIR/conf.d/00-limits.conf" || true)
+  if ! grep -q 'limit_req_status' <<< "$current_limits"; then
+    missing_zones="$missing_zones$(grep 'limit_req_status' "$TEMPLATE_DIR/conf.d/00-limits.conf" || true)"$'\n'
+  fi
+  if [ -n "${missing_zones//[$'\n']/}" ]; then
+    if [ -n "$current_limits" ] && [ "${current_limits: -1}" != $'\n' ]; then
+      current_limits="$current_limits"$'\n'
+    fi
+    printf '%s%s' "$current_limits" "$missing_zones" | sudo tee "$shared_limits" >/dev/null
+    echo "   • 00-limits.conf: дописаны зоны, которых не было на VPS"
+  fi
 fi
 
 # /opt/proxy/certs и conf.d принадлежат root — от пользователя deploy обычный
