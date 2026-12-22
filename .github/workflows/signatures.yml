@@ -1,0 +1,46 @@
+name: Signatures
+
+# Следит за веткой, на которую приземляются коммиты: не потерял ли коммит
+# подпись. PR входит в dev fast-forward-ом (AGENTS.md): fast-forward двигает
+# ветку и оставляет коммит как есть - подпись и пробеги чеков остаются с
+# ним. Rebase пересоздаёт каждый коммит - новый SHA, нет подписи, нет своих
+# прогонов CI, - а diff тот же, и ничего, что смотрит на PR, потери не видит:
+# она происходит в момент нажатия кнопки. Ruleset кнопку rebase не запретит
+# (правило PR обязано назвать хотя бы один метод слияния, squash выключен по
+# репо, линейная история запрещает merge-коммит), поэтому потеря ловится
+# здесь, после пуша.
+#
+# Отдельный workflow, а не job ci.yml: ci.yml бегает на PR, и job с условием
+# push висела бы в каждом PR как "skipped" - выглядит как существующая
+# проверка. Этот бегает там, куда коммиты приземляются, и нигде больше.
+
+on:
+  push:
+    branches: [dev, trunk, main]
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Коммит, на котором ветка была до пуша; проверяются коммиты после него
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  signatures:
+    name: Signatures kept
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Каждый коммит этого пуша сохранил подпись
+        env:
+          BEFORE: ${{ inputs.before || github.event.before }}
+        run: |
+          base="$BEFORE"
+          # У первого пуша ветки нет "before": все коммиты ветки - пуш этого раза.
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base" 2>/dev/null; then
+            base="$(git rev-list --max-parents=0 HEAD)"
+          fi
+          bash scripts/check-signatures.sh "${GITHUB_REF_NAME}" "$base"

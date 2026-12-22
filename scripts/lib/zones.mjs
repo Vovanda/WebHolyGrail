@@ -124,6 +124,13 @@ const RULES = [
   [/^docs\/(infra|secrets)\//, 'skip'],
   [/^docs\/infra-journal\.md$/, 'skip'],
   [/^\.github\/workflows\/template-cleanup\.yml$/, 'skip'],
+  /*
+    Трёхветочная схема (promote + подписи) - жизнь template-репо: инстанс
+    живёт на одном main и выкладывается push-ом, возить ему машину релизов -
+    мёртвый груз, который к тому же назвал бы ветки, которых у него нет.
+  */
+  [/^\.github\/workflows\/(promote|signatures)\.yml$/, 'skip'],
+  [/^scripts\/(wait-for-checks|check-signatures)\.sh$/, 'skip'],
   [/^template-registry\.tsv$/, 'skip'],
 
   // Наложение: сайт добавляет своё в ту же папку.
