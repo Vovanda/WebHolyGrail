@@ -45412,6 +45412,28 @@
           "notNull": false,
           "autoincrement": false
         },
+        "personal_data_rkn_status": {
+          "name": "personal_data_rkn_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": "'not_sent'"
+        },
+        "personal_data_rkn_submission_number": {
+          "name": "personal_data_rkn_submission_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "personal_data_rkn_submission_key": {
+          "name": "personal_data_rkn_submission_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "personal_data_rkn_registry_number": {
           "name": "personal_data_rkn_registry_number",
           "type": "text",
@@ -45547,6 +45569,6 @@
   "internal": {
     "indexes": {}
   },
-  "id": "dda620bd-830b-40e9-82c4-a6eb0fde4c66",
+  "id": "75a7a02c-6e9b-4a2f-81c7-07324e327956",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
