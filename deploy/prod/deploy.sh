@@ -341,27 +341,32 @@ CERT_LIVE="$CERTS_ROOT/live/$CERT_NAME"
 # Поэтому сайт только дописывает недостающие ему зоны: объявлений зоны, которых
 # ещё нет в общем файле, взять негде, а лишние строки vhost'ам не мешают. Сам
 # файл на VPS ставится из deploy/proxy-stack (см. README) и здесь не
-# уменьшается.
+# уменьшается. Слияние - чистая функция из scripts/lib/limits-merge.sh
+# (юнит-тесты в contracts/src/limits-merge.test.ts), запись атомарная:
+# временный файл в той же папке и mv - rename не оставит наполовину
+# дописанный конфиг при обрыве сессии.
 if [ -f "$TEMPLATE_DIR/conf.d/00-limits.conf" ]; then
   shared_limits="$NGINX_CONFD/00-limits.conf"
-  current_limits="$(sudo cat "$shared_limits" 2>/dev/null || true)"
-  missing_zones=""
-  while IFS= read -r line; do
-    case "$line" in *limit_req_zone*) ;; *) continue ;; esac
-    zone="$(sed -n 's/.*limit_req_zone[[:space:]].*zone=\([A-Za-z0-9_]*\):.*/\1/p' <<< "$line")"
-    [ -n "$zone" ] || continue
-    if ! grep -q "zone=${zone}:" <<< "$current_limits"; then
-      missing_zones="$missing_zones$line"$'\n'
-    fi
-  done < <(grep 'limit_req_zone' "$TEMPLATE_DIR/conf.d/00-limits.conf" || true)
-  if ! grep -q 'limit_req_status' <<< "$current_limits"; then
-    missing_zones="$missing_zones$(grep 'limit_req_status' "$TEMPLATE_DIR/conf.d/00-limits.conf" || true)"$'\n'
+  limits_lib="$SITE_DIR/scripts/lib/limits-merge.sh"
+  if [ ! -f "$limits_lib" ]; then
+    echo "ERROR: $limits_lib not found - обновите шаблон целиком (sync-template)." >&2
+    exit 1
   fi
-  if [ -n "${missing_zones//[$'\n']/}" ]; then
-    if [ -n "$current_limits" ] && [ "${current_limits: -1}" != $'\n' ]; then
-      current_limits="$current_limits"$'\n'
+  # shellcheck source=../../scripts/lib/limits-merge.sh
+  . "$limits_lib"
+  current_limits="$(sudo cat "$shared_limits" 2>/dev/null || true)"
+  # command substitution срезает хвостовые переводы строк у обеих сторон -
+  # сравнение честное по содержимому, а один \n дописывается при записи.
+  merged_limits="$(limits_merge_zones "$(cat "$TEMPLATE_DIR/conf.d/00-limits.conf")" "$current_limits")"
+  if [ "$merged_limits" != "$current_limits" ]; then
+    tmp_limits="$(sudo mktemp "$NGINX_CONFD/.00-limits.XXXXXX")"
+    if ! printf '%s\n' "$merged_limits" | sudo tee "$tmp_limits" >/dev/null; then
+      sudo rm -f "$tmp_limits"
+      echo "ERROR: cannot write $tmp_limits" >&2
+      exit 1
     fi
-    printf '%s%s' "$current_limits" "$missing_zones" | sudo tee "$shared_limits" >/dev/null
+    sudo chmod 644 "$tmp_limits"
+    sudo mv -f "$tmp_limits" "$shared_limits"
     echo "   • 00-limits.conf: дописаны зоны, которых не было на VPS"
   fi
 fi

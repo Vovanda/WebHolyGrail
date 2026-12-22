@@ -18,7 +18,6 @@ describe('zones: классификация файлов шаблона', () => 
     ['.github/workflows/signatures.yml', 'skip'],
     ['scripts/wait-for-checks.sh', 'skip'],
     ['scripts/check-signatures.sh', 'skip'],
-    ['src/cms/src/lib/ci-workflows.test.ts', 'skip'],
   ])('машина релизов остаётся в template-репо: %s', (rel, zone) => {
     expect(classify(rel)).toBe(zone);
   });
@@ -28,6 +27,7 @@ describe('zones: классификация файлов шаблона', () => 
     '.github/workflows/deploy.yml',
     'scripts/zones.mjs',
     'scripts/lib/zones.mjs',
+    'scripts/lib/limits-merge.sh',
     'deploy/proxy-stack/nginx/conf.d/00-limits.conf',
     'deploy/proxy-stack/nginx/conf.d/site.conf.template',
   ])('общее едет в инстансы: %s', (rel) => {
