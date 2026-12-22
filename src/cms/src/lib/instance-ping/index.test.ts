@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  computeWeeklyPingCron,
   extractPingDomain,
   filterNoticesForVersion,
   matchesNoticeVersion,
@@ -38,6 +39,23 @@ describe('matchesNoticeVersion', () => {
     { name: '0.7.x для 0.8.0', current: '0.8.0', rule: '0.7.x', expected: false },
   ])('$name', ({ current, rule, expected }) => {
     expect(matchesNoticeVersion(current, rule)).toBe(expected);
+  });
+});
+
+describe('computeWeeklyPingCron', () => {
+  it('детерминированно разводит разные домены по разным слотам недели', () => {
+    const a1 = computeWeeklyPingCron('sawking.tech');
+    const a2 = computeWeeklyPingCron('sawking.tech');
+    const b = computeWeeklyPingCron('veo55.ru');
+
+    expect(a1).toBe(a2);
+    expect(a1).not.toBe(b);
+    expect(a1).toMatch(/^\d{1,2} \d{1,2} \* \* [0-6]$/);
+    expect(b).toMatch(/^\d{1,2} \d{1,2} \* \* [0-6]$/);
+  });
+
+  it('для пустого домена возвращает дефолтный еженедельный слот', () => {
+    expect(computeWeeklyPingCron(null)).toBe('17 5 * * 1');
   });
 });
 

@@ -1,5 +1,30 @@
 export const DEFAULT_INSTANCE_PING_ENDPOINT = 'https://whg.sawking.tech/api/instance-ping';
 
+/**
+ * Вычисляет детерминированный еженедельный cron-слот по хэшу домена.
+ *
+ * @remarks
+ * Размазывает запросы всех инстансов по всем 168 часам (10 080 минутам) недели,
+ * чтобы сайты не стучались одновременно в одну секунду.
+ */
+export function computeWeeklyPingCron(domain?: string | null): string {
+  const key = domain?.trim().toLowerCase();
+  if (!key) return '17 5 * * 1';
+
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const unsigned = hash >>> 0;
+  const totalMinutes = unsigned % (7 * 24 * 60);
+  const dayOfWeek = Math.floor(totalMinutes / (24 * 60));
+  const rem = totalMinutes % (24 * 60);
+  const hour = Math.floor(rem / 60);
+  const minute = rem % 60;
+  return `${minute} ${hour} * * ${dayOfWeek}`;
+}
+
 export interface InstancePingPayload {
   readonly domain: string;
   readonly version: string;

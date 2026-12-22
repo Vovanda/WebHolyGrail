@@ -3,6 +3,7 @@ import type { TaskConfig } from 'payload';
 import { INSTANCE_PING_KEY } from 'contracts';
 
 import {
+  computeWeeklyPingCron,
   DEFAULT_INSTANCE_PING_ENDPOINT,
   extractPingDomain,
   filterNoticesForVersion,
@@ -26,8 +27,15 @@ export const InstancePingTask: TaskConfig<'instance-ping'> = {
     { name: 'sent', type: 'checkbox' },
     { name: 'noticeCount', type: 'number' },
   ],
-  // Каждый понедельник в 05:17 - раз в неделю, вне ночной уборки.
-  schedule: [{ cron: '17 5 * * 1', queue: 'default' }],
+  // Детерминированный слот недели по хэшу домена (чтобы инстансы не стучались разом).
+  schedule: [
+    {
+      cron: computeWeeklyPingCron(
+        extractPingDomain(process.env['NEXT_PUBLIC_SITE_URL'] ?? process.env['SITE_URL']),
+      ),
+      queue: 'default',
+    },
+  ],
   handler: async ({ req }) => {
     const toggle = await req.payload
       .find({
