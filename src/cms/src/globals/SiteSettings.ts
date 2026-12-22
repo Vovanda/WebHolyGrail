@@ -205,6 +205,51 @@ export const SiteSettings: GlobalConfig = {
               ],
             },
             {
+              name: 'footer',
+              label: 'Подвал',
+              type: 'group',
+              admin: {
+                description:
+                  'Подписи авторов справа от копирайта (дизайнер, студия и т.д.). Включается и выключается в «Настройки -> Переключатели» (группа «Подвал»).',
+              },
+              fields: [
+                {
+                  name: 'credits',
+                  label: 'Авторы сайта',
+                  type: 'array',
+                  labels: { singular: 'Автор', plural: 'Авторы' },
+                  fields: [
+                    {
+                      name: 'label',
+                      label: 'Подпись перед именем',
+                      type: 'text',
+                      admin: {
+                        placeholder: 'Разработка сайта -',
+                        description: 'Обычный текст любой длины (не ссылка). Пусто — без приписки.',
+                      },
+                    },
+                    {
+                      name: 'name',
+                      label: 'Имя или название',
+                      type: 'text',
+                      admin: {
+                        placeholder: 'SawKing Tech',
+                        description: 'Только это слово или название станет ссылкой.',
+                      },
+                    },
+                    {
+                      name: 'url',
+                      label: 'Ссылка',
+                      type: 'text',
+                      admin: {
+                        placeholder: 'https://sawking.tech',
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
               name: 'blockSpace',
               label: 'Шаг секции',
               type: 'group',
