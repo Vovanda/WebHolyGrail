@@ -1062,6 +1062,40 @@ export const SiteSettings: GlobalConfig = {
                   },
                 },
                 {
+                  name: 'rknStatus',
+                  label: 'Статус уведомления в Роскомнадзор',
+                  type: 'select',
+                  defaultValue: 'not_sent',
+                  options: [
+                    { label: 'Не подано', value: 'not_sent' },
+                    { label: 'Подано, на рассмотрении', value: 'submitted' },
+                    { label: 'В реестре (номер получен)', value: 'registered' },
+                  ],
+                  admin: {
+                    description:
+                      'Подаётся бесплатно через Госуслуги (ЕСИА). Пока статус «Не подано» или «Подано, на рассмотрении», в админке показывается честная плашка.',
+                  },
+                },
+                {
+                  name: 'rknSubmissionNumber',
+                  label: 'Номер проверки уведомления',
+                  type: 'text',
+                  admin: {
+                    condition: (_data, siblingData) => siblingData?.rknStatus === 'submitted',
+                    description:
+                      'Приходит сразу после отправки формы на pd.rkn.gov.ru. Нужен для проверки статуса.',
+                  },
+                },
+                {
+                  name: 'rknSubmissionKey',
+                  label: 'Ключ проверки уведомления',
+                  type: 'text',
+                  admin: {
+                    condition: (_data, siblingData) => siblingData?.rknStatus === 'submitted',
+                    description: 'Выдаётся вместе с номером проверки на странице отправки.',
+                  },
+                },
+                {
                   name: 'rknRegistryNumber',
                   label: 'Номер записи в реестре операторов',
                   type: 'text',
@@ -1072,12 +1106,21 @@ export const SiteSettings: GlobalConfig = {
                 },
                 {
                   name: 'rknNotified',
-                  label: 'Уведомление в Роскомнадзор подано',
+                  label: 'Уведомление в Роскомнадзор подано (устаревшее)',
                   type: 'checkbox',
                   defaultValue: false,
                   admin: {
                     description:
-                      'Пока не отмечено, в админке висит напоминание. Уведомление подаёт оператор — это его обязанность, а не разработчика.',
+                      'Сохранено для совместимости. Рекомендуется использовать статус «Статус уведомления в Роскомнадзор» выше.',
+                  },
+                },
+                {
+                  name: 'rknGuide',
+                  type: 'ui',
+                  admin: {
+                    components: {
+                      Field: '/admin/components/RknGuideField#RknGuideField',
+                    },
                   },
                 },
                 {

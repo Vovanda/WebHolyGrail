@@ -748,6 +748,8 @@ overlay	src/cms/migrations/20261211_162908_carousel_card_crop.json
 overlay	src/cms/migrations/20261211_162908_carousel_card_crop.ts
 overlay	src/cms/migrations/20261222_070704_footer_credits.json
 overlay	src/cms/migrations/20261222_070704_footer_credits.ts
+overlay	src/cms/migrations/20261222_072644_rkn_status_fields.json
+overlay	src/cms/migrations/20261222_072644_rkn_status_fields.ts
 overlay	src/cms/migrations/20261222_072926_analytics_counters.json
 overlay	src/cms/migrations/20261222_072926_analytics_counters.ts
 mirror	src/cms/next.config.ts
@@ -789,6 +791,9 @@ mirror	src/cms/src/admin/components/PlaylistCoverCell.tsx
 mirror	src/cms/src/admin/components/PlaylistItemRowLabel.tsx
 mirror	src/cms/src/admin/components/PreviewScrollSync.tsx
 mirror	src/cms/src/admin/components/RestoreVideoField.tsx
+mirror	src/cms/src/admin/components/rkn-status.test.ts
+mirror	src/cms/src/admin/components/rkn-status.ts
+mirror	src/cms/src/admin/components/RknGuideField.tsx
 mirror	src/cms/src/admin/components/ShopActionsField.tsx
 mirror	src/cms/src/admin/components/ShopLineRowLabel.tsx
 mirror	src/cms/src/admin/components/ThemeToggle.tsx
