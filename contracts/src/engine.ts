@@ -48,13 +48,15 @@ export type { PageDoc, PageSeo } from './pages';
 
 export type {
   SiteSettings,
+  FooterSettings,
+  FooterCreditItem,
   ContactsInfo,
   SocialLink,
   PageBackgroundSettings,
   VideoSettings,
   VideoDeniedSettings,
 } from './globals';
-export { siteNav } from './globals';
+export { FOOTER_ENGINE_CREDIT_KEY, FOOTER_CREDITS_KEY, siteNav } from './globals';
 
 export type { ThemeConfig, ThemeName } from './theme';
 

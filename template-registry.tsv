@@ -264,6 +264,7 @@ mirror	src/client/src/blocks/arrangements/Carousel/types.ts
 mirror	src/client/src/blocks/arrangements/ScrollList/index.ts
 mirror	src/client/src/blocks/arrangements/ScrollList/ScrollList.test.tsx
 mirror	src/client/src/blocks/arrangements/ScrollList/ScrollList.tsx
+mirror	src/client/src/blocks/layout/Footer.test.tsx
 mirror	src/client/src/blocks/layout/Footer.tsx
 mirror	src/client/src/blocks/layout/Header.tsx
 mirror	src/client/src/blocks/layout/NavDrawer.tsx
@@ -742,6 +743,8 @@ overlay	src/cms/migrations/20261023_200616_catalog_section_tree.json
 overlay	src/cms/migrations/20261023_200616_catalog_section_tree.ts
 overlay	src/cms/migrations/20261211_162908_carousel_card_crop.json
 overlay	src/cms/migrations/20261211_162908_carousel_card_crop.ts
+overlay	src/cms/migrations/20261222_070704_footer_credits.json
+overlay	src/cms/migrations/20261222_070704_footer_credits.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts

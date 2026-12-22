@@ -1,6 +1,6 @@
 import type { Payload } from 'payload';
 
-import { MODULES, moduleToggleKey } from 'contracts';
+import { FOOTER_CREDITS_KEY, FOOTER_ENGINE_CREDIT_KEY, MODULES, moduleToggleKey } from 'contracts';
 
 /**
  * Переключатели, которые знает сам движок.
@@ -36,6 +36,22 @@ export const SYSTEM_TOGGLES: readonly SystemToggle[] = [
     group: 'Видео',
     description:
       'Выключен - запись играет в нашем плеере: панель, оглавление и код доступа собраны нами. Включён - берётся вид библиотеки. Переключается в любой момент, перекодировать записи не нужно.',
+    enabled: false,
+  },
+  {
+    key: FOOTER_ENGINE_CREDIT_KEY,
+    title: 'Подвал: полоска «Работает на Web Holy Grail»',
+    group: 'Подвал',
+    description:
+      'Включён - в самом низу страницы по центру показывается отдельная полоска со ссылкой на сайт Web Holy Grail. Выключен - полоска скрыта.',
+    enabled: true,
+  },
+  {
+    key: FOOTER_CREDITS_KEY,
+    title: 'Подвал: авторы сайта',
+    group: 'Подвал',
+    description:
+      'Включён - справа от копирайта показываются подписи авторов (дизайнер, студия и др.) из «Настройки сайта -> Оформление -> Подвал». По умолчанию выключен.',
     enabled: false,
   },
   /*

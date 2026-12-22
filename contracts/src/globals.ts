@@ -54,6 +54,8 @@ export interface SiteSettings {
   readonly theme?: ThemeConfig;
   /** Поведение шапки: держится ли она наверху при прокрутке. */
   readonly header?: HeaderSettings;
+  /** Подпись в нижней строке подвала. */
+  readonly footer?: FooterSettings;
   /** Шаг секции по вертикали - общий для всех блоков страницы. */
   readonly blockSpace?: BlockSpaceSettings;
   /** Фон страницы - картинка под всем содержимым. */
@@ -100,6 +102,34 @@ export interface PageBackgroundSettings {
 export interface HeaderSettings {
   /** Шапка держится наверху при прокрутке. По умолчанию нет. */
   readonly sticky?: boolean;
+}
+
+/** Ключ системного флага показа нижней полоски движка в `feature-toggles`. */
+export const FOOTER_ENGINE_CREDIT_KEY = 'footer.engineCredit';
+/** Ключ системного флага показа списка авторов сайта в `feature-toggles`. */
+export const FOOTER_CREDITS_KEY = 'footer.credits';
+
+/** Одна запись об авторе сайта (дизайнер, студия, верстальщик и т.д.). */
+export interface FooterCreditItem {
+  /** Обычный текст перед ссылкой (напр. «Дизайн -» или «Разработка сайта -»). */
+  readonly label?: string | null;
+  /** Имя или название (только оно становится ссылкой). */
+  readonly name?: string | null;
+  /** Ссылка (`http://` или `https://`). */
+  readonly url?: string | null;
+}
+
+/**
+ * Настройки нижней части подвала (как у Тильды: два раздельных уровня).
+ *
+ * @remarks
+ * Включение и выключение обоих уровней живёт в `feature-toggles`
+ * (`FOOTER_ENGINE_CREDIT_KEY` и `FOOTER_CREDITS_KEY`), чтобы менять их
+ * без выкладки и перекрывать через Infisical. Здесь только список авторов.
+ */
+export interface FooterSettings {
+  /** Список авторов сайта (дизайнер, студия и т.д.) справа от копирайта. */
+  readonly credits?: readonly FooterCreditItem[] | null;
 }
 
 /**
