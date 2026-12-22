@@ -122,6 +122,15 @@ server {
         include /etc/nginx/snippets/proxy-upstream.conf;
         proxy_pass http://<SITE_SLUG>_cms;
     }
+    # --- Файлы медиатеки: до общего /api, иначе пачка превью поиска (40+)
+    # упирается в burst=20 и получает 429. Свой счётчик media_files с запасом
+    # на пачку; мутации (загрузка, удаление) идут через общий /api и остаются
+    # на строгом лимите.
+    location ^~ /api/media/file/ {
+        include /etc/nginx/snippets/proxy-upstream.conf;
+        limit_req zone=media_files burst=100 nodelay;
+        proxy_pass http://<SITE_SLUG>_cms;
+    }
     location /api {
         include /etc/nginx/snippets/proxy-upstream.conf;
         limit_req zone=api burst=20 nodelay;
