@@ -113,11 +113,13 @@ mirror	contracts/src/ports.ts
 mirror	contracts/src/preview-scroll.test.ts
 mirror	contracts/src/preview-scroll.ts
 mirror	contracts/src/reusable.ts
+mirror	contracts/src/scripts-js.d.ts
 mirror	contracts/src/shop-order.test.ts
 mirror	contracts/src/shop.test.ts
 mirror	contracts/src/shop.ts
 mirror	contracts/src/social.ts
 mirror	contracts/src/theme.ts
+mirror	contracts/src/zones.test.ts
 mirror	contracts/tsconfig.json
 overlay	DEPLOY.md
 mirror	deploy/infisical/.env.example
@@ -948,6 +950,7 @@ mirror	src/cms/src/lib/block-parts.ts
 mirror	src/cms/src/lib/bytes.test.ts
 mirror	src/cms/src/lib/bytes.ts
 mirror	src/cms/src/lib/channel.ts
+mirror	src/cms/src/lib/ci-workflows.test.ts
 mirror	src/cms/src/lib/enum-names.ts
 mirror	src/cms/src/lib/hls.test.ts
 mirror	src/cms/src/lib/hls.ts
@@ -980,6 +983,7 @@ mirror	src/cms/src/lib/modules/blocks.ts
 mirror	src/cms/src/lib/modules/collection.ts
 mirror	src/cms/src/lib/modules/enabled.ts
 mirror	src/cms/src/lib/modules/endpoint.ts
+mirror	src/cms/src/lib/nginx-limits.test.ts
 mirror	src/cms/src/lib/pdf-preview.ts
 mirror	src/cms/src/lib/preview.test.ts
 mirror	src/cms/src/lib/preview.ts
