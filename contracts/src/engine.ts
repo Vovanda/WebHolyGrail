@@ -50,6 +50,10 @@ export type {
   SiteSettings,
   FooterSettings,
   FooterCreditItem,
+  AnalyticsSettings,
+  AnalyticsCounter,
+  AnalyticsProvider,
+  ConsentCategory,
   ContactsInfo,
   SocialLink,
   PageBackgroundSettings,
@@ -57,6 +61,7 @@ export type {
   VideoDeniedSettings,
 } from './globals';
 export {
+  COOKIE_BANNER_KEY,
   FOOTER_ENGINE_CREDIT_KEY,
   FOOTER_CREDITS_KEY,
   INSTANCE_PING_KEY,

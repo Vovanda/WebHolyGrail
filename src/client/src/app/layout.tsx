@@ -10,7 +10,9 @@ import { getSiteSettings } from '@/lib/api-client';
 import { resolveMediaUrl } from '@/lib/media';
 import { ThemeBootstrap } from '@/lib/theme-bootstrap';
 import { PaletteOverride } from '@/lib/palette-override';
-import { YandexMetrika } from '@/lib/analytics';
+import { AnalyticsScripts } from '@/lib/analytics';
+import { resolveActiveCounters, shouldShowCookieBanner } from '@/lib/cookie-consent';
+import { CookieConsentBanner } from '@/blocks/layout/CookieConsentBanner';
 import { SiteLayout } from '@/layouts/site-layout';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
 import '@/styles/globals.css';
@@ -53,6 +55,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const pathname = (await headers()).get(PATHNAME_HEADER);
   const layoutConfig = settings.layout ?? FALLBACK_SITE_SETTINGS.layout!;
   const themeConfig = settings.theme ?? FALLBACK_SITE_SETTINGS.theme!;
+  const activeCounters = resolveActiveCounters(
+    settings.analytics?.counters,
+    process.env.NEXT_PUBLIC_YM_ID,
+  );
+  const showCookieBanner = shouldShowCookieBanner(settings, process.env.NEXT_PUBLIC_YM_ID);
 
   return (
     <html
@@ -68,7 +75,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SiteLayout config={layoutConfig} settings={settings} pathname={pathname}>
           {children}
         </SiteLayout>
-        {process.env.NEXT_PUBLIC_YM_ID && <YandexMetrika id={process.env.NEXT_PUBLIC_YM_ID} />}
+        <CookieConsentBanner enabled={showCookieBanner} />
+        <AnalyticsScripts counters={activeCounters} />
       </body>
     </html>
   );

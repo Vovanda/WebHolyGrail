@@ -1062,6 +1062,40 @@ export const SiteSettings: GlobalConfig = {
                   },
                 },
                 {
+                  name: 'rknStatus',
+                  label: 'Статус уведомления в Роскомнадзор',
+                  type: 'select',
+                  defaultValue: 'not_sent',
+                  options: [
+                    { label: 'Не подано', value: 'not_sent' },
+                    { label: 'Подано, на рассмотрении', value: 'submitted' },
+                    { label: 'В реестре (номер получен)', value: 'registered' },
+                  ],
+                  admin: {
+                    description:
+                      'Подаётся бесплатно через Госуслуги (ЕСИА). Пока статус «Не подано» или «Подано, на рассмотрении», в админке показывается честная плашка.',
+                  },
+                },
+                {
+                  name: 'rknSubmissionNumber',
+                  label: 'Номер проверки уведомления',
+                  type: 'text',
+                  admin: {
+                    condition: (_data, siblingData) => siblingData?.rknStatus === 'submitted',
+                    description:
+                      'Приходит сразу после отправки формы на pd.rkn.gov.ru. Нужен для проверки статуса.',
+                  },
+                },
+                {
+                  name: 'rknSubmissionKey',
+                  label: 'Ключ проверки уведомления',
+                  type: 'text',
+                  admin: {
+                    condition: (_data, siblingData) => siblingData?.rknStatus === 'submitted',
+                    description: 'Выдаётся вместе с номером проверки на странице отправки.',
+                  },
+                },
+                {
                   name: 'rknRegistryNumber',
                   label: 'Номер записи в реестре операторов',
                   type: 'text',
@@ -1072,12 +1106,21 @@ export const SiteSettings: GlobalConfig = {
                 },
                 {
                   name: 'rknNotified',
-                  label: 'Уведомление в Роскомнадзор подано',
+                  label: 'Уведомление в Роскомнадзор подано (устаревшее)',
                   type: 'checkbox',
                   defaultValue: false,
                   admin: {
                     description:
-                      'Пока не отмечено, в админке висит напоминание. Уведомление подаёт оператор — это его обязанность, а не разработчика.',
+                      'Сохранено для совместимости. Рекомендуется использовать статус «Статус уведомления в Роскомнадзор» выше.',
+                  },
+                },
+                {
+                  name: 'rknGuide',
+                  type: 'ui',
+                  admin: {
+                    components: {
+                      Field: '/admin/components/RknGuideField#RknGuideField',
+                    },
                   },
                 },
                 {
@@ -1085,6 +1128,57 @@ export const SiteSettings: GlobalConfig = {
                   label: 'Дата последней редакции политики',
                   type: 'date',
                   admin: { date: { pickerAppearance: 'dayOnly', displayFormat: 'd MMMM yyyy' } },
+                },
+              ],
+            },
+            {
+              name: 'analytics',
+              label: 'Счётчики и метрики',
+              type: 'group',
+              admin: {
+                description:
+                  'Подключаются по ID без правки кода. Скрипты нужной категории (аналитика / маркетинг) загружаются только после согласия посетителя в cookie-баннере.',
+              },
+              fields: [
+                {
+                  name: 'counters',
+                  label: 'Подключённые счётчики',
+                  type: 'array',
+                  labels: { singular: 'Счётчик', plural: 'Счётчики' },
+                  fields: [
+                    {
+                      name: 'provider',
+                      label: 'Сервис',
+                      type: 'select',
+                      required: true,
+                      defaultValue: 'yandex_metrika',
+                      options: [
+                        { label: 'Яндекс.Метрика', value: 'yandex_metrika' },
+                        { label: 'Google Analytics (GA4)', value: 'google_analytics' },
+                        { label: 'VK Pixel', value: 'vk_pixel' },
+                      ],
+                    },
+                    {
+                      name: 'counterId',
+                      label: 'ID счётчика',
+                      type: 'text',
+                      required: true,
+                      admin: {
+                        placeholder: '12345678 / G-XXXXXXXXXX / VK-RTRG-123456-abc',
+                      },
+                    },
+                    {
+                      name: 'category',
+                      label: 'Категория согласия',
+                      type: 'select',
+                      required: true,
+                      defaultValue: 'analytics',
+                      options: [
+                        { label: 'Аналитика', value: 'analytics' },
+                        { label: 'Маркетинг', value: 'marketing' },
+                      ],
+                    },
+                  ],
                 },
               ],
             },

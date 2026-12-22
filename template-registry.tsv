@@ -264,6 +264,7 @@ mirror	src/client/src/blocks/arrangements/Carousel/types.ts
 mirror	src/client/src/blocks/arrangements/ScrollList/index.ts
 mirror	src/client/src/blocks/arrangements/ScrollList/ScrollList.test.tsx
 mirror	src/client/src/blocks/arrangements/ScrollList/ScrollList.tsx
+mirror	src/client/src/blocks/layout/CookieConsentBanner.tsx
 mirror	src/client/src/blocks/layout/Footer.test.tsx
 mirror	src/client/src/blocks/layout/Footer.tsx
 mirror	src/client/src/blocks/layout/Header.tsx
@@ -496,6 +497,8 @@ overlay	src/client/src/lib/cms-url.test.ts
 overlay	src/client/src/lib/cms-url.ts
 overlay	src/client/src/lib/contrast.test.ts
 overlay	src/client/src/lib/contrast.ts
+overlay	src/client/src/lib/cookie-consent.test.ts
+overlay	src/client/src/lib/cookie-consent.ts
 overlay	src/client/src/lib/editor.test.ts
 overlay	src/client/src/lib/editor.ts
 overlay	src/client/src/lib/forwarded-for.test.ts
@@ -745,8 +748,12 @@ overlay	src/cms/migrations/20261211_162908_carousel_card_crop.json
 overlay	src/cms/migrations/20261211_162908_carousel_card_crop.ts
 overlay	src/cms/migrations/20261222_070704_footer_credits.json
 overlay	src/cms/migrations/20261222_070704_footer_credits.ts
-overlay	src/cms/migrations/20261222_073125_engine_notices.json
-overlay	src/cms/migrations/20261222_073125_engine_notices.ts
+overlay	src/cms/migrations/20261222_072644_rkn_status_fields.json
+overlay	src/cms/migrations/20261222_072644_rkn_status_fields.ts
+overlay	src/cms/migrations/20261222_073546_analytics_counters.json
+overlay	src/cms/migrations/20261222_073546_analytics_counters.ts
+overlay	src/cms/migrations/20261222_073923_engine_notices.json
+overlay	src/cms/migrations/20261222_073923_engine_notices.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
@@ -786,6 +793,9 @@ mirror	src/cms/src/admin/components/PlaylistCoverCell.tsx
 mirror	src/cms/src/admin/components/PlaylistItemRowLabel.tsx
 mirror	src/cms/src/admin/components/PreviewScrollSync.tsx
 mirror	src/cms/src/admin/components/RestoreVideoField.tsx
+mirror	src/cms/src/admin/components/rkn-status.test.ts
+mirror	src/cms/src/admin/components/rkn-status.ts
+mirror	src/cms/src/admin/components/RknGuideField.tsx
 mirror	src/cms/src/admin/components/ShopActionsField.tsx
 mirror	src/cms/src/admin/components/ShopLineRowLabel.tsx
 mirror	src/cms/src/admin/components/ThemeToggle.tsx

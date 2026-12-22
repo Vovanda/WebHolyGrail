@@ -1,6 +1,7 @@
 import type { Payload } from 'payload';
 
 import {
+  COOKIE_BANNER_KEY,
   FOOTER_CREDITS_KEY,
   FOOTER_ENGINE_CREDIT_KEY,
   INSTANCE_PING_KEY,
@@ -58,6 +59,14 @@ export const SYSTEM_TOGGLES: readonly SystemToggle[] = [
     group: 'Подвал',
     description:
       'Включён - справа от копирайта показываются подписи авторов (дизайнер, студия и др.) из «Настройки сайта -> Оформление -> Подвал». По умолчанию выключен.',
+    enabled: false,
+  },
+  {
+    key: COOKIE_BANNER_KEY,
+    title: 'Приватность: cookie-баннер согласия',
+    group: 'Приватность',
+    description:
+      'Включён - показывает плашку согласия на cookie (Принять / Отклонить / Настроить). Также показывается автоматически, если на сайте подключён хотя бы один счётчик аналитики или рекламы.',
     enabled: false,
   },
   {
