@@ -56,7 +56,12 @@ export type {
   VideoSettings,
   VideoDeniedSettings,
 } from './globals';
-export { FOOTER_ENGINE_CREDIT_KEY, FOOTER_CREDITS_KEY, siteNav } from './globals';
+export {
+  FOOTER_ENGINE_CREDIT_KEY,
+  FOOTER_CREDITS_KEY,
+  INSTANCE_PING_KEY,
+  siteNav,
+} from './globals';
 
 export type { ThemeConfig, ThemeName } from './theme';
 

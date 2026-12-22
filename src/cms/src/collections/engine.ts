@@ -8,6 +8,7 @@ import { MediaAccesses } from './MediaAccesses';
 import { MediaAccessRights } from './MediaAccessRights';
 import { KeyUsage } from './KeyUsage';
 import { FaqGroups } from './FaqGroups';
+import { EngineNotices } from './EngineNotices';
 import { FeatureToggles } from './FeatureToggles';
 import { FormSubmissions } from './FormSubmissions';
 import { CatalogSections } from './CatalogSections';
@@ -85,4 +86,5 @@ export const engineCollections = [
   // по окружениям, меняются без выкладки.
   Users,
   FeatureToggles,
+  EngineNotices,
 ];

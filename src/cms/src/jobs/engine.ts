@@ -1,5 +1,6 @@
 import { CancelStaleOrdersTask } from './cancel-stale-orders.task';
 import { BuildHlsTask } from './build-hls.task';
+import { InstancePingTask } from './instance-ping.task';
 import { PurgeAccessTask } from './purge-access.task';
 import { PurgeKeyUsageTask } from './purge-key-usage.task';
 import { PurgeVideosTask } from './purge-videos.task';
@@ -23,4 +24,5 @@ export const engineTasks = [
   PurgeKeyUsageTask,
   PurgeAccessTask,
   CancelStaleOrdersTask,
+  InstancePingTask,
 ];

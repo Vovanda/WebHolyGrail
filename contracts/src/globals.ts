@@ -108,6 +108,8 @@ export interface HeaderSettings {
 export const FOOTER_ENGINE_CREDIT_KEY = 'footer.engineCredit';
 /** Ключ системного флага показа списка авторов сайта в `feature-toggles`. */
 export const FOOTER_CREDITS_KEY = 'footer.credits';
+/** Ключ системного флага еженедельного ping инстанса в `feature-toggles`. */
+export const INSTANCE_PING_KEY = 'telemetry.instancePing';
 
 /** Одна запись об авторе сайта (дизайнер, студия, верстальщик и т.д.). */
 export interface FooterCreditItem {

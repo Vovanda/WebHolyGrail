@@ -1,6 +1,12 @@
 import type { Payload } from 'payload';
 
-import { FOOTER_CREDITS_KEY, FOOTER_ENGINE_CREDIT_KEY, MODULES, moduleToggleKey } from 'contracts';
+import {
+  FOOTER_CREDITS_KEY,
+  FOOTER_ENGINE_CREDIT_KEY,
+  INSTANCE_PING_KEY,
+  MODULES,
+  moduleToggleKey,
+} from 'contracts';
 
 /**
  * Переключатели, которые знает сам движок.
@@ -53,6 +59,14 @@ export const SYSTEM_TOGGLES: readonly SystemToggle[] = [
     description:
       'Включён - справа от копирайта показываются подписи авторов (дизайнер, студия и др.) из «Настройки сайта -> Оформление -> Подвал». По умолчанию выключен.',
     enabled: false,
+  },
+  {
+    key: INSTANCE_PING_KEY,
+    title: 'Телеметрия: еженедельный ping движка',
+    group: 'Телеметрия',
+    description:
+      'Включён по умолчанию - раз в неделю отправляет на whg.sawking.tech только домен сайта и версию движка (без имени студии и персональных данных) для подсчёта живых инстансов и получения уведомлений для вашей версии. Отключается в 1 клик.',
+    enabled: true,
   },
   /*
     Модули заводятся включёнными: сайт, где о модулях ещё не думали, уже
