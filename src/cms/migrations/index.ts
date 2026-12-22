@@ -90,6 +90,7 @@ import * as migration_20261023_192508_search_misses from './20261023_192508_sear
 import * as migration_20261023_200616_catalog_section_tree from './20261023_200616_catalog_section_tree';
 import * as migration_20261211_162908_carousel_card_crop from './20261211_162908_carousel_card_crop';
 import * as migration_20261222_070704_footer_credits from './20261222_070704_footer_credits';
+import * as migration_20261222_072926_analytics_counters from './20261222_072926_analytics_counters';
 
 export const migrations = [
   {
@@ -551,5 +552,10 @@ export const migrations = [
     up: migration_20261222_070704_footer_credits.up,
     down: migration_20261222_070704_footer_credits.down,
     name: '20261222_070704_footer_credits',
+  },
+  {
+    up: migration_20261222_072926_analytics_counters.up,
+    down: migration_20261222_072926_analytics_counters.down,
+    name: '20261222_072926_analytics_counters',
   },
 ];

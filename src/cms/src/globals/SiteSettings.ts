@@ -1088,6 +1088,57 @@ export const SiteSettings: GlobalConfig = {
                 },
               ],
             },
+            {
+              name: 'analytics',
+              label: 'Счётчики и метрики',
+              type: 'group',
+              admin: {
+                description:
+                  'Подключаются по ID без правки кода. Скрипты нужной категории (аналитика / маркетинг) загружаются только после согласия посетителя в cookie-баннере.',
+              },
+              fields: [
+                {
+                  name: 'counters',
+                  label: 'Подключённые счётчики',
+                  type: 'array',
+                  labels: { singular: 'Счётчик', plural: 'Счётчики' },
+                  fields: [
+                    {
+                      name: 'provider',
+                      label: 'Сервис',
+                      type: 'select',
+                      required: true,
+                      defaultValue: 'yandex_metrika',
+                      options: [
+                        { label: 'Яндекс.Метрика', value: 'yandex_metrika' },
+                        { label: 'Google Analytics (GA4)', value: 'google_analytics' },
+                        { label: 'VK Pixel', value: 'vk_pixel' },
+                      ],
+                    },
+                    {
+                      name: 'counterId',
+                      label: 'ID счётчика',
+                      type: 'text',
+                      required: true,
+                      admin: {
+                        placeholder: '12345678 / G-XXXXXXXXXX / VK-RTRG-123456-abc',
+                      },
+                    },
+                    {
+                      name: 'category',
+                      label: 'Категория согласия',
+                      type: 'select',
+                      required: true,
+                      defaultValue: 'analytics',
+                      options: [
+                        { label: 'Аналитика', value: 'analytics' },
+                        { label: 'Маркетинг', value: 'marketing' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
           ],
         },
       ],
