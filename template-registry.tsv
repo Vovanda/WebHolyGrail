@@ -752,6 +752,8 @@ overlay	src/cms/migrations/20261222_072644_rkn_status_fields.json
 overlay	src/cms/migrations/20261222_072644_rkn_status_fields.ts
 overlay	src/cms/migrations/20261222_073546_analytics_counters.json
 overlay	src/cms/migrations/20261222_073546_analytics_counters.ts
+overlay	src/cms/migrations/20261222_073923_engine_notices.json
+overlay	src/cms/migrations/20261222_073923_engine_notices.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
@@ -861,6 +863,7 @@ mirror	src/cms/src/collections/CatalogSections.ts
 mirror	src/cms/src/collections/Cities.ts
 mirror	src/cms/src/collections/Comments.ts
 mirror	src/cms/src/collections/engine.ts
+mirror	src/cms/src/collections/EngineNotices.ts
 mirror	src/cms/src/collections/FaqGroups.ts
 mirror	src/cms/src/collections/FeatureToggles.ts
 mirror	src/cms/src/collections/FormSubmissions.ts
@@ -927,6 +930,7 @@ mirror	src/cms/src/globals/SiteSettings.ts
 mirror	src/cms/src/jobs/build-hls.task.ts
 mirror	src/cms/src/jobs/cancel-stale-orders.task.ts
 mirror	src/cms/src/jobs/engine.ts
+mirror	src/cms/src/jobs/instance-ping.task.ts
 mirror	src/cms/src/jobs/purge-access.task.ts
 mirror	src/cms/src/jobs/purge-key-usage.task.ts
 mirror	src/cms/src/jobs/purge-videos.task.ts
@@ -949,6 +953,8 @@ mirror	src/cms/src/lib/image-blur.test.ts
 mirror	src/cms/src/lib/image-blur.ts
 mirror	src/cms/src/lib/image-luma.test.ts
 mirror	src/cms/src/lib/image-luma.ts
+mirror	src/cms/src/lib/instance-ping/index.test.ts
+mirror	src/cms/src/lib/instance-ping/index.ts
 mirror	src/cms/src/lib/media-copies.test.ts
 mirror	src/cms/src/lib/media-copies.ts
 mirror	src/cms/src/lib/media-folders.ts

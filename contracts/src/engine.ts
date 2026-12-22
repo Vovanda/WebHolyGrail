@@ -64,6 +64,7 @@ export {
   COOKIE_BANNER_KEY,
   FOOTER_ENGINE_CREDIT_KEY,
   FOOTER_CREDITS_KEY,
+  INSTANCE_PING_KEY,
   siteNav,
 } from './globals';
 

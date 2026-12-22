@@ -4,6 +4,7 @@ import {
   COOKIE_BANNER_KEY,
   FOOTER_CREDITS_KEY,
   FOOTER_ENGINE_CREDIT_KEY,
+  INSTANCE_PING_KEY,
   MODULES,
   moduleToggleKey,
 } from 'contracts';
@@ -67,6 +68,14 @@ export const SYSTEM_TOGGLES: readonly SystemToggle[] = [
     description:
       'Включён - показывает плашку согласия на cookie (Принять / Отклонить / Настроить). Также показывается автоматически, если на сайте подключён хотя бы один счётчик аналитики или рекламы.',
     enabled: false,
+  },
+  {
+    key: INSTANCE_PING_KEY,
+    title: 'Обновления и предупреждения платформы',
+    group: 'Платформа',
+    description:
+      'Получает важные предупреждения безопасности, исправления и новости релизов для вашей версии Web Holy Grail. Для проверки версии раз в неделю отправляется только домен сайта и номер версии (без личных данных и данных посетителей).',
+    enabled: true,
   },
   /*
     Модули заводятся включёнными: сайт, где о модулях ещё не думали, уже

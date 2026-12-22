@@ -92,6 +92,7 @@ import * as migration_20261211_162908_carousel_card_crop from './20261211_162908
 import * as migration_20261222_070704_footer_credits from './20261222_070704_footer_credits';
 import * as migration_20261222_072644_rkn_status_fields from './20261222_072644_rkn_status_fields';
 import * as migration_20261222_073546_analytics_counters from './20261222_073546_analytics_counters';
+import * as migration_20261222_073923_engine_notices from './20261222_073923_engine_notices';
 
 export const migrations = [
   {
@@ -563,5 +564,10 @@ export const migrations = [
     up: migration_20261222_073546_analytics_counters.up,
     down: migration_20261222_073546_analytics_counters.down,
     name: '20261222_073546_analytics_counters',
+  },
+  {
+    up: migration_20261222_073923_engine_notices.up,
+    down: migration_20261222_073923_engine_notices.down,
+    name: '20261222_073923_engine_notices',
   },
 ];
