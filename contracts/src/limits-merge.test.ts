@@ -49,22 +49,25 @@ describe('limits-merge: слияние зон общего 00-limits.conf', () =
     ['media-files', 'media'],
     ['media_files', 'media'],
     ['hls-low', 'hls'],
+    ['media', 'media-files'],
   ])('близкое имя не подменяет точное: %s не подавляется %s', (name, other) => {
     const current = zone(other);
     expect(merge(zone(name), current)).toBe(current + zone(name));
   });
 
   it.each([['media-files'], ['media_files'], ['hls']])(
-    'зона матчится по полному имени и не дублируется: %s',
+    'точное имя не дублируется и не добавляет близнеца: %s',
     (name) => {
       const current = zone(name);
-      expect(merge(zone(name), current)).toBe(current);
+      const out = merge(zone(name), current);
+      expect(out).toBe(current);
+      expect(out.split('\n').filter((l) => l.includes('limit_req_zone')).length).toBe(1);
     },
   );
 
-  it('комментарий с упоминанием zone= не считается объявлением в шаблоне', () => {
-    const commented = '# зона для видео: zone=hls:10m - описана в README\n';
-    expect(merge(commented, '')).toBe('');
+  it('закомментированное объявление в шаблоне не копируется и не мешает настоящей зоне', () => {
+    const template = `# limit_req_zone $binary_remote_addr zone=hls:10m rate=30r/s;\n${zone('hls')}`;
+    expect(merge(template, '')).toBe(zone('hls'));
   });
 
   it('комментарий с упоминанием zone= в current не подавляет дописывание', () => {
@@ -87,16 +90,21 @@ describe('limits-merge: слияние зон общего 00-limits.conf', () =
     expect(merge(zone('hls'), current)).toBe(current + '\n' + zone('hls'));
   });
 
-  it('хвостовые переводы строк нормализуются к одному: повторный прогон стабилен', () => {
-    const once = merge(zone('hls'), '');
-    expect(merge(zone('hls'), once)).toBe(once);
-    expect(once.endsWith('\n')).toBe(true);
-    expect(once.endsWith('\n\n')).toBe(false);
-  });
-
-  it('повторный прогон по своему же выводу ничего не добавляет (идемпотентность)', () => {
-    const template = zone('hls') + 'limit_req_status 429;\n';
-    const once = merge(template, '');
-    expect(merge(template, once)).toBe(once);
-  });
+  it.each([
+    ['пустой current', zone('hls'), ''],
+    [
+      'частичный current',
+      zone('hls') + zone('api_files') + 'limit_req_status 429;\n',
+      zone('api_files'),
+    ],
+    ['current с хвостом без \\n', zone('hls'), zone('api_files').trimEnd()],
+  ])(
+    'идемпотентность: повторный прогон по своему выводу ничего не добавляет (%s)',
+    (_n, template, current) => {
+      const once = merge(template, current);
+      expect(merge(template, once)).toBe(once);
+      expect(once.endsWith('\n')).toBe(true);
+      expect(once.endsWith('\n\n')).toBe(false);
+    },
+  );
 });

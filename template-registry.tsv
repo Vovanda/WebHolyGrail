@@ -87,6 +87,7 @@ mirror	contracts/src/catalog-tree.test.ts
 mirror	contracts/src/catalog-tree.ts
 mirror	contracts/src/catalog.test.ts
 mirror	contracts/src/catalog.ts
+mirror	contracts/src/ci-promote-gate.test.ts
 mirror	contracts/src/engine.ts
 mirror	contracts/src/faq.ts
 mirror	contracts/src/forms.ts

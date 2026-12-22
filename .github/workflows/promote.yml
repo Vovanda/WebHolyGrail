@@ -2,7 +2,7 @@ name: Promote
 
 # Переносит ветки вперёд: feature -> dev -> trunk -> main. Fast-forward, без
 # rebase и merge-коммитов: коммит, прошедший чеки, остаётся тем же объектом -
-# подпись и зелёные прогоны CI едут с ним (AGENTS.md).
+# подпись и зелёные прогоны CI едут с ним (CLAUDE.md).
 #
 # До движения target проверяется голова source: каждый коммит переноса зелёный
 # по обязательным чекам target (scripts/wait-for-checks.sh), голова несёт
@@ -13,6 +13,10 @@ name: Promote
 # Что доехало до main, выкладывается: deploy.yml срабатывает на push в main,
 # но пуш с GITHUB_TOKEN workflows не запускает - выкладку дёргает этот
 # workflow (job "Deploy site").
+#
+# Расхождение веток (target не предок source) reconcile не лечит: слияние -
+# merge-коммит без подписи, а линейная история на dev/trunk его и не пустит.
+# Перенос в этом случае отказывает - ветку target влить в source через PR.
 #
 # Репетиция изменений этого файла - dispatch на ветке, где живёт правка:
 # target может быть любой веткой, и пока target != main, ничего не
@@ -29,15 +33,10 @@ on:
         description: Ветка-приёмник (dev, trunk, main или временная для репетиции)
         required: true
         default: main
-      reconcile:
-        description: Сначала влить target в source, когда они разошлись (после патча на main)
-        type: boolean
-        default: false
   workflow_call:
     inputs:
       source: { type: string, required: true }
       target: { type: string, required: true }
-      reconcile: { type: boolean, default: false }
 
 permissions:
   contents: write
@@ -54,7 +53,6 @@ jobs:
     env:
       SOURCE: ${{ inputs.source }}
       TARGET: ${{ inputs.target }}
-      RECONCILE: ${{ inputs.reconcile || false }}
       GH_TOKEN: ${{ github.token }}
     outputs:
       target: ${{ steps.move.outputs.target }}
@@ -89,19 +87,9 @@ jobs:
 
           src="origin/$SOURCE"
           if ! git merge-base --is-ancestor "origin/$TARGET" "$src"; then
-            if [ "$RECONCILE" != true ]; then
-              echo "::error::$TARGET не предок $SOURCE - fast-forward невозможен. Влей $TARGET в $SOURCE или запусти снова с reconcile"
-              git log --oneline --left-right --cherry-pick --max-count=30 "origin/$TARGET...origin/$SOURCE"
-              exit 1
-            fi
-            # Слияние - новый коммит на source, которого условия выше не
-            # видели: его чеки пробегут на пуше и проверятся на следующем
-            # переносе.
-            echo "::notice::сначала вливаю $TARGET в $SOURCE"
-            git checkout -q -B "$SOURCE" "origin/$SOURCE"
-            git merge --no-edit "origin/$TARGET"
-            git push origin "HEAD:refs/heads/$SOURCE"
-            src=$(git rev-parse HEAD)
+            echo "::error::$TARGET не предок $SOURCE - fast-forward невозможен. Влей $TARGET в $SOURCE через PR и запусти promote снова (reconcile merge-коммитом запрещён линейной историей и не несёт подписи)"
+            git log --oneline --left-right --cherry-pick --max-count=30 "origin/$TARGET...origin/$SOURCE"
+            exit 1
           fi
 
           git checkout -q -B "$TARGET" "origin/$TARGET"

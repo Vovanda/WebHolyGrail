@@ -16,10 +16,9 @@ import { describe, expect, it } from 'vitest';
  *   fast-forward; после движения main выкладку дёргает он сам, потому что
  *   пуш с GITHUB_TOKEN workflow не запускает.
  *
- * Тест самодостаточен: контракт держат встроенные фикстуры, поэтому он бежит
- * в любом репо - в инстансе promote/signatures не ездят, и раньше файл
- * приходилось выводить из синка, чтобы тест не падал там с ENOENT. Живые
- * файлы шаблона сверяются с тем же контрактом там, где они лежат.
+ * Живые workflow сверяются там, где они лежат: ci.yml едет в инстансы, а
+ * promote/signatures остаются в template-репо - там их проверки пропускаются,
+ * ENOENT в инстансе нет.
  */
 
 /** Скаляры списка: `[a, b]`, `a, b`, кавычки и пробелы вокруг. */
@@ -78,68 +77,6 @@ const branches = (yaml: string, trigger: string): string[] => {
     .flatMap((line) => scalars(line.slice(2)));
 };
 
-/*
-  Фикстуры - выжимка контракта из живых workflow (сами живые файлы сверяются
-  ниже, где они лежат - в template-репо).
-*/
-const CI_TRIGGERS = `name: CI
-
-on:
-  # PR приземляются в dev (промоутером служит promote.yml). Прямой push на dev
-  # чеков не запускает: правила несёт PR, fast-forward сохраняет прогоны.
-  push:
-    branches: [main]
-  pull_request:
-    branches: [dev, trunk, main]
-
-jobs:
-  typecheck-test:
-    runs-on: ubuntu-latest
-`;
-
-const SIGNATURES = `name: Signatures
-
-on:
-  push:
-    branches: [dev, trunk, main]
-  workflow_dispatch:
-`;
-
-const PROMOTE = `name: Promote
-
-on:
-  workflow_dispatch:
-    inputs:
-      source:
-        required: true
-        default: dev
-      target:
-        required: true
-        default: main
-      reconcile:
-        type: boolean
-        default: false
-
-jobs:
-  promote:
-    name: Check and fast-forward
-    steps:
-      - name: Условия переноса на голове source
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/wait-for-checks.sh" "$GITHUB_REPOSITORY" "$TARGET" "$SOURCE" 40
-
-      - name: Fast-forward приёмника
-        run: |
-          git merge --ff-only "$src"
-
-  deploy:
-    name: Deploy site
-    needs: promote
-    if: needs.promote.outputs.target == 'main' && needs.promote.outputs.moved == 'true'
-    steps:
-      - run: gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main
-`;
-
 describe('разбор триггеров', () => {
   it.each([
     ['inline-список', 'branches: [dev, trunk, main]', ['dev', 'trunk', 'main']],
@@ -157,31 +94,6 @@ describe('разбор триггеров', () => {
   it('комментарии между ключами не ломают спуск по блокам', () => {
     const yaml = `on:\n  # между триггерами бывают комментарии\n  push:\n    branches: [main]\n\njobs: {}\n`;
     expect(branches(yaml, 'push')).toEqual(['main']);
-  });
-});
-
-describe('контракт трёхветочной схемы (по фикстурам - самодостаточно)', () => {
-  it('PR-гейт на все три ветки, push остался только на main', () => {
-    expect(branches(CI_TRIGGERS, 'pull_request')).toEqual(['dev', 'trunk', 'main']);
-    expect(branches(CI_TRIGGERS, 'push')).toEqual(['main']);
-  });
-
-  it('promote проверяет голову source до ff и двигает только fast-forward', () => {
-    expect(PROMOTE.indexOf('scripts/wait-for-checks.sh')).toBeGreaterThan(-1);
-    expect(PROMOTE.indexOf('scripts/wait-for-checks.sh')).toBeLessThan(
-      PROMOTE.indexOf('git merge --ff-only'),
-    );
-    expect(PROMOTE).toContain('merge --ff-only');
-  });
-
-  it('выкладку main дёргает promote сам, только когда main реально сдвинулся', () => {
-    expect(PROMOTE).toContain('gh workflow run deploy.yml');
-    expect(PROMOTE).toContain("needs.promote.outputs.target == 'main'");
-    expect(PROMOTE).toContain("needs.promote.outputs.moved == 'true'");
-  });
-
-  it('signatures следит за приземлением на все три ветки', () => {
-    expect(branches(SIGNATURES, 'push')).toEqual(['dev', 'trunk', 'main']);
   });
 });
 

@@ -66,7 +66,11 @@ echo "$source несёт ${#commits[@]} коммит(а) в $target"
 # сообщает как отсутствующую. Подпись, которую здесь нельзя проверить, -
 # всё равно подпись.
 head=${commits[${#commits[@]}-1]}
-if ! git cat-file commit "$head" | grep -qi '^gpgsig'; then
+# Объект читается в переменную: `git cat-file | grep -q` закрывает канал на первом
+# совпадении, cat-file получает SIGPIPE, и pipefail роняет проверку ложным «без
+# подписи» на коммите с большим сообщением.
+head_object=$(git cat-file commit "$head")
+if ! grep -qi '^gpgsig' <<< "$head_object"; then
     fail "${head:0:7} не несёт подписи - это не тот коммит, на котором бегали чеки: rebase пересоздаёт коммит и оставляет прогоны CI на старом. Переноси fast-forward-ом, через этот workflow."
 fi
 echo "голова переноса, ${head:0:7}, несёт подпись"
