@@ -131,6 +131,12 @@ const RULES = [
   */
   [/^\.github\/workflows\/(promote|signatures)\.yml$/, 'skip'],
   [/^scripts\/(wait-for-checks|check-signatures)\.sh$/, 'skip'],
+  /*
+    Тест контракта трёхветочной схемы читает promote.yml и signatures.yml,
+    которых в инстансе нет (они skip). Поедет в инстанс - упадёт там с
+    ENOENT на CI каждого сайта, поэтому только template-репо.
+  */
+  [/^src\/cms\/src\/lib\/ci-workflows\.test\.ts$/, 'skip'],
   [/^template-registry\.tsv$/, 'skip'],
 
   // Наложение: сайт добавляет своё в ту же папку.

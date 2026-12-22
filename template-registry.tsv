@@ -113,11 +113,13 @@ mirror	contracts/src/ports.ts
 mirror	contracts/src/preview-scroll.test.ts
 mirror	contracts/src/preview-scroll.ts
 mirror	contracts/src/reusable.ts
+mirror	contracts/src/scripts-js.d.ts
 mirror	contracts/src/shop-order.test.ts
 mirror	contracts/src/shop.test.ts
 mirror	contracts/src/shop.ts
 mirror	contracts/src/social.ts
 mirror	contracts/src/theme.ts
+mirror	contracts/src/zones.test.ts
 mirror	contracts/tsconfig.json
 overlay	DEPLOY.md
 mirror	deploy/infisical/.env.example
