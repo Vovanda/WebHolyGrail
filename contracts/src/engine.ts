@@ -333,3 +333,11 @@ export {
 export type { EngineModule, ModuleKey } from './modules';
 export { checkPhone, DEFAULT_PHONE_FORMAT, isPhoneFormat, PHONE_FORMATS } from './phone';
 export type { PhoneFormat, PhoneFormatKey } from './phone';
+export { evaluateByteQuota, NOOP_ENTITLEMENT_PORT, NOOP_QUOTA_PORT } from './ports';
+export type {
+  EntitlementPort,
+  MediaPipelinePort,
+  MediaUsageSummary,
+  QuotaCheckResult,
+  QuotaPort,
+} from './ports';
