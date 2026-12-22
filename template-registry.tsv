@@ -108,6 +108,8 @@ mirror	contracts/src/notices.ts
 mirror	contracts/src/pages.ts
 mirror	contracts/src/phone.test.ts
 mirror	contracts/src/phone.ts
+mirror	contracts/src/ports.test.ts
+mirror	contracts/src/ports.ts
 mirror	contracts/src/preview-scroll.test.ts
 mirror	contracts/src/preview-scroll.ts
 mirror	contracts/src/reusable.ts
