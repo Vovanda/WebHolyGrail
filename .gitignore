@@ -79,6 +79,13 @@ desktop.ini
 # Claude Code worktrees
 .claude/worktrees/
 
+# --- Ссылки харнесов на канон .agents/skills (канон - .agents/skills, ссылки - мусор в git) ---
+.claude/skills
+.gemini/skills
+.opencode/skills
+.kimi/skills
+.codex/skills
+
 # Медиа-исходники для стенда: сток и пробные ролики. В репо не едут - вес.
 .assets/
 
