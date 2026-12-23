@@ -770,6 +770,7 @@ overlay	src/cms/migrations/20261222_073546_analytics_counters.json
 overlay	src/cms/migrations/20261222_073546_analytics_counters.ts
 overlay	src/cms/migrations/20261222_073923_engine_notices.json
 overlay	src/cms/migrations/20261222_073923_engine_notices.ts
+overlay	src/cms/migrations/20261224_012032_channel_title.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
@@ -961,6 +962,7 @@ mirror	src/cms/src/lib/admin-nav/arrange.ts
 mirror	src/cms/src/lib/block-parts.ts
 mirror	src/cms/src/lib/bytes.test.ts
 mirror	src/cms/src/lib/bytes.ts
+mirror	src/cms/src/lib/channel.test.ts
 mirror	src/cms/src/lib/channel.ts
 mirror	src/cms/src/lib/ci-workflows.test.ts
 mirror	src/cms/src/lib/enum-names.ts

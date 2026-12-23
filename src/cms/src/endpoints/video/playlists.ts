@@ -3,6 +3,7 @@
  */
 import type { Endpoint } from 'payload';
 
+import { displayChannelTitle } from '../../lib/channel';
 import { payloadEntitlements } from '../../lib/video/entitlement-source';
 import { entitlementPolicy } from '../../lib/video/entitlements';
 import { viewerOf } from './shared';
@@ -45,7 +46,11 @@ type PlaylistDoc = {
   shortCode?: string | null;
   description?: string | null;
   cover?: { url?: string; isDark?: boolean | null } | null;
-  author?: { id?: string | number; channel?: string; name?: string } | string | number | null;
+  author?:
+    | { id?: string | number; channel?: string; name?: string; channelTitle?: string }
+    | string
+    | number
+    | null;
   items?: ReadonlyArray<{ video?: PlaylistVideo | string | number | null }> | null;
 };
 
@@ -99,6 +104,7 @@ async function describePlaylist(
     code: doc.shortCode ?? null,
     channel: author?.channel ?? null,
     authorName: author?.name ?? null,
+    channelTitle: displayChannelTitle(author?.channelTitle, author?.name),
     title: doc.title ?? 'Плейлист',
     description: doc.description ?? null,
     // Своя обложка плейлиста важнее, но если её не выбрали — берём кадр первого

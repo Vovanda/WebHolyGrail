@@ -12,6 +12,21 @@ export function channelFrom(name: unknown, email: unknown): string {
 }
 
 /**
+ * Публичное название канала: явно заданное, иначе личное имя автора.
+ *
+ * @remarks
+ * Название канала отделено от имени редактора: человек может вести канал под
+ * псевдонимом или названием студии. Пустое название канала падает на личное
+ * имя - канал по-прежнему подписан автором, как раньше.
+ */
+export function displayChannelTitle(channelTitle: unknown, name: unknown): string | null {
+  const title = String(channelTitle ?? '').trim();
+  if (title) return title;
+  const personal = String(name ?? '').trim();
+  return personal || null;
+}
+
+/**
  * Свободный адрес: к основе добавляется номер, пока имя занято.
  */
 export async function freeChannel(

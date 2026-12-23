@@ -661,6 +661,7 @@ export async function getVideoByCode(
       description: string | null;
       channel: string;
       authorName: string | null;
+      channelTitle: string | null;
       /**
        * Есть ли живой код или ссылка, которыми эту запись открывают.
        *
@@ -684,6 +685,7 @@ export async function getVideoByCode(
     id: string | number;
     channel: string;
     authorName: string | null;
+    channelTitle: string | null;
     title: string;
     description: string | null;
     access: 'public' | 'private';
@@ -721,6 +723,7 @@ export async function getVideoByCode(
     description: doc.description,
     channel: doc.channel,
     authorName: doc.authorName,
+    channelTitle: doc.channelTitle,
     sets: doc.sets ?? [],
   };
 }
@@ -747,6 +750,7 @@ export interface ChannelVideo extends VideoSetItem {
 export async function getChannel(channel: string): Promise<{
   channel: string;
   authorName: string | null;
+  channelTitle: string | null;
   sets: ReadonlyArray<ChannelSet>;
   videos: ReadonlyArray<ChannelVideo>;
 } | null> {
@@ -757,6 +761,7 @@ export async function getChannel(channel: string): Promise<{
   const doc = (await response.json()) as {
     channel: string;
     authorName: string | null;
+    channelTitle: string | null;
     sets?: ReadonlyArray<ChannelSet>;
     videos: ReadonlyArray<ChannelVideo>;
   };
@@ -841,6 +846,8 @@ export interface PlaylistView {
   readonly code: string | null;
   readonly channel: string | null;
   readonly authorName: string | null;
+  /** Публичное название канала: пусто - берём личное имя автора. */
+  readonly channelTitle: string | null;
   readonly title: string;
   readonly description: string | null;
   /**

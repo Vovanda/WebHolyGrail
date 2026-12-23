@@ -115,7 +115,10 @@ export default async function VideoPage({
         <Breadcrumbs
           items={[
             { label: 'Главная', href: '/' },
-            { label: video.authorName ?? `@${channel}`, href: `/@${channel}` },
+            {
+              label: video.channelTitle ?? video.authorName ?? `@${channel}`,
+              href: `/@${channel}`,
+            },
             ...(set ? [{ label: set.title, href: `/@${channel}/p/${set.code ?? setCode}` }] : []),
             { label: video.title },
           ]}

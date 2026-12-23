@@ -2,6 +2,7 @@
  * Каталог: запись по адресу и содержимое канала.
  */
 import type { Endpoint } from 'payload';
+import { displayChannelTitle } from '../../lib/channel';
 import { payloadEntitlements } from '../../lib/video/entitlement-source';
 import { entitlementPolicy } from '../../lib/video/entitlements';
 import { playlistCovers } from '../../lib/video/playlist-covers';
@@ -42,7 +43,11 @@ export const videoByCodeEndpoint: Endpoint = {
           filename?: string;
           access?: string;
           visibility?: string;
-          uploadedBy?: { channel?: string; name?: string } | string | number | null;
+          uploadedBy?:
+            | { channel?: string; name?: string; channelTitle?: string }
+            | string
+            | number
+            | null;
           preview?: { url?: string; alt?: string } | null;
           chapters?: ReadonlyArray<{ startSeconds?: number; title?: string }> | null;
           subtitles?: ReadonlyArray<{
@@ -116,6 +121,7 @@ export const videoByCodeEndpoint: Endpoint = {
       id: doc.id,
       channel,
       authorName: owner?.name ?? null,
+      channelTitle: displayChannelTitle(owner?.channelTitle, owner?.name),
       sets: sets.docs.map((set) => {
         const item = set as {
           id: string | number;
@@ -217,7 +223,9 @@ export const videoChannelEndpoint: Endpoint = {
       limit: 1,
       overrideAccess: true,
     });
-    const owner = owners.docs[0] as { id: string | number; name?: string } | undefined;
+    const owner = owners.docs[0] as
+      | { id: string | number; name?: string; channelTitle?: string }
+      | undefined;
     if (!owner) return json({ error: 'not-found' }, 404);
 
     const videos = await req.payload.find({
@@ -264,6 +272,7 @@ export const videoChannelEndpoint: Endpoint = {
     return json({
       channel,
       authorName: owner.name ?? null,
+      channelTitle: displayChannelTitle(owner.channelTitle, owner.name),
       sets: sets.docs.flatMap((raw) => {
         const doc = raw as {
           id: string | number;

@@ -19,6 +19,7 @@ vi.mock('@/lib/api-client', () => ({
   getChannel: vi.fn(async () => ({
     channel: 'whg',
     authorName: 'Автор',
+    channelTitle: null,
     videos: [
       {
         code: 'aaa1111',

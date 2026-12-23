@@ -76,7 +76,10 @@ export default async function PlaylistPage({ params }: { params: Promise<Params>
         <Breadcrumbs
           items={[
             { label: 'Главная', href: '/' },
-            { label: playlist.authorName ?? `@${channel}`, href: `/@${channel}` },
+            {
+              label: playlist.channelTitle ?? playlist.authorName ?? `@${channel}`,
+              href: `/@${channel}`,
+            },
             { label: playlist.title },
           ]}
           copyLink
@@ -156,7 +159,7 @@ export default async function PlaylistPage({ params }: { params: Promise<Params>
                   : 'hover:text-ink hover:underline'
               }
             >
-              {playlist.authorName ?? `@${playlist.channel ?? channel}`}
+              {playlist.channelTitle ?? playlist.authorName ?? `@${playlist.channel ?? channel}`}
             </a>
             {` · ${playlist.items.length} ${plural(playlist.items.length, 'видео', 'видео', 'видео')}`}
             {openCount < playlist.items.length

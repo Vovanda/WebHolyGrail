@@ -23,8 +23,9 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
   const { channel } = await params;
   const data = await getChannel(channel);
   if (!data) return { title: 'Канал не найден' };
+  const title = data.channelTitle ?? data.authorName ?? `@${data.channel}`;
   return {
-    title: data.authorName ?? `@${data.channel}`,
+    title,
     description: `Видео автора @${data.channel}`,
   };
 }
@@ -40,7 +41,7 @@ export default async function ChannelPage({ params }: { params: Promise<Params> 
         <Breadcrumbs
           items={[
             { label: 'Главная', href: '/' },
-            { label: data.authorName ?? `@${data.channel}` },
+            { label: data.channelTitle ?? data.authorName ?? `@${data.channel}` },
           ]}
           copyLink
           currentPath={`/@${data.channel}`}
@@ -50,7 +51,7 @@ export default async function ChannelPage({ params }: { params: Promise<Params> 
       <main className="mx-auto flex max-w-wide flex-col gap-8 px-4 pt-2 pb-8 md:gap-10 md:px-6 md:pt-4 md:pb-12">
         <header className="flex flex-col gap-1">
           <h1 className="text-h2 font-display font-semibold tracking-tight text-ink">
-            {data.authorName ?? `@${data.channel}`}
+            {data.channelTitle ?? data.authorName ?? `@${data.channel}`}
           </h1>
           <p className="text-sm text-muted">@{data.channel}</p>
         </header>
