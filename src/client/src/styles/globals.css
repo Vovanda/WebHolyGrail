@@ -455,6 +455,85 @@
     will-change: transform;
   }
 
+  /*
+    Обе боковые панели на ПК: центр сжимается до полосы между панелями,
+    а не сдвигается. Разность сдвигов у двух равных панелей гасится в ноль,
+    и центр оставался бы лежать под ними обеими. Сжатие включается только
+    при двух панелях разом: одна панель по-прежнему отодвигает страницу,
+    как и прежде.
+  */
+  @media (min-width: 1024px) {
+    body[data-side-panel-left][data-side-panel-right] {
+      --shell-shift: 0px;
+    }
+
+    body[data-side-panel-left][data-side-panel-right]
+      :is(
+        [data-slot='top'] .header-side,
+        [data-slot-row='center'] .center-side,
+        [data-slot='bottom'] .footer-side
+      ) {
+      flex: none;
+      width: 0;
+      transform: none;
+      transition: none;
+    }
+
+    body[data-side-panel-left][data-side-panel-right]
+      :is(
+        [data-slot='center'],
+        [data-slot='top'] .header-center,
+        [data-slot='bottom'] .footer-center
+      ) {
+      /*
+        Центр сжимается до полосы между панелями: ширина - полоса, margin
+        сдвигает её к краям. Полоса всегда меньше контейнера, поэтому
+        max-width из темы не мешает.
+      */
+      width: calc(var(--vw, 100vw) - var(--side-panel-left, 0px) - var(--side-panel-right, 0px));
+      min-width: 0;
+      flex-shrink: 1;
+      /*
+        Отступ от края окна до полосы: на широком экране панель уже в поле
+        (отступ - само поле), на узком - ширина панели. Берём большее.
+      */
+      margin-left: max(var(--side-gutter), var(--side-panel-left, 0px));
+      margin-right: max(var(--side-gutter), var(--side-panel-right, 0px));
+      transform: none;
+    }
+
+    /* Слои, рассчитанные на сдвиг и крылья, при сжатии не нужны. */
+    body[data-side-panel-left][data-side-panel-right]
+      :is(
+        .side-panel-slit[data-edge='outer'],
+        .side-panel-slit[data-edge='inner'],
+        .row-slit-glow[data-edge='inner']
+      ) {
+      display: none;
+    }
+
+    body[data-side-panel-left][data-side-panel-right]
+      :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host) {
+      mask-image: none;
+      -webkit-mask-image: none;
+    }
+  }
+
+  /*
+    Pre-paint подложка рисуется на кадре 0 до гидратации и должна лечь рядом
+    со сжатым центром, а не под ним: на 1301+ при обеих панелях подложка
+    отсчитывается от края окна, на 1024-1300 центр зажат кромками к краю.
+  */
+  @media (min-width: 1301px) {
+    body[data-side-panel-left][data-side-panel-right][data-side-panel-left='prepaint']::before {
+      left: 0;
+    }
+
+    body[data-side-panel-left][data-side-panel-right][data-side-panel-right='prepaint']::after {
+      right: 0;
+    }
+  }
+
   body[data-resizing] [data-slot='center'],
   body[data-resizing] [data-slot='top'] .header-center,
   body[data-resizing] [data-slot='top'] .header-side,
