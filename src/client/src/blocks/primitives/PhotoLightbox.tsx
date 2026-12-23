@@ -131,6 +131,7 @@ export function PhotoLightbox({ slides, groupId, children }: PhotoLightboxProps)
                       alt: shown.alt ?? '',
                       title: '',
                       note: '',
+                      mimeType: null,
                       width: 0,
                       height: 0,
                     }}

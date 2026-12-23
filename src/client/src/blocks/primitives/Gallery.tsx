@@ -59,6 +59,12 @@ export function Gallery({
   const still = (item: GalleryFrame, place: string, className?: string, aspect?: FrameAspect) => {
     const doc = item.file;
     const shot = doc.preview && typeof doc.preview === 'object' ? doc.preview : null;
+    // Запись в лайтбоксе играет, а не листается как снимок: кубику говорим,
+    // что вместо стоп-кадра открывать сам файл записи.
+    const video =
+      doc.url && doc.mimeType?.startsWith('video/')
+        ? { src: doc.url, mimeType: doc.mimeType }
+        : undefined;
     return (
       <span className="relative block h-full">
         {/*
@@ -73,7 +79,7 @@ export function Gallery({
             aspect={aspect}
             className={className ?? 'w-full'}
             alt={item.caption ?? doc.alt ?? ''}
-            zoom={false}
+            {...(video ? { zoomVideo: video } : { zoom: false })}
           />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element

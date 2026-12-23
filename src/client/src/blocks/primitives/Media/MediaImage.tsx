@@ -31,6 +31,7 @@ export function MediaImage({
   fetchPriority,
   decoding,
   zoom = true,
+  zoomVideo,
   fit = 'cover',
   aspect,
   focus: focusOverride,
@@ -77,6 +78,15 @@ export function MediaImage({
    * что про окружение картинки знает разметка, а не кубик.
    */
   readonly zoom?: boolean;
+  /**
+   * Что играть в лайтбоксе вместо этого кадра.
+   *
+   * @remarks
+   * Для записи галереи: на странице стоит стоп-кадр, а открываться должна сама
+   * запись. Проп переопределяет адрес и тип для ленты - кубик иначе отметил бы
+   * себя как снимок, и лента показала бы кадр-превью вместо видео.
+   */
+  readonly zoomVideo?: { readonly src: string; readonly mimeType: string } | undefined;
   /**
    * Как кадр ложится в рамку заготовки: по краям или целиком.
    *
@@ -130,7 +140,12 @@ export function MediaImage({
       {...(zoom
         ? {
             'data-zoom': laneSet,
-            ...(file ? { 'data-zoom-full': file } : {}),
+            ...(file ? { 'data-zoom-full': zoomVideo?.src ?? file } : {}),
+            // Тип файла: лента по нему отличает запись от снимка и играет её.
+            // Запись с переопределением: кадр стоит на странице, а играет mp4.
+            ...((zoomVideo?.mimeType ?? doc.mimeType)
+              ? { 'data-zoom-mime': zoomVideo?.mimeType ?? doc.mimeType }
+              : {}),
             // Та же заготовка служит и в ленте, пока крупный кадр идёт по сети.
             ...(placeholder ? { 'data-zoom-blur': placeholder } : {}),
             // Подпись под кадром в ленте: заголовок и пояснение берутся у файла,

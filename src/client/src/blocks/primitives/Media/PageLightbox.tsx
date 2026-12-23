@@ -102,12 +102,26 @@ export function PageLightbox() {
 
   const slides = useMemo(
     () =>
-      shots.map((item) => ({
-        src: item.src,
-        alt: item.alt,
-        // Набор уходит в ленту целиком: подходящий выберет экран зрителя.
-        ...(item.set.length > 1 ? { srcSet: laneSources(item.set, item) } : {}),
-      })),
+      shots.map((item) => {
+        // Запись отличается от снимка типом: в ленте она играет, а не листается
+        // как картинка. Источник - полный файл, постер - кадр, что уже стоял
+        // на странице (он лежит в кеше и не требует повторного похода в сеть).
+        if (item.mimeType?.startsWith('video/')) {
+          return {
+            type: 'video' as const,
+            sources: [{ src: item.file, type: item.mimeType }],
+            ...(item.src ? { poster: item.src } : {}),
+            width: item.width,
+            height: item.height,
+          };
+        }
+        return {
+          src: item.src,
+          alt: item.alt,
+          // Набор уходит в ленту целиком: подходящий выберет экран зрителя.
+          ...(item.set.length > 1 ? { srcSet: laneSources(item.set, item) } : {}),
+        };
+      }),
     [shots],
   );
 
@@ -117,7 +131,9 @@ export function PageLightbox() {
     leaveLane();
   }, [close]);
 
-  const zoom = useLaneZoom(isOpen ? slides[index] : undefined);
+  // Приближение только у снимков: видео играет, и масштабировать его незачем.
+  const currentSlide = isOpen ? slides[index] : undefined;
+  const zoom = useLaneZoom(currentSlide && 'src' in currentSlide ? currentSlide : undefined);
 
   if (!isOpen || slides.length === 0) return null;
 

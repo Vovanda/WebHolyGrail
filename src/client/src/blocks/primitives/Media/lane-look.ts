@@ -13,6 +13,7 @@
 
 import type { LightboxExternalProps } from 'yet-another-react-lightbox';
 import Counter from 'yet-another-react-lightbox/plugins/counter';
+import Video from 'yet-another-react-lightbox/plugins/video';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 
 /**
@@ -224,10 +225,19 @@ export const LANE_LABELS = {
  */
 export const LANE_PROPS = {
   className: 'lane',
-  plugins: [Zoom, Counter],
+  plugins: [Zoom, Counter, Video],
   carousel: { padding: 0 },
   animation: { zoom: MOVE_MS },
   counter: LANE_COUNTER,
   labels: LANE_LABELS,
   styles: LANE_STYLES,
+  // Видео играет штатным проигрывателем браузера: в ленте оно рядом с фото,
+  // и лишняя панель управления была бы вторым плеером поверх YARL.
+  video: {
+    autoPlay: true,
+    controls: true,
+    loop: false,
+    muted: false,
+    playsInline: true,
+  },
 } satisfies Partial<LightboxExternalProps>;

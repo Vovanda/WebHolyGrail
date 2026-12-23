@@ -23,6 +23,8 @@ export interface Shot {
   readonly title: string;
   /** Пояснение под заголовком. Длинное сворачивается. */
   readonly note: string;
+  /** Тип файла: по `video/*` лента отличает запись от снимка и играет её. */
+  readonly mimeType: string | null;
   /** Пропорции кадра: по ним считается место для кнопок. */
   readonly width: number;
   readonly height: number;

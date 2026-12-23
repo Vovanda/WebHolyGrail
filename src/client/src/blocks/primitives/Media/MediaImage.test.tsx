@@ -60,6 +60,15 @@ describe('MediaImage', () => {
     expect(html).toContain('data-zoom-full="https://site.ru/media/IMG_2198.webp?v=1"');
   });
 
+  it('тип файла уходит в разметку, чтобы лента отличала запись от снимка', () => {
+    const html = renderToStaticMarkup(
+      <MediaImage media={{ ...photo, mimeType: 'video/mp4' } as MediaDoc} />,
+    );
+    expect(html).toContain('data-zoom-mime="video/mp4"');
+    // Снимок без типа признак не несёт.
+    expect(renderToStaticMarkup(<MediaImage media={photo} />)).not.toContain('data-zoom-mime');
+  });
+
   it('файл без вариантов показывает самим файлом, без перечня', () => {
     const { sizes: _cut, ...bare } = photo;
     const html = renderToStaticMarkup(<MediaImage media={bare} />);
