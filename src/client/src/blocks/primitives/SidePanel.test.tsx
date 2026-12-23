@@ -9,6 +9,8 @@ import { SidePanelBootstrap } from './SidePanelBootstrap';
 
 const GLOBALS_CSS = readFileSync(resolve(__dirname, '../../styles/globals.css'), 'utf8');
 const SIDEPANEL_TSX = readFileSync(resolve(__dirname, './SidePanel.tsx'), 'utf8');
+const OUTSIDE_CLOSE = readFileSync(resolve(__dirname, './SidePanel/useOutsideClose.ts'), 'utf8');
+const ESCAPE_CLOSE = readFileSync(resolve(__dirname, './SidePanel/useEscapeClose.ts'), 'utf8');
 
 describe('SidePanel — инварианты геометрии, теней и pre-paint', () => {
   it('panelClasses зеркальны для left и right и не вешают box-shadow на саму панель', () => {
@@ -58,8 +60,9 @@ describe('SidePanel — инварианты геометрии, теней и p
   });
 
   it('клик и Escape внутри лайтбокса/диалога не закрывают SidePanel', () => {
-    expect(SIDEPANEL_TSX).toContain('.yarl__root');
-    expect(SIDEPANEL_TSX).toContain('[role="dialog"]');
+    expect(OUTSIDE_CLOSE).toContain('.yarl__root');
+    expect(OUTSIDE_CLOSE).toContain('[role="dialog"]');
+    expect(ESCAPE_CLOSE).toContain('[role="dialog"][aria-modal="true"]');
   });
 
   it('подложка модалок и кнопки поверх фото используют тёмные scrim-токены, а не --color-ink', () => {

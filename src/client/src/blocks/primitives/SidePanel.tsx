@@ -1,11 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { cn } from '@/lib/utils';
 
-let clientHydrated = false;
+import { useEscapeClose } from './SidePanel/useEscapeClose';
+import { useOutsideClose } from './SidePanel/useOutsideClose';
+import { usePanelBodyState } from './SidePanel/usePanelBodyState';
+import { usePanelMount } from './SidePanel/usePanelMount';
+import { usePanelOpen } from './SidePanel/usePanelOpen';
+import { usePanelSettled } from './SidePanel/usePanelSettled';
+import { usePanelTop } from './SidePanel/usePanelTop';
+import { useSwipeClose } from './SidePanel/useSwipeClose';
+import { useViewportSync } from './SidePanel/useViewportSync';
 
 /**
  * Боковая панель, которая сдвигает контент, а не перекрывает его.
@@ -23,6 +31,10 @@ let clientHydrated = false;
  *
  * На узком экране страница отъезжает целиком, на широком — ужимается: место
  * есть, и выталкивать правый край за экран незачем.
+ *
+ * Заботы разнесены по хукам в `./SidePanel/`: открытие, монтирование портала,
+ * оседание, верх от кнопки, публикация на `body`, ширина окна, закрытие по
+ * клику/Esc, свайп. Сам компонент собирает их и рендерит слои.
  */
 export interface SidePanelProps {
   /**
@@ -77,9 +89,6 @@ export interface SidePanelProps {
   readonly className?: string;
 }
 
-/** Сколько карточек должно быть видно, чтобы список читался списком. */
-const MIN_VISIBLE_CARDS = 3;
-
 export function SidePanel({
   trigger,
   children,
@@ -93,388 +102,25 @@ export function SidePanel({
   keepOpenOnDesktop = false,
   className,
 }: SidePanelProps) {
-  /*
-    Состояние живёт внутри, пока снаружи не сказали иначе. Так панель с кнопкой
-    работает как прежде, а та, что открывается адресом, слушается вызывающего.
-  */
-  const outer = openFromOutside !== undefined;
-  const [own, setOwn] = useState(false);
-  const open = outer ? openFromOutside : own;
-  const setOpen = useCallback(
-    (next: boolean | ((value: boolean) => boolean)) => {
-      const value = typeof next === 'function' ? next(open) : next;
-      if (!outer) setOwn(value);
-      onOpenChange?.(value);
-    },
-    [open, outer, onOpenChange],
-  );
-  // Портал доступен только в браузере: на сервере узла body ещё нет.
-  // После первой гидратации при мягком переходе между страницами магазина портал
-  // может монтироваться сразу, чтобы открытая панель не пропадала на кадр.
-  const [mounted, setMounted] = useState(() => clientHydrated);
-  useEffect(() => {
-    clientHydrated = true;
-    setMounted(true);
-  }, []);
-
-  // Скроллбар панели показывается только после завершения выезда и мгновенно
-  // прячется при начале закрытия, чтобы серая полоса не портила кромку в движении.
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!open) {
-      setSettled(false);
-      return;
-    }
-    if (typeof document !== 'undefined' && document.body.dataset['resizing'] === 'true') {
-      setSettled(true);
-      return;
-    }
-    const raw =
-      typeof window !== 'undefined'
-        ? getComputedStyle(document.documentElement)
-            .getPropertyValue('--panel-motion-duration')
-            .trim()
-        : '';
-    const parsed = raw.endsWith('ms')
-      ? parseFloat(raw)
-      : raw.endsWith('s')
-        ? parseFloat(raw) * 1000
-        : 520;
-    const ms = Number.isFinite(parsed) && parsed > 0 ? parsed : 520;
-    const t = setTimeout(() => setSettled(true), ms);
-    return () => clearTimeout(t);
-  }, [open]);
-
-  const close = useCallback(() => setOpen(false), [setOpen]);
+  const { open, setOpen, close } = usePanelOpen(openFromOutside, onOpenChange);
+  const mounted = usePanelMount();
+  const settled = usePanelSettled(open);
 
   const triggerRef = useRef<HTMLSpanElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
-  // Верх панели: с какой высоты экрана она начинается.
-  const [top, setTop] = useState(0);
 
-  /*
-    Верх панели держится уровня кнопки, пока та видна, и прилипает к верху
-    экрана, когда кнопка уезжает выше. Страница при этом стоит на месте:
-    человек нажал в середине статьи и остался там же, а список появился рядом.
-  */
-  const followTrigger = useCallback(() => {
-    if (alignTop !== 'trigger') return;
-    // На телефоне панель занимает экран целиком и идёт от верха: равняться там
-    // не с чем - страницы рядом не видно, а кнопка остаётся за кадром.
-    if (window.innerWidth < 1024) {
-      setTop(0);
-      return;
-    }
-    // Координаты берём у самой кнопки: обёртка стоит с `display: contents`,
-    // своего бокса не имеет и отдаёт нули.
-    const rect = triggerRef.current?.firstElementChild?.getBoundingClientRect();
-    if (!rect) return;
+  const { top, followTrigger } = usePanelTop({ open, alignTop, minTop, triggerRef, panelRef });
+  usePanelBodyState({ open, side, width });
+  useViewportSync();
+  useOutsideClose({ open, keepOpenOnDesktop, setOpen, panelRef, triggerRef });
+  useEscapeClose({ open, close });
+  useSwipeClose({ open, side, width, close, panelRef, sheetRef });
 
-    let next = Math.max(rect.top, minTop);
-
-    /*
-      Панель, начатая слишком низко, показывает пустоту и край первой карточки.
-      Считаем, сколько нужно на три карточки с шапкой, и поднимаем верх ровно
-      настолько, чтобы они поместились.
-
-      Три - тот минимум, по которому видно, что это список, а не одинокая
-      карточка внизу экрана.
-    */
-    const panel = panelRef.current;
-    const card = panel?.querySelector('li, [data-panel-card]');
-    const head = panel?.firstElementChild;
-    if (card && head) {
-      const needed =
-        card.getBoundingClientRect().height * MIN_VISIBLE_CARDS +
-        head.getBoundingClientRect().height;
-      const available = window.innerHeight - next;
-      if (available < needed) next = Math.max(minTop, window.innerHeight - needed);
-    }
-
-    setTop(next);
-  }, [alignTop, minTop]);
-
-  useEffect(() => {
-    if (!open || alignTop !== 'trigger') return;
-    followTrigger();
-    window.addEventListener('scroll', followTrigger, { passive: true });
-    window.addEventListener('resize', followTrigger);
-    return () => {
-      window.removeEventListener('scroll', followTrigger);
-      window.removeEventListener('resize', followTrigger);
-    };
-  }, [open, alignTop, followTrigger]);
-
-  /*
-    Сколько отодвинуто с каждой стороны. Стороны считаются порознь: при
-    открытой левой и открывшейся правой страница доезжает на разницу одним
-    движением. С общим признаком на обе стороны сдвиг менял знак и проходил
-    через ноль - страница дёргалась к исходному месту и обратно.
-  */
-  const openRef = useRef(open);
-  openRef.current = open;
-
-  useEffect(() => {
-    if (!open) return;
-    const body = document.body;
-    const dataKey = side === 'left' ? 'sidePanelLeft' : 'sidePanelRight';
-    const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
-    body.dataset[dataKey] = 'open';
-    body.style.setProperty(cssKey, width);
-    return () => {
-      // Если пользователь закрыл панель (`openRef.current === false`), снимаем признак сразу,
-      // чтобы страница вернулась плавно вместе с панелью. Если компонент размонтировался
-      // при переходе на другой раздел, даём новой странице один кадр подхватить открытую панель.
-      if (!openRef.current) {
-        delete body.dataset[dataKey];
-        body.style.removeProperty(cssKey);
-        return;
-      }
-      requestAnimationFrame(() => {
-        if (!document.querySelector(`aside[data-side="${side}"][data-open="true"]`)) {
-          delete body.dataset[dataKey];
-          body.style.removeProperty(cssKey);
-        }
-      });
-    };
-  }, [open, side, width]);
-
-  /*
-    Пока тянут край окна, движение выключено.
-
-    Ширина панели и отступ страницы считаются от ширины окна, а на них висит
-    переход - при плавном растягивании каркас догонял окно с задержкой и всё
-    дёргалось. Признак снимается через мгновение после последнего изменения,
-    и обычное открытие панели снова идёт с движением.
-  */
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    // Публикуем реальную ширину окна без полосы прокрутки (как foqlens/panel.js),
-    // чтобы --side-gutter и положение панели совпадали с листом пиксель в пиксель.
-    function syncViewportWidth() {
-      const w = document.body.clientWidth || document.documentElement.clientWidth;
-      document.documentElement.style.setProperty('--vw', `${w}px`);
-    }
-    syncViewportWidth();
-
-    // ResizeObserver на <body> ловит появление/исчезновение скроллбара (как в foqlens/panel.js).
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncViewportWidth) : null;
-    ro?.observe(document.body);
-
-    function onResize() {
-      syncViewportWidth();
-      document.body.dataset['resizing'] = 'true';
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        delete document.body.dataset['resizing'];
-      }, 160);
-    }
-
-    window.addEventListener('resize', onResize);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', onResize);
-      if (timer) clearTimeout(timer);
-      delete document.body.dataset['resizing'];
-    };
-  }, []);
-
-  /*
-    Нажатие мимо панели её закрывает, и при этом доходит до того, на что
-    нажали: кнопки в шапке - тема, меню - остаются рабочими с первого раза.
-    Прозрачный слой поверх страницы съедал бы это первое нажатие.
-
-    Закрываем по нажатию целиком, а не по его началу. На узком окне страница
-    возвращается на всю ширину панели, и кнопка, которая едет вместе с ней,
-    успевала уйти из-под пальца между началом нажатия и его концом: панель
-    закрывалась, а меню не открывалось - приходилось нажимать второй раз.
-    К концу нажатия кнопка своё уже отработала.
-  */
-  useEffect(() => {
-    if (!open) return;
-    function onClick(event: MouseEvent) {
-      const target = event.target as Element | null;
-      if (!target) return;
-      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
-      if (
-        panelRef.current &&
-        (panelRef.current.contains(target) || path.includes(panelRef.current))
-      ) {
-        return;
-      }
-      if (
-        triggerRef.current &&
-        (triggerRef.current.contains(target) || path.includes(triggerRef.current))
-      ) {
-        return;
-      }
-      // Порталы поверх панели (PhotoLightbox / yet-another-react-lightbox, диалоги)
-      // монтируются прямо в document.body снаружи panelRef: клик по их кнопкам
-      // (зум, стрелки, слайд) не должен закрывать SidePanel на мобилке (< 1024px).
-      if (
-        target.closest('.yarl__root, .yarl__portal, [role="dialog"]') ||
-        path.some(
-          (node) =>
-            node instanceof Element && node.matches('.yarl__root, .yarl__portal, [role="dialog"]'),
-        )
-      ) {
-        return;
-      }
-      // На ПК сдвигающая панель стоит рядом с контентом (карта/каталог/новости):
-      // клик мимо неё не должен закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
-      if (keepOpenOnDesktop && window.innerWidth >= 1024) return;
-      // Клик по другой карточке (#d= / data-detail-dialog) обновляет содержимое
-      // открытой панели, а не закрывает её.
-      if (target.closest('[data-detail-dialog], a[href^="#d="]')) return;
-      // На широком экране быстрые фильтры, сброс и поиск относятся к той же работе,
-      // что и открытая панель — не захлопываем её при клике по ним.
-      if (window.innerWidth >= 1024 && target.closest('[data-side-panel-keep]')) return;
-      setOpen(false);
-    }
-    document.addEventListener('click', onClick);
-    return () => document.removeEventListener('click', onClick);
-  }, [open, keepOpenOnDesktop]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      // Escape должен закрывать только верхний модал (PhotoLightbox / диалог), а не панель под ним.
-      if (
-        document.querySelector('.yarl__portal, .yarl__root, [role="dialog"][aria-modal="true"]')
-      ) {
-        return;
-      }
-      close();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, close]);
-
-  /*
-    Закрытие боковой панели свайпом к её краю на тачскринах:
-    для left — свайп влево, для right — свайп вправо. Во время жеста
-    синхронно двигаем и саму панель, и --side-panel-<side> на body, чтобы
-    страница, крылья и тени ехали за пальцем 1:1; карусели и вертикальный
-    скролл внутри панели не перехватываются.
-  */
-  useEffect(() => {
-    if (!open) return;
-    const panel = panelRef.current;
-    if (!panel) return;
-
-    const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
-    const dir = side === 'left' ? -1 : 1;
-
-    let tracking = false;
-    let lockedHorizontal = false;
-    let startX = 0;
-    let startY = 0;
-    let startTime = 0;
-    let dragPx = 0;
-    let panelW = 0;
-
-    const hasHorizontalScroller = (target: EventTarget | null): boolean => {
-      let el = target instanceof Element ? target : null;
-      while (el && el !== panel) {
-        if (el.getAttribute('data-part') === 'carousel-viewport') return true;
-        if (el.scrollWidth > el.clientWidth + 2) {
-          const ox = window.getComputedStyle(el).overflowX;
-          if (ox === 'auto' || ox === 'scroll') return true;
-        }
-        el = el.parentElement;
-      }
-      return false;
-    };
-
-    const resetInlineDrag = () => {
-      delete document.body.dataset['resizing'];
-      panel.style.removeProperty('transform');
-      sheetRef.current?.style.removeProperty('transform');
-    };
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      if (hasHorizontalScroller(e.target)) return;
-      const t = e.touches[0]!;
-      tracking = true;
-      lockedHorizontal = false;
-      startX = t.clientX;
-      startY = t.clientY;
-      startTime = Date.now();
-      dragPx = 0;
-      panelW = panel.getBoundingClientRect().width || 320;
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (!tracking || e.touches.length !== 1) return;
-      const t = e.touches[0]!;
-      const dx = t.clientX - startX;
-      const dy = t.clientY - startY;
-
-      if (!lockedHorizontal) {
-        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
-          tracking = false;
-          return;
-        }
-        if (dx * dir > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-          lockedHorizontal = true;
-          document.body.dataset['resizing'] = 'true';
-        } else {
-          return;
-        }
-      }
-
-      if (e.cancelable) e.preventDefault();
-      dragPx = Math.max(0, Math.min(panelW, dx * dir));
-      const tx = `translateX(${dir * dragPx}px)`;
-      panel.style.transform = tx;
-      if (sheetRef.current) sheetRef.current.style.transform = tx;
-      document.body.style.setProperty(cssKey, `max(0px, calc(${width} - ${dragPx}px))`);
-    };
-
-    const onTouchEnd = () => {
-      if (!tracking) return;
-      tracking = false;
-      if (!lockedHorizontal) return;
-      lockedHorizontal = false;
-
-      const elapsed = Math.max(1, Date.now() - startTime);
-      const velocity = dragPx / elapsed;
-      const shouldClose =
-        dragPx >= Math.max(72, panelW * 0.25) || (dragPx >= 36 && velocity >= 0.45);
-
-      resetInlineDrag();
-      if (shouldClose) {
-        close();
-      } else {
-        document.body.style.setProperty(cssKey, width);
-      }
-    };
-
-    panel.addEventListener('touchstart', onTouchStart, { passive: true });
-    panel.addEventListener('touchmove', onTouchMove, { passive: false });
-    panel.addEventListener('touchend', onTouchEnd, { passive: true });
-    panel.addEventListener('touchcancel', onTouchEnd, { passive: true });
-
-    return () => {
-      panel.removeEventListener('touchstart', onTouchStart);
-      panel.removeEventListener('touchmove', onTouchMove);
-      panel.removeEventListener('touchend', onTouchEnd);
-      panel.removeEventListener('touchcancel', onTouchEnd);
-      if (lockedHorizontal) {
-        resetInlineDrag();
-        document.body.style.setProperty(cssKey, width);
-      }
-    };
-  }, [open, side, width, close]);
-
-  const toggle = () => {
+  const toggle = useCallback(() => {
     followTrigger();
     setOpen((value) => !value);
-  };
+  }, [followTrigger, setOpen]);
 
   const layerStyle = {
     '--side-panel-width': width,
