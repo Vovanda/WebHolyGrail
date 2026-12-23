@@ -259,6 +259,14 @@ describe('показ ступенями', () => {
     expect(tagOf(html, 'data-part="media-image"')).toContain('[[data-failed]_&amp;]:opacity-0');
     expect(html).toContain('Кадр не догрузился');
   });
+
+  it('подсказка о состоянии сети скрыта от поисковиков и ассистивных технологий', () => {
+    const html = renderToStaticMarkup(
+      <MediaImage media={{ ...photo, blurData: 'data:image/webp;base64,AAA' } as MediaDoc} />,
+    );
+    // Служебная надпись про сеть - не описание картинки: бот не должен её читать.
+    expect(tagOf(html, 'data-part="media-image-hint"')).toContain('aria-hidden="true"');
+  });
 });
 
 describe('MediaReveal (applyMediaOutcome)', () => {

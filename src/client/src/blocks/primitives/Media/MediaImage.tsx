@@ -254,9 +254,15 @@ export function MediaImage({
         Надпись о медленной сети: её проявляет помощник страницы, если за
         несколько секунд не пришла ни одна ступень. Без неё человек смотрит
         в размытое пятно и не понимает, грузится оно или сломалось.
+
+        Скрыта от ассистивных технологий и поисковиков: по умолчанию невидима
+        (opacity-0), это служебная подсказка про состояние сети, а не описание
+        картинки. Иначе ИИ-боты и краулеры читали «медленная сеть» как подпись
+        и оценивали страницу по чужому тексту.
       */}
       <span
         data-part="media-image-hint"
+        aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-center bg-media-scrim text-sm text-on-media-soft opacity-0 transition-opacity duration-300 [[data-slow]>&]:opacity-100 [[data-failed]>&]:opacity-100"
       >
         <span className="[[data-failed]_&]:hidden">Медленная сеть, кадр ещё идёт</span>
