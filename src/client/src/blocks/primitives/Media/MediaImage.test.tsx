@@ -69,6 +69,35 @@ describe('MediaImage', () => {
     expect(renderToStaticMarkup(<MediaImage media={photo} />)).not.toContain('data-zoom-mime');
   });
 
+  it('переопределение zoomVideo кладёт в ленту mp4 вместо стоп-кадра', () => {
+    const html = renderToStaticMarkup(
+      <MediaImage
+        media={photo}
+        zoomVideo={{ src: 'https://site.ru/media/rec.mp4', mimeType: 'video/mp4' }}
+      />,
+    );
+    expect(html).toContain('data-zoom-full="https://site.ru/media/rec.mp4"');
+    expect(html).toContain('data-zoom-mime="video/mp4"');
+  });
+
+  it('внешний ролик кладёт в разметку embed-адрес, нарезка - HLS-манифест', () => {
+    const embed = renderToStaticMarkup(
+      <MediaImage
+        media={photo}
+        zoomPlay={{ embedUrl: 'https://vk.com/video_ext.php?oid=-1&id=1' }}
+      />,
+    );
+    expect(embed).toContain('data-zoom-embed="https://vk.com/video_ext.php?oid=-1&amp;id=1"');
+
+    const hls = renderToStaticMarkup(
+      <MediaImage
+        media={photo}
+        zoomPlay={{ stream: '/internal/video/manifest/7', src: 'rec.mp4', mimeType: 'video/mp4' }}
+      />,
+    );
+    expect(hls).toContain('data-zoom-hls="/internal/video/manifest/7"');
+  });
+
   it('файл без вариантов показывает самим файлом, без перечня', () => {
     const { sizes: _cut, ...bare } = photo;
     const html = renderToStaticMarkup(<MediaImage media={bare} />);

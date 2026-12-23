@@ -16,6 +16,8 @@ import Counter from 'yet-another-react-lightbox/plugins/counter';
 import Video from 'yet-another-react-lightbox/plugins/video';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 
+import { EmbedSlides } from './lane-embed';
+
 /**
  * Сколько длится ход приближения.
  *
@@ -225,7 +227,7 @@ export const LANE_LABELS = {
  */
 export const LANE_PROPS = {
   className: 'lane',
-  plugins: [Zoom, Counter, Video],
+  plugins: [Zoom, Counter, Video, EmbedSlides],
   carousel: { padding: 0 },
   animation: { zoom: MOVE_MS },
   counter: LANE_COUNTER,

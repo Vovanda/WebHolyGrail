@@ -5,7 +5,6 @@ import Lightbox from 'yet-another-react-lightbox';
 import 'yet-another-react-lightbox/styles.css';
 import 'yet-another-react-lightbox/plugins/counter.css';
 
-import { laneSources } from '@/lib/lane';
 import { PAGE_GROUP, parseLaneHash } from '@/lib/lane-hash';
 
 import { LaneOverlay } from './LaneOverlay';
@@ -14,6 +13,7 @@ import { LANE_PROPS } from './lane-look';
 import { useLaneFrame } from './useLaneFrame';
 import { useLaneZoom } from './useLaneZoom';
 import { collectShots } from './lane-shots';
+import { slidesOf } from './lane-slides';
 import type { Shot } from './types';
 
 /**
@@ -100,30 +100,7 @@ export function PageLightbox() {
 
   useLaneFrame({ open: isOpen, zoomed, blur: shot?.blur });
 
-  const slides = useMemo(
-    () =>
-      shots.map((item) => {
-        // Запись отличается от снимка типом: в ленте она играет, а не листается
-        // как картинка. Источник - полный файл, постер - кадр, что уже стоял
-        // на странице (он лежит в кеше и не требует повторного похода в сеть).
-        if (item.mimeType?.startsWith('video/')) {
-          return {
-            type: 'video' as const,
-            sources: [{ src: item.file, type: item.mimeType }],
-            ...(item.src ? { poster: item.src } : {}),
-            width: item.width,
-            height: item.height,
-          };
-        }
-        return {
-          src: item.src,
-          alt: item.alt,
-          // Набор уходит в ленту целиком: подходящий выберет экран зрителя.
-          ...(item.set.length > 1 ? { srcSet: laneSources(item.set, item) } : {}),
-        };
-      }),
-    [shots],
-  );
+  const slides = useMemo(() => slidesOf(shots), [shots]);
 
   const leave = useCallback(() => {
     setClosing(true);

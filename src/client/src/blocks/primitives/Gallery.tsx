@@ -60,11 +60,17 @@ export function Gallery({
     const doc = item.file;
     const shot = doc.preview && typeof doc.preview === 'object' ? doc.preview : null;
     // Запись в лайтбоксе играет, а не листается как снимок: кубику говорим,
-    // что вместо стоп-кадра открывать сам файл записи.
-    const video =
-      doc.url && doc.mimeType?.startsWith('video/')
-        ? { src: doc.url, mimeType: doc.mimeType }
-        : undefined;
+    // что вместо стоп-кадра открывать саму запись. Источником служит готовый
+    // HLS-манифест, иначе исходный файл (mp4 до нарезки).
+    const isVideo = Boolean(doc.url) && (doc.mimeType ?? '').startsWith('video/');
+    const video = isVideo
+      ? {
+          src: doc.url,
+          mimeType: doc.mimeType ?? '',
+          embedUrl: null,
+          stream: doc.hls?.status === 'ready' && doc.hls.playlistUrl ? doc.hls.playlistUrl : null,
+        }
+      : undefined;
     return (
       <span className="relative block h-full">
         {/*
@@ -79,7 +85,7 @@ export function Gallery({
             aspect={aspect}
             className={className ?? 'w-full'}
             alt={item.caption ?? doc.alt ?? ''}
-            {...(video ? { zoomVideo: video } : { zoom: false })}
+            {...(video ? { zoomPlay: video } : { zoom: false })}
           />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
@@ -90,15 +96,15 @@ export function Gallery({
             className={className ?? 'w-full'}
           />
         )}
-        <span
-          data-part="gallery-recording"
-          aria-hidden
-          className="pointer-events-none absolute inset-0 flex items-center justify-center"
-        >
-          <span className="rounded-full bg-black/45 px-4 py-2 text-sm text-white backdrop-blur">
-            Запись
+        {video && (
+          <span
+            data-part="gallery-play"
+            aria-hidden
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          >
+            <PlayIcon />
           </span>
-        </span>
+        )}
       </span>
     );
   };
@@ -211,5 +217,26 @@ export function Gallery({
         {content}
       </div>
     </section>
+  );
+}
+
+/**
+ * Треугольник поверх превью записи.
+ *
+ * @remarks
+ * Метка «Запись» занимала пол-кадра и читалась как заголовок. Треугольник
+ * узнаётся сам собой и не спорит с подписью плитки: у видео одно лицо - играть.
+ */
+function PlayIcon() {
+  return (
+    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 backdrop-blur">
+      <svg
+        viewBox="0 0 24 24"
+        className="ml-1 h-6 w-6 translate-x-0.5 fill-white"
+        aria-hidden="true"
+      >
+        <path d="M8 5v14l11-7z" />
+      </svg>
+    </span>
   );
 }

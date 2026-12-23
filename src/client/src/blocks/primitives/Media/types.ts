@@ -25,6 +25,10 @@ export interface Shot {
   readonly note: string;
   /** Тип файла: по `video/*` лента отличает запись от снимка и играет её. */
   readonly mimeType: string | null;
+  /** HLS-манифест: лента играет запись через hls.js, а не штатным `<video>`. */
+  readonly stream: string | null;
+  /** URL внешнего плеера: лента открывает его iframe-ом. */
+  readonly embedUrl: string | null;
   /** Пропорции кадра: по ним считается место для кнопок. */
   readonly width: number;
   readonly height: number;

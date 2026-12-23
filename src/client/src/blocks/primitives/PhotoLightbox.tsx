@@ -132,6 +132,8 @@ export function PhotoLightbox({ slides, groupId, children }: PhotoLightboxProps)
                       title: '',
                       note: '',
                       mimeType: null,
+                      stream: null,
+                      embedUrl: null,
                       width: 0,
                       height: 0,
                     }}

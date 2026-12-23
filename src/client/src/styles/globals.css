@@ -1634,6 +1634,32 @@
   max-height: var(--lane-frame-height, 100%) !important;
 }
 
+/* Внешний плеер и HLS-нарезка живут в том же полотне, что и снимки: по его
+ * краям стоят стрелки и подпись. Контейнер задаёт место, само медиа вписано
+ * в него - iframe чужого плеера и video держат свою пропорцию сами. */
+.lane .yarl__embed_container {
+  width: var(--lane-frame-width, 100%);
+  height: var(--lane-frame-height, 100%);
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.lane .lane-embed-media {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  object-fit: contain;
+}
+
+.lane .lane-embed-poster {
+  width: 100%;
+  height: 100%;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
 @layer components {
   /*
     Одиночный кадр в потоке: не шире своей доли колонки и не выше потолка.

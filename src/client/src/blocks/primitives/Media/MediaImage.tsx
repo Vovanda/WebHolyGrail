@@ -32,6 +32,7 @@ export function MediaImage({
   decoding,
   zoom = true,
   zoomVideo,
+  zoomPlay,
   fit = 'cover',
   aspect,
   focus: focusOverride,
@@ -88,6 +89,23 @@ export function MediaImage({
    */
   readonly zoomVideo?: { readonly src: string; readonly mimeType: string } | undefined;
   /**
+   * Что играет в лайтбоксе, когда на странице стоит только превью.
+   *
+   * @remarks
+   * Полнее `zoomVideo`: тот умеет лишь mp4-файл, а у записи может быть готовый
+   * HLS-манифест (шифрованный), а у внешнего ролика - iframe-адрес плеера.
+   * Источник выбирается одним из трёх: `embedUrl`, `stream` или файл. Порядок
+   * задан в ленте, здесь кубик лишь кладёт значения в разметку.
+   */
+  readonly zoomPlay?:
+    | {
+        readonly embedUrl?: string | null;
+        readonly stream?: string | null;
+        readonly src?: string | null;
+        readonly mimeType?: string | null;
+      }
+    | undefined;
+  /**
    * Как кадр ложится в рамку заготовки: по краям или целиком.
    *
    * @remarks
@@ -116,6 +134,19 @@ export function MediaImage({
   const { src, srcSet, file, laneSet, blur: placeholder, focus, shape } = frame;
   const effectiveFocus = focusOverride ?? focus;
   const text = alt ?? doc.alt ?? '';
+  // Источник показа крупно: переданный вызывающим главнее вывода из документа.
+  // Вывод совмещает `zoomVideo` (mp4) с собственным HLS-манифестом записи.
+  const play = zoomPlay ?? {
+    embedUrl: null,
+    stream: null,
+    src: zoomVideo?.src ?? null,
+    mimeType: zoomVideo?.mimeType ?? null,
+  };
+  const playStream =
+    play.stream ??
+    (play.mimeType === 'application/x-mpegurl' || play.mimeType === 'application/vnd.apple.mpegurl'
+      ? play.src
+      : null);
   /*
     Пропорция кадра выставлена переменной на том элементе, что получает
     классы места, - на рамке или на самом снимке. Место считает по ней
@@ -146,6 +177,10 @@ export function MediaImage({
             ...((zoomVideo?.mimeType ?? doc.mimeType)
               ? { 'data-zoom-mime': zoomVideo?.mimeType ?? doc.mimeType }
               : {}),
+            // Внешний ролик: лента открывает iframe-плеер вместо кадра.
+            ...(play.embedUrl ? { 'data-zoom-embed': play.embedUrl } : {}),
+            // HLS-нарезка: лента играет её через hls.js (шифрование по ключу).
+            ...(playStream ? { 'data-zoom-hls': playStream } : {}),
             // Та же заготовка служит и в ленте, пока крупный кадр идёт по сети.
             ...(placeholder ? { 'data-zoom-blur': placeholder } : {}),
             // Подпись под кадром в ленте: заголовок и пояснение берутся у файла,

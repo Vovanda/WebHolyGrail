@@ -61,4 +61,29 @@ describe('Gallery & Breadcrumbs alignment (BUG-03, BUG-07, BUG-09)', () => {
     expect(html).toContain('application/ld+json');
     expect(html).toContain('BreadcrumbList');
   });
+
+  it('запись в галерее помечена play-треугольником, снимок - нет', () => {
+    const recording: MediaRef = {
+      id: 2,
+      url: '/media/sample.mp4',
+      mimeType: 'video/mp4',
+      width: 1200,
+      height: 800,
+      preview: MEDIA as MediaRef,
+    };
+    const withRecording = renderToStaticMarkup(
+      <Gallery
+        node={
+          {
+            blockType: 'gallery',
+            id: 'g2',
+            data: { view: 'tiles', files: [MEDIA, recording] },
+          } as never
+        }
+      />,
+    );
+    // Треугольник стоит ровно один - поверх записи, снимок им не помечен.
+    expect(withRecording.match(/data-part="gallery-play"/g)).toHaveLength(1);
+    expect(withRecording).not.toContain('Запись');
+  });
 });

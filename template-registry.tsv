@@ -332,9 +332,12 @@ mirror	src/client/src/blocks/primitives/Icon.tsx
 mirror	src/client/src/blocks/primitives/InstallSnippet.tsx
 mirror	src/client/src/blocks/primitives/LightboxImageGroup.tsx
 mirror	src/client/src/blocks/primitives/Media/index.ts
+mirror	src/client/src/blocks/primitives/Media/lane-embed.tsx
 mirror	src/client/src/blocks/primitives/Media/lane-history.ts
 mirror	src/client/src/blocks/primitives/Media/lane-look.ts
 mirror	src/client/src/blocks/primitives/Media/lane-shots.ts
+mirror	src/client/src/blocks/primitives/Media/lane-slides.test.ts
+mirror	src/client/src/blocks/primitives/Media/lane-slides.ts
 mirror	src/client/src/blocks/primitives/Media/LaneCaption.tsx
 mirror	src/client/src/blocks/primitives/Media/LaneOverlay.tsx
 mirror	src/client/src/blocks/primitives/Media/MediaImage.test.tsx

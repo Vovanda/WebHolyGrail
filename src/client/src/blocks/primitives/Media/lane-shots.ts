@@ -49,6 +49,8 @@ export function collectShots(): { shots: Shot[]; nodes: Element[] } {
       title: node.getAttribute('data-zoom-title') ?? '',
       note: node.getAttribute('data-zoom-note') ?? '',
       mimeType: node.getAttribute('data-zoom-mime'),
+      stream: node.getAttribute('data-zoom-hls'),
+      embedUrl: node.getAttribute('data-zoom-embed'),
       width: Number(node.getAttribute('width')) || 0,
       height: Number(node.getAttribute('height')) || 0,
     };
