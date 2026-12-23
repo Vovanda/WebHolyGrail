@@ -2,6 +2,7 @@ import type { MediaDoc } from 'contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
+  CARD_PLACE,
   mediaFallbackUrl,
   mediaFrame,
   mediaRenditions,
@@ -82,6 +83,30 @@ describe('перечень для браузера', () => {
 
   it('без вариантов не собирается вовсе', () => {
     expect(mediaSrcSet([])).toBeUndefined();
+  });
+});
+
+describe('место карточки CARD_PLACE', () => {
+  /*
+    Инвариант: подсказка ширины карточки называет реальную ширину колонки, а не
+    занижает её. Занизишь - браузер на обычном экране (DPR=1) возьмёт thumbnail
+    (400w) и растянет на более широкую колонку - то самое мыло. Верхний предел
+    тоже важен: на retina (DPR=2) колонка не должна перевалить за ступень wide
+    (1200w), иначе потянутся hero/full и оригинал без нужды.
+  */
+  it('десктопная колонка шире thumbnail, а на retina не переваливает за wide', () => {
+    const desktop = /,\s*(\d+)px\s*$/.exec(CARD_PLACE)?.[1];
+    expect(desktop).toBeDefined();
+    const width = Number(desktop);
+    // Шире мельчайшей ступени: на DPR=1 не тянет thumbnail на десктопе.
+    expect(width).toBeGreaterThan(400);
+    // На retina (DPR=2) влезает в ступень wide (1200w), не доходя до hero/full.
+    expect(width * 2).toBeLessThanOrEqual(1200);
+  });
+
+  it('на телефоне и планшете подсказка отдаёт ширину колонки, а не фикс', () => {
+    expect(CARD_PLACE).toContain('(max-width: 767px) 100vw');
+    expect(CARD_PLACE).toContain('(max-width: 1023px) 50vw');
   });
 });
 
