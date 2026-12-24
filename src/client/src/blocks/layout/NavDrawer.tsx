@@ -76,8 +76,8 @@ export function NavDrawer({
           // полосе по верху окна и разными читались бы как чужие друг другу.
           'action-button action-button--floating yarl__no_scroll_padding z-50',
           isLeft
-            ? 'left-[calc(var(--side-gutter,0px)+24px)]'
-            : 'right-[calc(var(--side-gutter,0px)+24px)]',
+            ? 'left-[calc(var(--floating-inset-left,var(--side-gutter,0px))+24px)]'
+            : 'right-[calc(var(--floating-inset-right,var(--side-gutter,0px))+24px)]',
         ].join(' ')}
       >
         {open ? <IconX /> : <IconBurger />}

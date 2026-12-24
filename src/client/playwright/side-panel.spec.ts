@@ -105,10 +105,9 @@ test.describe('SidePanel — правая панель (каталог/плей�
         expect(Math.abs(g.panel!.left - g.slitHost!.left)).toBeLessThanOrEqual(1);
         expect(Math.abs(g.panel!.right - g.slitHost!.right)).toBeLessThanOrEqual(1);
 
-        // Внешний край панели пристыкован к правому краю левого крыла (<= 2px)
-        if (g.leftWing) {
-          expect(Math.abs(g.panel!.left - g.leftWing.right)).toBeLessThanOrEqual(2);
-        }
+        // Центр не заходит под панель: его левая кромка не левее правой кромки панели.
+        // В ходе панель выезжает из-под центра и может быть частично под ним: проверяем итог.
+        if (delay === 550) expect(g.center!.left).toBeGreaterThanOrEqual(g.panel!.right - 2);
       }
 
       // Закрываем и проверяем в середине анимации закрытия (140ms)
@@ -120,9 +119,6 @@ test.describe('SidePanel — правая панель (каталог/плей�
       expect(midClose.bodyBeforeContent).toBe('none');
       expect(Math.abs(midClose.panel!.left - midClose.sheet!.left)).toBeLessThanOrEqual(1);
       expect(Math.abs(midClose.panel!.left - midClose.slitHost!.left)).toBeLessThanOrEqual(1);
-      if (midClose.leftWing) {
-        expect(Math.abs(midClose.panel!.left - midClose.leftWing.right)).toBeLessThanOrEqual(2);
-      }
     });
   }
 
@@ -155,10 +151,8 @@ test.describe('SidePanel — правая панель (каталог/плей�
         expect(Math.abs(g.panel!.left - g.slitHost!.left)).toBeLessThanOrEqual(1);
         expect(Math.abs(g.panel!.right - g.slitHost!.right)).toBeLessThanOrEqual(1);
 
-        // Правый край панели строго совпадает с левым краем правого крыла
-        if (g.rightWing) {
-          expect(Math.abs(g.panel!.right - g.rightWing.left)).toBeLessThanOrEqual(2);
-        }
+        // Центр не заходит под панель: его правая кромка не правее левой кромки панели.
+        if (delay === 550) expect(g.center!.right).toBeLessThanOrEqual(g.panel!.left + 2);
       }
 
       // Закрываем и проверяем в середине анимации закрытия (140ms)
@@ -170,9 +164,6 @@ test.describe('SidePanel — правая панель (каталог/плей�
       expect(midClose.bodyAfterContent).toBe('none');
       expect(Math.abs(midClose.panel!.right - midClose.sheet!.right)).toBeLessThanOrEqual(1);
       expect(Math.abs(midClose.panel!.right - midClose.slitHost!.right)).toBeLessThanOrEqual(1);
-      if (midClose.rightWing) {
-        expect(Math.abs(midClose.panel!.right - midClose.rightWing.left)).toBeLessThanOrEqual(2);
-      }
     });
   }
 
@@ -235,10 +226,17 @@ test.describe('SidePanel — правая панель (каталог/плей�
               .querySelector('[data-slot-row="center"] .center-side[data-wing="right"]')!
               .getBoundingClientRect().width,
           ),
-          outerSlitShown: (() => {
-            const el = document.querySelector('.side-panel-slit[data-edge="outer"]');
-            return el ? getComputedStyle(el).display !== 'none' : false;
-          })(),
+          innerSlit: (['left', 'right'] as const).map((s) => {
+            const el = document.querySelector(
+              `.side-panel-slit[data-edge="inner"][data-side="${s}"]`,
+            );
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return {
+              shown: getComputedStyle(el).display !== 'none',
+              edge: Math.round(s === 'left' ? r.right : r.left),
+            };
+          }),
         };
       });
 
@@ -261,31 +259,14 @@ test.describe('SidePanel — правая панель (каталог/плей�
       expect(Math.abs(both.headerCenter.left - both.center.left)).toBeLessThanOrEqual(2);
       expect(Math.abs(both.headerCenter.right - both.center.right)).toBeLessThanOrEqual(2);
 
-      // Крылья сжаты в ноль, сдвиг центра выключен, внешняя тень скрыта.
-      expect(both.leftWingW).toBeLessThanOrEqual(1);
-      expect(both.rightWingW).toBeLessThanOrEqual(1);
-      expect(both.outerSlitShown).toBe(false);
+      // Панель лежит чуть под центром: тень щели видна и стоит ровно на границе центра.
+      expect(both.innerSlit[0]).toEqual({ shown: true, edge: both.center.left });
+      expect(both.innerSlit[1]).toEqual({ shown: true, edge: both.center.right });
 
-      // Закрытие одной панели возвращает старый режим: одна панель сдвигает,
-      // центр держит ширину контейнера.
+      // Закрытие одной панели: оставшаяся ужимает центр так же, как и при двух.
       await page
         .locator('.side-panel--push[data-side="right"] button[aria-label="Закрыть"]')
         .click();
-
-      // Пока закрывающаяся панель уезжает, раскладка «две панели» держится:
-      // центр не распрямляется рывком, и панель не оказывается поверх него.
-      await page.waitForTimeout(150);
-      const midClose = await page.evaluate(() => {
-        const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
-        return {
-          rightAttr: document.body.getAttribute('data-side-panel-right'),
-          left: Math.round(center.left),
-          right: Math.round(center.right),
-        };
-      });
-      expect(midClose.rightAttr).toBe('open');
-      expect(Math.abs(midClose.left - both.center.left)).toBeLessThanOrEqual(2);
-      expect(Math.abs(midClose.right - both.center.right)).toBeLessThanOrEqual(2);
 
       // Ход панели 520 мс; запас на загруженную машину, где кадры тянутся дольше.
       await page.waitForTimeout(1100);
@@ -301,18 +282,20 @@ test.describe('SidePanel — правая панель (каталог/плей�
       });
       expect(one.rightAttr).toBeNull();
       expect(one.leftAttr).toBe('open');
-      // Одна левая панель - старый push: центр сдвинут вправо на её ширину.
-      expect(one.left).toBeGreaterThanOrEqual(300);
-      expect(Math.abs(one.width - base.centerW)).toBeLessThanOrEqual(2);
+      // Осталась одна левая панель: центр стоит вплотную к ней и не шире, чем был.
+      expect(Math.abs(one.left - both.leftPanel.right)).toBeLessThanOrEqual(2);
+      expect(one.width).toBeLessThanOrEqual(base.centerW + 2);
     });
   }
 
   /*
-    Планшетное окно (1024-1300): одна панель по-прежнему сдвигает страницу
-    (закрыть её кликом мимо нельзя, поэтому выталкивание за край не страшно),
-    а две панели зажимают центр между собой — лист не режется краем экрана.
+    Планшетное окно: центру нужна минимальная ширина (640px). Одна панель его ужимает, а
+    когда вторая уже не помещается, панели работают как на телефоне: страница уезжает,
+    а открытая раньше уступает - остаётся та, что открыта последней.
   */
-  test('планшет 1200px: две панели зажимают центр, одна — по-прежнему push', async ({ page }) => {
+  test('планшет 1200px: одна панель ужимает центр, вторая не помещается - первая уступает', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.goto('/shop', { waitUntil: 'networkidle' });
 
@@ -320,54 +303,46 @@ test.describe('SidePanel — правая панель (каталог/плей�
       .getByRole('button', { name: /Все фильтры/i })
       .first()
       .click();
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(900);
 
     const one = await page.evaluate(() => {
       const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
+      const panel = document
+        .querySelector('.side-panel--push[data-side="left"]')!
+        .getBoundingClientRect();
       return {
-        leftAttr: document.body.getAttribute('data-side-panel-left'),
-        rightAttr: document.body.getAttribute('data-side-panel-right'),
-        left: center.left,
-        width: center.width,
+        layout: document.body.dataset.panelLayout,
+        left: Math.round(center.left),
+        right: Math.round(center.right),
+        panelRight: Math.round(panel.right),
+        vw: document.documentElement.clientWidth,
       };
     });
-    expect(one.leftAttr).toBe('open');
-    expect(one.rightAttr).toBeNull();
-    // vw с учётом scrollbar: 1200 - 15 = 1185
-    expect(Math.abs(one.width - 1185)).toBeLessThanOrEqual(1);
-    expect(one.left).toBeGreaterThanOrEqual(300);
+    expect(one.layout).toBe('squeeze');
+    // Центр стоит вплотную к панели и не уходит за край окна.
+    expect(Math.abs(one.left - one.panelRight)).toBeLessThanOrEqual(2);
+    expect(one.right).toBeLessThanOrEqual(one.vw + 1);
 
-    // Кнопка «Каталог» уехала за край вместе со сдвинутой страницей - клик нативный.
+    // Кнопка «Каталог» стоит в полосе центра - клик нативный, как и везде в этом файле.
     await page.evaluate(() =>
       (document.querySelector('[data-part="catalog-toggle"]') as HTMLElement).click(),
     );
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(900);
 
-    const both = await page.evaluate(() => {
-      const lp = document
-        .querySelector('.side-panel--push[data-side="left"]')!
-        .getBoundingClientRect();
-      const rp = document
-        .querySelector('.side-panel--push[data-side="right"]')!
-        .getBoundingClientRect();
-      const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
-      return {
-        attrs: [
-          document.body.getAttribute('data-side-panel-left'),
-          document.body.getAttribute('data-side-panel-right'),
-        ],
-        vw: document.body.clientWidth,
-        leftW: Math.round(lp.right - lp.left),
-        rightW: Math.round(rp.right - rp.left),
-        left: Math.round(center.left),
-        right: Math.round(center.right),
-      };
-    });
-    expect(both.attrs).toEqual(['open', 'open']);
-    expect(Math.abs(both.left - both.leftW)).toBeLessThanOrEqual(2);
-    expect(Math.abs(both.right - (both.vw - both.rightW))).toBeLessThanOrEqual(2);
+    const both = await page.evaluate(() => ({
+      layout: document.body.dataset.panelLayout,
+      leftOpen: document.querySelector('aside[data-side="left"]')!.getAttribute('data-open'),
+      rightOpen: document.querySelector('aside[data-side="right"]')!.getAttribute('data-open'),
+      attrs: [
+        document.body.getAttribute('data-side-panel-left'),
+        document.body.getAttribute('data-side-panel-right'),
+      ],
+    }));
+    // Двух панелей и центра в 640px не уместить: первая закрылась, осталась последняя.
+    expect(both.leftOpen).toBe('false');
+    expect(both.rightOpen).toBe('true');
+    expect(both.attrs).toEqual([null, 'open']);
   });
-
   test('тёмная тема: тени щели тёмные (rgb 0, 0, 0), без белого свечения', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/shop', { waitUntil: 'networkidle' });
@@ -443,4 +418,62 @@ test.describe('SidePanel — правая панель (каталог/плей�
     await page.keyboard.press('Escape');
     await expect(panel).toHaveAttribute('data-open', 'false');
   });
+  /*
+    Окно тянут туда-сюда при открытой панели: центр обязан в каждый момент стоять вплотную
+    к панели - не наезжать на неё, не отставать и не доставать до края окна.
+  */
+  for (const side of ['left', 'right'] as const) {
+    test(`ресайз с открытой панелью (${side}): центр вплотную к панели и в границах окна`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1600, height: 800 });
+      await page.goto('/shop', { waitUntil: 'networkidle' });
+      if (side === 'left') {
+        await page
+          .getByRole('button', { name: /Все фильтры/i })
+          .first()
+          .click();
+      } else {
+        await page.evaluate(() =>
+          (document.querySelector('[data-part="catalog-toggle"]') as HTMLElement).click(),
+        );
+      }
+      await page.waitForTimeout(900);
+
+      const widths = [1600, 1500, 1420, 1340, 1260, 1180, 1100, 1180, 1300, 1450, 1600];
+      for (const w of widths) {
+        await page.setViewportSize({ width: w, height: 800 });
+        // Два кадра: ResizeObserver и пересчёт раскладки успевают отработать.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        const m = await page.evaluate((s) => {
+          const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
+          const panel = document
+            .querySelector(`.side-panel--push[data-side="${s}"]`)!
+            .getBoundingClientRect();
+          return {
+            layout: document.body.dataset.panelLayout,
+            open: document.querySelector(`aside[data-side="${s}"]`)!.getAttribute('data-open'),
+            cl: Math.round(center.left),
+            cr: Math.round(center.right),
+            pl: Math.round(panel.left),
+            pr: Math.round(panel.right),
+            vw: document.documentElement.clientWidth,
+          };
+        }, side);
+        const note = `ширина ${w}: ${JSON.stringify(m)}`;
+        expect(m.open, note).toBe('true');
+        expect(m.cl, note).toBeGreaterThanOrEqual(-1);
+        expect(m.cr, note).toBeLessThanOrEqual(m.vw + 1);
+        if (m.layout === 'squeeze') {
+          if (side === 'left') expect(m.cl, note).toBeGreaterThanOrEqual(m.pr - 1);
+          else expect(m.cr, note).toBeLessThanOrEqual(m.pl + 1);
+        }
+      }
+    });
+  }
 });

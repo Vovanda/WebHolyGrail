@@ -12,6 +12,7 @@ import { usePanelMount } from './SidePanel/usePanelMount';
 import { usePanelOpen } from './SidePanel/usePanelOpen';
 import { usePanelSettled } from './SidePanel/usePanelSettled';
 import { usePanelTop } from './SidePanel/usePanelTop';
+import { usePanelYield } from './SidePanel/usePanelYield';
 import { useSwipeClose } from './SidePanel/useSwipeClose';
 import { useViewportSync } from './SidePanel/useViewportSync';
 
@@ -115,6 +116,7 @@ export function SidePanel({
   useViewportSync();
   useOutsideClose({ open, keepOpenOnDesktop, setOpen, panelRef, triggerRef });
   useEscapeClose({ open, close });
+  usePanelYield({ open, side, close });
   useSwipeClose({ open, side, width, close, panelRef, sheetRef });
 
   const toggle = useCallback(() => {

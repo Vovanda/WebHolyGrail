@@ -262,7 +262,9 @@
       color 150ms ease,
       background-color 150ms ease,
       border-color 150ms ease,
-      transform var(--panel-motion-duration) var(--panel-motion-ease);
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      left var(--panel-motion-duration) var(--panel-motion-ease),
+      right var(--panel-motion-duration) var(--panel-motion-ease);
   }
 
   /* Fade-in keyframes — для появления элементов "снизу-вверх + opacity".
@@ -456,69 +458,90 @@
   }
 
   /*
-    Обе боковые панели на ПК: центр сжимается до полосы между панелями,
-    а не сдвигается. Разность сдвигов у двух равных панелей гасится в ноль,
-    и центр оставался бы лежать под ними обеими. Сжатие включается только
-    при двух панелях разом: одна панель по-прежнему отодвигает страницу,
-    как и прежде.
+    На ПК (>= 1024px) панель не отодвигает страницу, а сжимает центр: он занимает полосу
+    между панелями, и столько же места остаётся ему при одной панели, двух или ни одной.
+    Одна модель на все случаи, поэтому открытие и закрытие любой из сторон идёт по одним
+    правилам и зеркально, а центр доезжает плавно (ширина и поля идут по переходу).
+
+    Считается одна полоса на шапку, середину и подвал:
+      левый отступ  = больше из поля и ширины левой панели (панель на широком экране уже
+                      лежит в поле), правый - так же;
+      ширина        = меньшее из контейнера и свободной полосы;
+      крылья        - flex-1, им достаётся остаток; центр ставится полем с той стороны,
+                      где панель шире, поэтому разность отступов уходит в одно поле.
   */
   @media (min-width: 1024px) {
-    body[data-side-panel-left][data-side-panel-right] {
+    body {
+      --sq-width: min(
+        var(--container-wide),
+        calc(var(--vw, 100vw) - var(--side-panel-left, 0px) - var(--side-panel-right, 0px))
+      );
+      --sq-x: min(
+        max(var(--side-gutter), var(--side-panel-left, 0px)),
+        calc(var(--vw, 100vw) - var(--side-panel-right, 0px) - var(--sq-width))
+      );
+      --sq-offset: calc(2 * var(--sq-x) - var(--vw, 100vw) + var(--sq-width));
+    }
+
+    /*
+      Рядом (`squeeze`) - режим по умолчанию. Когда центру не хватает места, `overlay`:
+      эти правила снимаются, и работает сдвиг всего каркаса, как на телефоне.
+    */
+    body:not([data-panel-layout='overlay']) {
+      /* Центр ужимается, а не сдвигается; крылья всё равно раздвигаются панелью. */
       --shell-shift: 0px;
+      /* Кнопка меню стоит в полосе центра и уступает место панели. */
+      --floating-inset-left: var(--sq-x);
+      --floating-inset-right: calc(var(--vw, 100vw) - var(--sq-x) - var(--sq-width));
     }
 
-    body[data-side-panel-left][data-side-panel-right]
+    body:not([data-panel-layout='overlay'])
       :is(
-        [data-slot='top'] .header-side,
-        [data-slot-row='center'] .center-side,
-        [data-slot='bottom'] .footer-side
-      ) {
-      flex: none;
-      width: 0;
-      transform: none;
-      transition: none;
-    }
-
-    body[data-side-panel-left][data-side-panel-right]
-      :is(
-        [data-slot='center'],
+        [data-slot-row='center'] > [data-slot='center'],
         [data-slot='top'] .header-center,
         [data-slot='bottom'] .footer-center
       ) {
-      /*
-        Центр сжимается до полосы между панелями: ширина - полоса, margin
-        сдвигает её к краям. Полоса всегда меньше контейнера, поэтому
-        max-width из темы не мешает.
-      */
-      width: calc(var(--vw, 100vw) - var(--side-panel-left, 0px) - var(--side-panel-right, 0px));
+      width: var(--sq-width);
       min-width: 0;
-      flex-shrink: 1;
-      /*
-        Отступ от края окна до полосы: на широком экране панель уже в поле
-        (отступ - само поле), на узком - ширина панели. Берём большее.
-      */
-      margin-left: max(var(--side-gutter), var(--side-panel-left, 0px));
-      margin-right: max(var(--side-gutter), var(--side-panel-right, 0px));
+      margin-left: max(0px, var(--sq-offset));
+      margin-right: max(0px, calc(-1 * var(--sq-offset)));
+      transform: none;
+      transition:
+        width var(--panel-motion-duration) var(--panel-motion-ease),
+        margin-left var(--panel-motion-duration) var(--panel-motion-ease),
+        margin-right var(--panel-motion-duration) var(--panel-motion-ease);
+      will-change: width, margin-left, margin-right;
+    }
+
+    /*
+      Пока окно тянут, раскладка считается мгновенно: переход на ширине и полях заставлял
+      центр отставать от окна, наезжать на панель и дёргаться до края. Переход нужен только
+      открытию и закрытию панели.
+    */
+    body:not([data-panel-layout='overlay'])[data-resizing]
+      :is(
+        [data-slot-row='center'] > [data-slot='center'],
+        [data-slot='top'] .header-center,
+        [data-slot='bottom'] .footer-center
+      ) {
+      transition: none;
+    }
+
+    /*
+      Тень в щели лежит на самой панели и стоит у её края, а он совпадает с краем центра.
+      Цветной засвет привязан к стенке центра: она больше не в поле, а там, где центр
+      упёрся в панель, поэтому засвет ставится по границе центра.
+    */
+    body:not([data-panel-layout='overlay']) .row-slit-glow[data-side='left'][data-edge='inner'] {
+      left: calc(var(--sq-x) - 220px);
       transform: none;
     }
 
-    /* Слои, рассчитанные на сдвиг и крылья, при сжатии не нужны. */
-    body[data-side-panel-left][data-side-panel-right]
-      :is(
-        .side-panel-slit[data-edge='outer'],
-        .side-panel-slit[data-edge='inner'],
-        .row-slit-glow[data-edge='inner']
-      ) {
-      display: none;
-    }
-
-    body[data-side-panel-left][data-side-panel-right]
-      :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host) {
-      mask-image: none;
-      -webkit-mask-image: none;
+    body:not([data-panel-layout='overlay']) .row-slit-glow[data-side='right'][data-edge='inner'] {
+      right: calc(var(--vw, 100vw) - var(--sq-x) - var(--sq-width) - 220px);
+      transform: none;
     }
   }
-
   /*
     Pre-paint подложка рисуется на кадре 0 до гидратации и должна лечь рядом
     со сжатым центром, а не под ним: на 1301+ при обеих панелях подложка
@@ -750,6 +773,10 @@
     filter: brightness(0.84);
   }
 
+  /*
+    Панель выезжает из-под края центра (есть поле) и упирается в него, толкая центр;
+    поля нет (окно уже контейнера) - выезжает из-за края окна и сразу толкает.
+  */
   @media (min-width: 1301px) {
     .side-panel--push[data-side='right'],
     .side-panel-sheet[data-side='right'],
