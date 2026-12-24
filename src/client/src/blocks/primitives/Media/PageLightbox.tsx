@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Lightbox from 'yet-another-react-lightbox';
+import Lightbox, { isImageSlide } from 'yet-another-react-lightbox';
 import 'yet-another-react-lightbox/styles.css';
 import 'yet-another-react-lightbox/plugins/counter.css';
 
@@ -108,9 +108,10 @@ export function PageLightbox() {
     leaveLane();
   }, [close]);
 
-  // Приближение только у снимков: видео играет, и масштабировать его незачем.
+  // Приближение только у снимков: ролик играет, масштабировать его незачем. Адрес ролика
+  // в предел приближения не отдаём: его прочитали бы как картинку и скачали целиком.
   const currentSlide = isOpen ? slides[index] : undefined;
-  const zoom = useLaneZoom(currentSlide && 'src' in currentSlide ? currentSlide : undefined);
+  const zoom = useLaneZoom(currentSlide && isImageSlide(currentSlide) ? currentSlide : undefined);
 
   if (!isOpen || slides.length === 0) return null;
 

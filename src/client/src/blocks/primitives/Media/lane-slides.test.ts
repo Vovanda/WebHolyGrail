@@ -30,18 +30,21 @@ describe('slidesOf: кадр в слайд ленты по источнику', 
     expect(slide).toHaveProperty('srcSet');
   });
 
-  it('mp4 без нарезки играет штатным video-слайдом', () => {
+  it('mp4 без нарезки идёт file-слайдом: источник - файл, постер - кадр страницы', () => {
     const [slide] = slidesOf([
       shot({ mimeType: 'video/mp4', file: 'https://site.ru/media/rec.mp4' }),
     ]);
     expect(slide).toMatchObject({
-      type: 'video',
-      sources: [{ src: 'https://site.ru/media/rec.mp4', type: 'video/mp4' }],
+      type: 'file',
+      src: 'https://site.ru/media/rec.mp4',
+      mimeType: 'video/mp4',
       poster: 'https://site.ru/media/frame.webp',
+      width: 1200,
+      height: 900,
     });
   });
 
-  it('нарезанная запись (HLS) идёт hls-слайдом, а не video', () => {
+  it('нарезанная запись (HLS) идёт hls-слайдом, а не file', () => {
     const [slide] = slidesOf([
       shot({
         mimeType: 'video/mp4',

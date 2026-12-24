@@ -230,12 +230,10 @@ export function Gallery({
 function PlayIcon() {
   return (
     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 backdrop-blur">
-      <svg
-        viewBox="0 0 24 24"
-        className="ml-1 h-6 w-6 translate-x-0.5 fill-white"
-        aria-hidden="true"
-      >
-        <path d="M8 5v14l11-7z" />
+      <svg viewBox="0 0 24 24" className="h-6 w-6 fill-white" aria-hidden="true">
+        {/* Центр тяжести треугольника стоит в центре значка (12, 12): треугольник, выровненный по
+            рамке, кажется смещённым вправо, так как вся масса у его основания. */}
+        <path d="M8.33 5v14l11-7z" />
       </svg>
     </span>
   );

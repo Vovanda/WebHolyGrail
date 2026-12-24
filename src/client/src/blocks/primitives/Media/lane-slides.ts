@@ -9,10 +9,10 @@ import type { Shot } from './types';
  *
  * @remarks
  * Кадр превращается в слайд по своему источнику. Внешний ролик идёт iframe-ом
- * чужого плеера, нарезанная запись - через hls.js, mp4 до нарезки - штатным
- * video-слайдом YARL, всё остальное - снимком. Порядок проверки важен: embed и
+ * чужого плеера, нарезанная запись - через hls.js, mp4 до нарезки - файловым
+ * слайдом, всё остальное - снимком. Порядок проверки важен: embed и
  * HLS идут раньше `video/*`, потому что у нарезанной записи mimeType тоже видео,
- * но играть её штатным `<video>` нельзя - там шифрование.
+ * но играть её напрямую файлом нельзя - там шифрование.
  */
 export function slidesOf(shots: readonly Shot[]): Slide[] {
   return shots.map((item): Slide => {
@@ -39,8 +39,9 @@ export function slidesOf(shots: readonly Shot[]): Slide[] {
     // на странице (он лежит в кеше и не требует повторного похода в сеть).
     if (item.mimeType?.startsWith('video/')) {
       return {
-        type: 'video',
-        sources: [{ src: item.file, type: item.mimeType }],
+        type: 'file',
+        src: item.file,
+        mimeType: item.mimeType,
         ...(item.src ? { poster: item.src } : {}),
         width: item.width,
         height: item.height,
