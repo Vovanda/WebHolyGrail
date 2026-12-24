@@ -695,4 +695,47 @@ test.describe('SidePanel — правая панель (каталог/плей�
     expect(narrow.drawer!.w, JSON.stringify(narrow)).toBe(280);
     expect(Math.abs(narrow.drawer!.r - narrow.vw), JSON.stringify(narrow)).toBeLessThanOrEqual(1);
   });
+
+  test('мобилка 390px: свайп влево закрывает панель, открытую сразу при жёсткой загрузке', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      window.sessionStorage.setItem('whg-filters-open', '1');
+    });
+    await page.goto('/shop', { waitUntil: 'networkidle' });
+    const panel = page.locator('aside[data-side="left"]');
+    await expect(panel).toHaveAttribute('data-open', 'true');
+
+    await panel.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const startX = Math.max(40, rect.right - 30);
+      const y = rect.top + Math.min(220, rect.height / 2);
+      const dispatchTouch = (type: string, x: number, active: boolean) => {
+        const touch = new Touch({
+          identifier: 1,
+          target: el,
+          clientX: x,
+          clientY: y,
+          pageX: x,
+          pageY: y,
+        });
+        const event = new TouchEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          touches: active ? [touch] : [],
+          targetTouches: active ? [touch] : [],
+          changedTouches: [touch],
+        });
+        el.dispatchEvent(event);
+      };
+      dispatchTouch('touchstart', startX, true);
+      dispatchTouch('touchmove', startX - 40, true);
+      dispatchTouch('touchmove', startX - 120, true);
+      dispatchTouch('touchmove', startX - 180, true);
+      dispatchTouch('touchend', startX - 180, false);
+    });
+
+    await expect(panel).toHaveAttribute('data-open', 'false');
+  });
 });

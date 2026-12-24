@@ -13,6 +13,7 @@ import { useEffect, type RefObject } from 'react';
  */
 export function useSwipeClose({
   open,
+  mounted,
   side,
   width,
   close,
@@ -20,6 +21,7 @@ export function useSwipeClose({
   sheetRef,
 }: {
   readonly open: boolean;
+  readonly mounted: boolean;
   readonly side: 'left' | 'right';
   readonly width: string;
   readonly close: () => void;
@@ -27,7 +29,7 @@ export function useSwipeClose({
   readonly sheetRef: RefObject<HTMLDivElement | null>;
 }): void {
   useEffect(() => {
-    if (!open) return;
+    if (!open || !mounted) return;
     const panel = panelRef.current;
     if (!panel) return;
 
@@ -137,5 +139,5 @@ export function useSwipeClose({
         document.body.style.setProperty(cssKey, width);
       }
     };
-  }, [open, side, width, close, panelRef, sheetRef]);
+  }, [open, mounted, side, width, close, panelRef, sheetRef]);
 }

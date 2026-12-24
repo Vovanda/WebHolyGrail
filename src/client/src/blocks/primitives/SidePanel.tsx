@@ -110,12 +110,19 @@ export function SidePanel({
   const panelRef = useRef<HTMLElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
 
-  const { top, followTrigger } = usePanelTop({ open, alignTop, minTop, triggerRef, panelRef });
+  const { top, followTrigger } = usePanelTop({
+    open,
+    mounted,
+    alignTop,
+    minTop,
+    triggerRef,
+    panelRef,
+  });
   usePanelBodyState({ open, side, width });
   useOutsideClose({ open, keepOpenOnDesktop, setOpen, panelRef, triggerRef });
   useEscapeClose({ open, close });
   usePanelYield({ open, side, close });
-  useSwipeClose({ open, side, width, close, panelRef, sheetRef });
+  useSwipeClose({ open, mounted, side, width, close, panelRef, sheetRef });
 
   const toggle = useCallback(() => {
     followTrigger();

@@ -18,12 +18,14 @@ const MIN_VISIBLE_CARDS = 3;
  */
 export function usePanelTop({
   open,
+  mounted,
   alignTop,
   minTop,
   triggerRef,
   panelRef,
 }: {
   readonly open: boolean;
+  readonly mounted: boolean;
   readonly alignTop: 'screen' | 'trigger';
   readonly minTop: number;
   readonly triggerRef: RefObject<HTMLSpanElement | null>;
@@ -63,7 +65,7 @@ export function usePanelTop({
   }, [alignTop, minTop, triggerRef, panelRef]);
 
   useEffect(() => {
-    if (!open || alignTop !== 'trigger') return;
+    if (!open || !mounted || alignTop !== 'trigger') return;
     followTrigger();
     window.addEventListener('scroll', followTrigger, { passive: true });
     window.addEventListener('resize', followTrigger);
@@ -71,7 +73,7 @@ export function usePanelTop({
       window.removeEventListener('scroll', followTrigger);
       window.removeEventListener('resize', followTrigger);
     };
-  }, [open, alignTop, followTrigger]);
+  }, [open, mounted, alignTop, followTrigger]);
 
   return { top, followTrigger };
 }
