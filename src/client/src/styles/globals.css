@@ -553,7 +553,7 @@
     }
 
     body[data-side-panel-left][data-side-panel-right][data-side-panel-right='prepaint']::after {
-      right: 0;
+      left: calc(var(--vw, 100vw) - var(--side-panel-right));
     }
   }
 
@@ -572,6 +572,71 @@
   body[data-resizing] .footer-bottom::after,
   body[data-resizing] .action-button--floating {
     transition: none;
+  }
+
+  /*
+    Окно тянут: раскладка стоит на ширине, что была до начала, и прижата к левому краю,
+    поэтому старый кадр браузера и новый совпадают и мерцать нечему. Справа виден фон
+    страницы, лишнее при сжатии обрезается (`overflow-x: clip` на корне). Когда растягивание
+    затихло, `--vw` получает реальную ширину, и `body`, центр и панели доезжают до неё
+    по переходу: граница центра и панели идёт одной линией, потому что обе движутся
+    линейно от одного состояния к другому.
+  */
+  body[data-viewport-frozen],
+  body[data-viewport-settling] {
+    width: var(--vw, 100%);
+  }
+
+  /*
+    Полоса прокрутки на время растягивания прячется: она стоит у правого края, туда же, где
+    браузер отстаёт, и мерцала бы вместе с ним. Ширина `body` заморожена, поэтому контент не сдвигается.
+  */
+  :root:has(body[data-viewport-frozen]) {
+    scrollbar-width: none;
+  }
+
+  body[data-viewport-settling] {
+    transition: width var(--panel-motion-duration) var(--panel-motion-ease);
+  }
+
+  /*
+    Справа от замороженного `body` - буферная зона. Чтобы она читалась как край листа, а не
+    как недорисованная страница, у кромки лежит мягкая тень, та же, что у панелей
+    (`--side-panel-shadow-*`), и уходит в прозрачный. Кромка едет вместе с шириной `body`,
+    поэтому `body` на это время не обрезает по оси X (обрезает корень).
+  */
+  body[data-viewport-frozen],
+  body[data-viewport-settling] {
+    overflow-x: visible;
+  }
+
+  body[data-viewport-frozen]::after,
+  body[data-viewport-settling]::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 96px;
+    pointer-events: none;
+    background: linear-gradient(
+      to right,
+      var(--side-panel-shadow-mid) 0%,
+      var(--side-panel-shadow-soft) 35%,
+      transparent 100%
+    );
+  }
+
+  body[data-viewport-settling]
+    :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host)[data-open='true'] {
+    transition:
+      transform var(--panel-motion-duration) var(--panel-motion-ease),
+      filter var(--panel-motion-duration) var(--panel-motion-ease),
+      opacity calc(var(--panel-motion-duration) * 0.7) var(--panel-motion-ease),
+      mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+      -webkit-mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+      left var(--panel-motion-duration) var(--panel-motion-ease),
+      visibility 0s;
   }
 
   .side-panel--push,
@@ -652,7 +717,11 @@
     position: fixed;
     top: 0;
     bottom: 0;
-    right: max(0px, calc(var(--side-gutter) - var(--side-panel-right)));
+    left: calc(
+      var(--vw, 100vw) - var(--side-panel-right) -
+        max(0px, calc(var(--side-gutter) - var(--side-panel-right)))
+    );
+    right: auto;
     width: var(--side-panel-right);
     z-index: 12;
     pointer-events: none;
@@ -753,8 +822,11 @@
   .side-panel--push[data-side='right'],
   .side-panel-sheet[data-side='right'],
   .side-panel-slit-host[data-side='right'] {
-    right: max(0px, calc(var(--side-gutter) - var(--side-panel-width)));
-    left: auto;
+    left: calc(
+      var(--vw, 100vw) - var(--side-panel-width) -
+        max(0px, calc(var(--side-gutter) - var(--side-panel-width)))
+    );
+    right: auto;
     transform: translateX(0);
   }
 
@@ -835,8 +907,8 @@
     .side-panel--push[data-side='right'],
     .side-panel-sheet[data-side='right'],
     .side-panel-slit-host[data-side='right'] {
-      right: 0;
-      left: auto;
+      left: calc(var(--vw, 100vw) - var(--side-panel-width));
+      right: auto;
       transform: translateX(100%);
     }
   }
@@ -859,8 +931,8 @@
     .side-panel--push[data-side='right'],
     .side-panel-sheet[data-side='right'],
     .side-panel-slit-host[data-side='right'] {
-      right: 0;
-      left: auto;
+      left: calc(var(--vw, 100vw) - var(--side-panel-width));
+      right: auto;
       transform: translateX(100%);
     }
   }
@@ -902,6 +974,80 @@
     }
   }
 
+  /*
+    Тень щели не гаснет и не растворяется маской вместе с панелью: слой лежит под центром
+    (z-18 под z-20), и край панели с тенью сам уходит под центр при закрытии и выходит
+    из-под него при открытии. Иначе тёмная щель пропадает в начале закрытия и проявляется
+    только в конце открытия.
+  */
+  .side-panel-slit-host[data-side] {
+    opacity: 1;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  /*
+    На широком окне часть панели под центром обрезана по краю центра у всех трёх слоёв:
+    в закрытом положении внутренний край на ширину панели глубже края центра, и обрезка
+    сходит в 0 тем же переходом. Панель уходит под центр и исчезает ровно на его краю,
+    и ни лист, ни хвост внешней тени не видны в скруглённом нижнем углу листа центра
+    (`rounded-b-[18px]`).
+  */
+  @media (min-width: 1301px) {
+    :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host)[data-side='left'] {
+      clip-path: inset(0 var(--side-panel-width) 0 0);
+    }
+
+    :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host)[data-side='right'] {
+      clip-path: inset(0 0 0 var(--side-panel-width));
+    }
+
+    :is(.side-panel--push, .side-panel-sheet)[data-side] {
+      transition:
+        transform var(--panel-motion-duration) var(--panel-motion-ease),
+        clip-path var(--panel-motion-duration) var(--panel-motion-ease),
+        filter var(--panel-motion-duration) var(--panel-motion-ease),
+        opacity var(--panel-motion-duration) var(--panel-motion-ease),
+        mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+        -webkit-mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+        visibility 0s linear var(--panel-motion-duration);
+    }
+
+    :is(.side-panel--push, .side-panel-sheet)[data-side][data-open='true'] {
+      transition:
+        transform var(--panel-motion-duration) var(--panel-motion-ease),
+        clip-path var(--panel-motion-duration) var(--panel-motion-ease),
+        filter var(--panel-motion-duration) var(--panel-motion-ease),
+        opacity calc(var(--panel-motion-duration) * 0.7) var(--panel-motion-ease),
+        mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+        -webkit-mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+        visibility 0s;
+    }
+
+    .side-panel-slit-host[data-side] {
+      transition:
+        transform var(--panel-motion-duration) var(--panel-motion-ease),
+        clip-path var(--panel-motion-duration) var(--panel-motion-ease),
+        visibility 0s linear var(--panel-motion-duration);
+    }
+
+    .side-panel-slit-host[data-side][data-open='true'] {
+      transition:
+        transform var(--panel-motion-duration) var(--panel-motion-ease),
+        clip-path var(--panel-motion-duration) var(--panel-motion-ease),
+        visibility 0s;
+    }
+
+    :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host)[data-side][data-open='true'] {
+      clip-path: inset(0);
+    }
+
+    body[data-resizing]
+      :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host)[data-side] {
+      transition: none;
+    }
+  }
+
   .center-side {
     position: relative;
     z-index: 20;
@@ -918,13 +1064,15 @@
     --slit-origin: left center;
   }
 
+  /* Тень не анимируется сама: едет только тот край, что её отбрасывает. В узкой щели внешняя
+     и внутренняя тени накладываются, и щель темнее сама. */
   .side-panel-slit__shadow {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 1;
+    opacity: 0.6;
     transform-origin: var(--slit-origin);
-    transform: scaleX(1);
+    transform: scaleX(0.32);
     background: linear-gradient(
       var(--slit-dir),
       var(--side-panel-shadow-strong) 0%,
@@ -932,14 +1080,6 @@
       var(--side-panel-shadow-soft) 54%,
       transparent 100%
     );
-    transition:
-      transform var(--panel-motion-duration) var(--panel-motion-ease),
-      opacity var(--panel-motion-duration) var(--panel-motion-ease);
-  }
-
-  .side-panel-slit[data-open='true'] .side-panel-slit__shadow {
-    opacity: 0.6;
-    transform: scaleX(0.32);
   }
 
   .side-panel-slit[data-edge='outer'][data-side='left'] {
@@ -954,6 +1094,35 @@
     left: auto;
     --slit-dir: to left;
     --slit-origin: right center;
+  }
+
+  /*
+    Внутреннюю тень отбрасывает край центра, поэтому она стоит на краю центра, а не едет
+    с панелью.
+  */
+
+  /*
+    На широком окне панель выходит из-под центра: её внутренний край в закрытом положении
+    на ширину панели глубже края центра (при любом поле). Слой тени сдвинут навстречу
+    панели на эту ширину тем же переходом, поэтому на каждом кадре стоит на краю центра.
+    Лишнее обрезает `overflow: hidden` хоста: тень падает только на видимую часть панели.
+  */
+  @media (min-width: 1301px) {
+    .side-panel-slit[data-edge='inner'] {
+      transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+    }
+
+    .side-panel-slit[data-edge='inner'][data-side='left'] {
+      transform: translateX(calc(-1 * var(--side-panel-width)));
+    }
+
+    .side-panel-slit[data-edge='inner'][data-side='right'] {
+      transform: translateX(var(--side-panel-width));
+    }
+
+    .side-panel-slit[data-edge='inner'][data-open='true'] {
+      transform: translateX(0);
+    }
   }
 
   .side-panel-slit[data-edge='outer'][data-side='right'] {
@@ -1058,8 +1227,8 @@
   }
 
   @media (max-width: 1300px) {
-    .side-panel-slit[data-edge='outer'],
-    .row-slit-glow[data-edge='outer'] {
+    body:not([data-panel-layout='squeeze']) .side-panel-slit[data-edge='outer'],
+    body:not([data-panel-layout='squeeze']) .row-slit-glow[data-edge='outer'] {
       display: none;
     }
   }

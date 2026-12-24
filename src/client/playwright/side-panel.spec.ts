@@ -419,8 +419,9 @@ test.describe('SidePanel — правая панель (каталог/плей�
     await expect(panel).toHaveAttribute('data-open', 'false');
   });
   /*
-    Окно тянут туда-сюда при открытой панели: центр обязан в каждый момент стоять вплотную
-    к панели - не наезжать на неё, не отставать и не доставать до края окна.
+    Окно тянут туда-сюда при открытой панели. Пока тянут, раскладка заморожена: центр и
+    панель стоят там же, где были до начала. Когда окно отпустили, центр доезжает и стоит
+    вплотную к панели - не наезжает на неё, не отстаёт и не выходит за край окна.
   */
   for (const side of ['left', 'right'] as const) {
     test(`ресайз с открытой панелью (${side}): центр вплотную к панели и в границах окна`, async ({
@@ -440,17 +441,8 @@ test.describe('SidePanel — правая панель (каталог/плей�
       }
       await page.waitForTimeout(900);
 
-      const widths = [1600, 1500, 1420, 1340, 1260, 1180, 1100, 1180, 1300, 1450, 1600];
-      for (const w of widths) {
-        await page.setViewportSize({ width: w, height: 800 });
-        // Два кадра: ResizeObserver и пересчёт раскладки успевают отработать.
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-            ),
-        );
-        const m = await page.evaluate((s) => {
+      const measure = () =>
+        page.evaluate((s) => {
           const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
           const panel = document
             .querySelector(`.side-panel--push[data-side="${s}"]`)!
@@ -462,10 +454,36 @@ test.describe('SidePanel — правая панель (каталог/плей�
             cr: Math.round(center.right),
             pl: Math.round(panel.left),
             pr: Math.round(panel.right),
-            vw: document.documentElement.clientWidth,
+            vw: document.body.clientWidth,
+            frozen: document.body.dataset.viewportFrozen === 'true',
           };
         }, side);
+
+      const widths = [1600, 1500, 1420, 1340, 1260, 1180, 1100, 1180, 1300, 1450, 1600];
+      for (const w of widths) {
+        const before = await measure();
+        await page.setViewportSize({ width: w, height: 800 });
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        const frozen = await measure();
+        if (frozen.frozen) {
+          const fnote = `ширина ${w}, заморозка: ${JSON.stringify({ before, frozen })}`;
+          expect([frozen.cl, frozen.cr, frozen.pl, frozen.pr], fnote).toEqual([
+            before.cl,
+            before.cr,
+            before.pl,
+            before.pr,
+          ]);
+        }
+        // Окно отпустили: пауза RESIZE_IDLE_MS (160) и переход доезда (520) с запасом.
+        await page.waitForTimeout(900);
+        const m = await measure();
         const note = `ширина ${w}: ${JSON.stringify(m)}`;
+        expect(m.frozen, note).toBe(false);
         expect(m.open, note).toBe('true');
         expect(m.cl, note).toBeGreaterThanOrEqual(-1);
         expect(m.cr, note).toBeLessThanOrEqual(m.vw + 1);
@@ -476,4 +494,51 @@ test.describe('SidePanel — правая панель (каталог/плей�
       }
     });
   }
+
+  /*
+    Зум (Ctrl +/-) меняет `devicePixelRatio`, а окно никто не тянет: раскладка не
+    замораживается и в первом же кадре стоит по новой ширине и по центру, без доезда.
+  */
+  test('зум: раскладка сразу встаёт по новой ширине без заморозки', async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await page.goto('/shop', { waitUntil: 'networkidle' });
+    await page
+      .getByRole('button', { name: /Все фильтры/i })
+      .first()
+      .click();
+    await page.waitForTimeout(900);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1200,
+      height: 720,
+      deviceScaleFactor: 1.25,
+      mobile: false,
+    });
+    const read = () =>
+      page.evaluate(() => {
+        const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
+        const panel = document
+          .querySelector('.side-panel--push[data-side="left"]')!
+          .getBoundingClientRect();
+        return {
+          frozen: document.body.dataset.viewportFrozen === 'true',
+          settling: document.body.dataset.viewportSettling === 'true',
+          bodyW: Math.round(document.body.getBoundingClientRect().width),
+          clientW: document.body.clientWidth,
+          cl: Math.round(center.left),
+          cr: Math.round(center.right),
+          pr: Math.round(panel.right),
+        };
+      });
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
+    const first = await read();
+    await page.waitForTimeout(900);
+    const settled = await read();
+    const note = JSON.stringify({ first, settled });
+    expect(first.frozen, note).toBe(false);
+    expect(first.settling, note).toBe(false);
+    expect(first.bodyW, note).toBe(first.clientW);
+    expect(first.cl, note).toBe(first.pr);
+    expect([first.cl, first.cr], note).toEqual([settled.cl, settled.cr]);
+  });
 });

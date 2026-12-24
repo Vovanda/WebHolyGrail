@@ -30,19 +30,23 @@ export function syncPanelLayout(): void {
   const right = openWidth('right');
   if (left === 0 && right === 0) return;
   const viewport = document.documentElement.clientWidth;
-  const fits = viewport >= DESKTOP_MIN_PX && viewport - left - right >= CENTER_MIN_PX;
-  const mode: LayoutMode = fits ? 'squeeze' : 'overlay';
-  document.body.dataset['panelLayout'] = mode;
+  const fitsWith = (width: number): boolean =>
+    viewport >= DESKTOP_MIN_PX && viewport - width >= CENTER_MIN_PX;
   /*
-    В режиме телефона панель одна: она отодвигает страницу целиком, и вторая рядом не
-    помещается. Уступает та, что открыта раньше.
+    Обе панели не помещаются: уступает та, что открыта раньше. Режим сразу выбирается по
+    остающейся панели, иначе на пару кадров включился бы `overlay` и страница дёрнулась бы.
   */
-  if (mode === 'overlay' && left > 0 && right > 0) {
-    const last = document.body.dataset['panelLast'] === 'left' ? 'left' : 'right';
-    window.dispatchEvent(
-      new CustomEvent(YIELD_EVENT, { detail: last === 'left' ? 'right' : 'left' }),
-    );
-  }
+  const bothOpen = left > 0 && right > 0;
+  const yielding: 'left' | 'right' | null =
+    bothOpen && !fitsWith(left + right)
+      ? document.body.dataset['panelLast'] === 'left'
+        ? 'right'
+        : 'left'
+      : null;
+  const occupied = yielding === 'left' ? right : yielding === 'right' ? left : left + right;
+  const mode: LayoutMode = fitsWith(occupied) ? 'squeeze' : 'overlay';
+  document.body.dataset['panelLayout'] = mode;
+  if (yielding) window.dispatchEvent(new CustomEvent(YIELD_EVENT, { detail: yielding }));
 }
 
 /** Панели стоят рядом с содержимым (ПК), клик мимо их не закрывает. */
