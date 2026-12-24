@@ -1,5 +1,6 @@
 import type { BlockNode } from './blocks';
 import type { MediaRef } from './media';
+import type { PageNavigationOverrides } from './navigation';
 
 /**
  * SEO-метаданные страницы. Прикрепляются к каждой `Page`.
@@ -39,6 +40,8 @@ export interface PageDoc {
   readonly blocks: readonly BlockNode[];
   /** SEO-метаданные. */
   readonly seo?: PageSeo;
+  /** Переопределение слотов навигации на уровне страницы. */
+  readonly navigation?: PageNavigationOverrides | undefined;
   /** Опубликована ли страница (Payload draft/published). */
   readonly published: boolean;
   /** ISO дата последнего обновления контента. */

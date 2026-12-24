@@ -2,6 +2,7 @@ import type { MediaRef } from './media';
 import type { LinkRef } from './blocks';
 import type { ThemeConfig } from './theme';
 import type { SiteLayoutConfig } from './layout';
+import type { ResolvedSiteNavigation, SiteNavigationSettings } from './navigation';
 import { isModuleEnabled } from './modules';
 import { CATALOG_HREF, shopSettings, type ShopSettingsInput } from './shop';
 
@@ -48,6 +49,10 @@ export interface SiteSettings {
   readonly mainNav: readonly NavItem[];
   /** Дополнительная навигация в footer (если отличается от main). */
   readonly footerNav?: readonly NavItem[];
+  /** Назначение меню из коллекции `Menus` по слотам (расширение поверх legacy mainNav/footerNav). */
+  readonly navigationSlots?: SiteNavigationSettings | undefined;
+  /** Вычисленные слоты навигации для текущего маршрута (подмешивается сервером при отрисовке). */
+  readonly navigation?: ResolvedSiteNavigation | undefined;
   /** Соцсети для footer. */
   readonly social?: readonly SocialLink[];
   /** Конфигурация темы (light/dark/auto + user-toggle). */

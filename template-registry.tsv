@@ -48,6 +48,8 @@ mirror	contracts/src/modules.test.ts
 mirror	contracts/src/modules.ts
 mirror	contracts/src/money.test.ts
 mirror	contracts/src/money.ts
+mirror	contracts/src/navigation.test.ts
+mirror	contracts/src/navigation.ts
 mirror	contracts/src/notices.ts
 mirror	contracts/src/pages.ts
 mirror	contracts/src/phone.test.ts
@@ -137,6 +139,7 @@ overlay	docs/whg/44-catalog-search.md
 overlay	docs/whg/45-data-location.md
 overlay	docs/whg/46-admin-ui.md
 overlay	docs/whg/47-forms-records.md
+overlay	docs/whg/48-navigation.md
 overlay	docs/whg/55-faq.md
 mirror	pnpm-workspace.yaml
 mirror	scripts/bootstrap-site-on-vps.sh
@@ -156,6 +159,7 @@ mirror	src/client/Dockerfile
 mirror	src/client/next.config.ts
 mirror	src/client/playwright.config.ts
 mirror	src/client/playwright/lightbox-gallery.spec.ts
+mirror	src/client/playwright/navigation.spec.ts
 mirror	src/client/playwright/side-panel.spec.ts
 mirror	src/client/playwright/smoke.spec.ts
 mirror	src/client/playwright/solo-playback.spec.ts
@@ -218,6 +222,8 @@ mirror	src/client/src/blocks/layout/CookieConsentBanner.tsx
 mirror	src/client/src/blocks/layout/Footer.test.tsx
 mirror	src/client/src/blocks/layout/Footer.tsx
 mirror	src/client/src/blocks/layout/Header.tsx
+mirror	src/client/src/blocks/layout/HeaderNav.test.tsx
+mirror	src/client/src/blocks/layout/HeaderNav.tsx
 mirror	src/client/src/blocks/layout/NavDrawer.tsx
 mirror	src/client/src/blocks/layout/ThemeToggle.tsx
 mirror	src/client/src/blocks/primitives/AchievementBanner.tsx
@@ -372,6 +378,8 @@ mirror	src/client/src/blocks/primitives/SidePanel/useViewportSync.test.ts
 mirror	src/client/src/blocks/primitives/SidePanel/useViewportSync.ts
 mirror	src/client/src/blocks/primitives/SidePanel/ViewportSync.tsx
 mirror	src/client/src/blocks/primitives/SidePanelBootstrap.tsx
+mirror	src/client/src/blocks/primitives/SideTreePanel.test.tsx
+mirror	src/client/src/blocks/primitives/SideTreePanel.tsx
 mirror	src/client/src/blocks/primitives/SocialIcon.tsx
 mirror	src/client/src/blocks/primitives/StackTransparency.tsx
 mirror	src/client/src/blocks/primitives/Tilt.tsx
@@ -727,6 +735,8 @@ overlay	src/cms/migrations/20261222_073923_engine_notices.json
 overlay	src/cms/migrations/20261222_073923_engine_notices.ts
 overlay	src/cms/migrations/20261224_012032_channel_title.json
 overlay	src/cms/migrations/20261224_012032_channel_title.ts
+overlay	src/cms/migrations/20261224_205525_menus_and_navigation_slots.json
+overlay	src/cms/migrations/20261224_205525_menus_and_navigation_slots.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
@@ -847,6 +857,7 @@ mirror	src/cms/src/collections/MediaAccessCodes.ts
 mirror	src/cms/src/collections/MediaAccesses.ts
 mirror	src/cms/src/collections/MediaAccessLinks.ts
 mirror	src/cms/src/collections/MediaAccessRights.ts
+mirror	src/cms/src/collections/Menus.ts
 mirror	src/cms/src/collections/money-field.ts
 mirror	src/cms/src/collections/Offers.ts
 mirror	src/cms/src/collections/Orders.ts
@@ -889,6 +900,7 @@ mirror	src/cms/src/editor/toolbar-icon.ts
 mirror	src/cms/src/editor/upload-glyph.tsx
 mirror	src/cms/src/endpoints/block-parts.ts
 mirror	src/cms/src/endpoints/engine.ts
+mirror	src/cms/src/endpoints/navigation.ts
 mirror	src/cms/src/endpoints/shop.ts
 mirror	src/cms/src/endpoints/toggles.ts
 mirror	src/cms/src/endpoints/video.ts
@@ -953,6 +965,13 @@ mirror	src/cms/src/lib/modules/blocks.ts
 mirror	src/cms/src/lib/modules/collection.ts
 mirror	src/cms/src/lib/modules/enabled.ts
 mirror	src/cms/src/lib/modules/endpoint.ts
+mirror	src/cms/src/lib/navigation/providers.test.ts
+mirror	src/cms/src/lib/navigation/providers.ts
+mirror	src/cms/src/lib/navigation/public-collections.test.ts
+mirror	src/cms/src/lib/navigation/public-collections.ts
+mirror	src/cms/src/lib/navigation/resolve.test.ts
+mirror	src/cms/src/lib/navigation/resolve.ts
+mirror	src/cms/src/lib/navigation/types.ts
 mirror	src/cms/src/lib/pdf-preview.ts
 mirror	src/cms/src/lib/preview.test.ts
 mirror	src/cms/src/lib/preview.ts

@@ -94,6 +94,7 @@ import * as migration_20261222_072644_rkn_status_fields from './20261222_072644_
 import * as migration_20261222_073546_analytics_counters from './20261222_073546_analytics_counters';
 import * as migration_20261222_073923_engine_notices from './20261222_073923_engine_notices';
 import * as migration_20261224_012032_channel_title from './20261224_012032_channel_title';
+import * as migration_20261224_205525_menus_and_navigation_slots from './20261224_205525_menus_and_navigation_slots';
 
 export const migrations = [
   {
@@ -575,5 +576,10 @@ export const migrations = [
     up: migration_20261224_012032_channel_title.up,
     down: migration_20261224_012032_channel_title.down,
     name: '20261224_012032_channel_title',
+  },
+  {
+    up: migration_20261224_205525_menus_and_navigation_slots.up,
+    down: migration_20261224_205525_menus_and_navigation_slots.down,
+    name: '20261224_205525_menus_and_navigation_slots',
   },
 ];

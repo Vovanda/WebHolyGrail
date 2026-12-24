@@ -14,6 +14,7 @@ import { FormSubmissions } from './FormSubmissions';
 import { CatalogSections } from './CatalogSections';
 import { Invoices } from './Invoices';
 import { Media } from './Media';
+import { Menus } from './Menus';
 import { Offers } from './Offers';
 import { SearchMisses } from './SearchMisses';
 import { Orders } from './Orders';
@@ -51,6 +52,7 @@ import { Users } from './Users';
 export const engineCollections = [
   // Содержимое - то, из чего состоит сайт.
   Pages,
+  Menus,
   ReusableBlocks,
   FaqGroups,
   // Медиа: сами файлы и наборы видео.

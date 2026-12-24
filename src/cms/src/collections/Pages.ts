@@ -94,6 +94,77 @@ export const Pages: CollectionConfig = {
         },
       ],
     },
+    {
+      name: 'navigation',
+      label: 'Меню на странице',
+      type: 'group',
+      admin: {
+        description:
+          'Переопределение глобальных слотов меню только для этой страницы (или скрытие слота на лендинге).',
+      },
+      fields: [
+        {
+          name: 'headerMode',
+          label: 'Шапка',
+          type: 'select',
+          defaultValue: 'inherit',
+          options: [
+            { label: 'Как на сайте', value: 'inherit' },
+            { label: 'Своё меню', value: 'custom' },
+            { label: 'Скрыть', value: 'hide' },
+          ],
+        },
+        {
+          name: 'headerMenu',
+          label: 'Меню шапки для страницы',
+          type: 'relationship',
+          relationTo: 'menus',
+          admin: {
+            condition: (_, siblingData) => siblingData?.['headerMode'] === 'custom',
+          },
+        },
+        {
+          name: 'drawerMode',
+          label: 'Боковое меню',
+          type: 'select',
+          defaultValue: 'inherit',
+          options: [
+            { label: 'Как на сайте', value: 'inherit' },
+            { label: 'Своё меню', value: 'custom' },
+            { label: 'Скрыть', value: 'hide' },
+          ],
+        },
+        {
+          name: 'drawerMenu',
+          label: 'Боковое меню для страницы',
+          type: 'relationship',
+          relationTo: 'menus',
+          admin: {
+            condition: (_, siblingData) => siblingData?.['drawerMode'] === 'custom',
+          },
+        },
+        {
+          name: 'footerMode',
+          label: 'Подвал',
+          type: 'select',
+          defaultValue: 'inherit',
+          options: [
+            { label: 'Как на сайте', value: 'inherit' },
+            { label: 'Своё меню', value: 'custom' },
+            { label: 'Скрыть', value: 'hide' },
+          ],
+        },
+        {
+          name: 'footerMenu',
+          label: 'Меню подвала для страницы',
+          type: 'relationship',
+          relationTo: 'menus',
+          admin: {
+            condition: (_, siblingData) => siblingData?.['footerMode'] === 'custom',
+          },
+        },
+      ],
+    },
   ],
   access: {
     read: ({ req: { user } }) => {

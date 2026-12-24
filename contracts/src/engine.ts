@@ -48,6 +48,7 @@ export type { PageDoc, PageSeo } from './pages';
 
 export type {
   SiteSettings,
+  NavItem,
   FooterSettings,
   FooterCreditItem,
   AnalyticsSettings,
@@ -67,6 +68,33 @@ export {
   INSTANCE_PING_KEY,
   siteNav,
 } from './globals';
+
+export type {
+  MenuCollectionSourceConfig,
+  MenuDoc,
+  MenuItemDoc,
+  NavNode,
+  NavSitemapMeta,
+  NavigationSlotName,
+  PageNavigationOverrides,
+  PageSlotMode,
+  ResolvedSiteNavigation,
+  ResolvedSlot,
+  SiteNavigationSettings,
+  SitemapEntry,
+} from './navigation';
+export {
+  MAX_NAV_DEPTH,
+  buildParentTree,
+  collectSitemapEntries,
+  findActiveTrail,
+  isIndexableSitemapHref,
+  isSafeNavHref,
+  legacyNavToNodes,
+  pageSlugFromPath,
+  renderHrefTemplate,
+  resolveNavSlot,
+} from './navigation';
 
 export type { ThemeConfig, ThemeName } from './theme';
 

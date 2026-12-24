@@ -150,6 +150,35 @@ export const SiteSettings: GlobalConfig = {
               ],
             },
             {
+              name: 'navigationSlots',
+              label: 'Назначение меню по слотам',
+              type: 'group',
+              admin: {
+                description:
+                  'Новые меню из коллекции «Меню». Если слот не задан — используется legacy mainNav / footerNav выше.',
+              },
+              fields: [
+                {
+                  name: 'headerMenu',
+                  label: 'Меню в шапке',
+                  type: 'relationship',
+                  relationTo: 'menus',
+                },
+                {
+                  name: 'drawerMenu',
+                  label: 'Меню в боковой панели',
+                  type: 'relationship',
+                  relationTo: 'menus',
+                },
+                {
+                  name: 'footerMenu',
+                  label: 'Меню в подвале',
+                  type: 'relationship',
+                  relationTo: 'menus',
+                },
+              ],
+            },
+            {
               name: 'social',
               label: 'Соцсети',
               type: 'array',

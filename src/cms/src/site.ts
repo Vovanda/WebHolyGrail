@@ -1,6 +1,7 @@
 import type { CollectionConfig, Endpoint, GlobalConfig } from 'payload';
 
 import { videoDemoCodeEndpoint } from './endpoints/domain/whg/demo-code';
+import type { SiteNavigationProvider } from './lib/navigation/types';
 
 /**
  * Точка сборки CMS. Принадлежит сайту.
@@ -26,6 +27,8 @@ export const site: {
   endpoints: Endpoint[];
   /** Адреса помимо основного домена, с которых сайт открывают. */
   origins?: string[];
+  /** Дополнительные источники навигации и sitemap для доменных коллекций сайта. */
+  navigationProviders?: SiteNavigationProvider[];
   // Задание описывается конфигом Payload, тип которого зависит от набора задач
   // сайта; проверять его здесь нечего - список просто передаётся дальше.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- тип задания задан набором сайта

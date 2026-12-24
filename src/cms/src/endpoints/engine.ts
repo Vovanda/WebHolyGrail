@@ -1,4 +1,5 @@
 import { blockPartsEndpoint } from './block-parts';
+import { navigationSitemapEndpoint, navigationSlotsEndpoint } from './navigation';
 import { withModuleEndpoints } from '../lib/modules/endpoint';
 import { shopEndpoints } from './shop';
 import { togglesEndpoint } from './toggles';
@@ -33,6 +34,8 @@ import {
  */
 export const engineEndpoints = [
   blockPartsEndpoint,
+  navigationSlotsEndpoint,
+  navigationSitemapEndpoint,
   togglesEndpoint,
   videoTokenEndpoint,
   videoRedeemEndpoint,
