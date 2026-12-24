@@ -93,22 +93,29 @@ export function Header({
         </Link>
 
         {/* Nav — center, desktop only */}
-        <nav className="hidden lg:flex flex-1 items-center justify-center gap-7 text-sm">
-          {nav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              target={item.external ? '_blank' : undefined}
-              rel={item.external ? 'noopener noreferrer' : undefined}
-              className="text-muted hover:text-ink transition-colors whitespace-nowrap"
-            >
-              {item.label}
-            </Link>
-          ))}
+        {/*
+          Меню занимает остаток полосы и не вылезает за неё: когда боковая панель ужала
+          среднюю секцию, лишние пункты обрезаются, а не ложатся поверх панели. Пока места
+          хватает, ряд стоит по центру (mx-auto схлопывается, когда ряд шире полосы).
+        */}
+        <nav className="hidden lg:block min-w-0 flex-1 overflow-hidden text-sm">
+          <div className="mx-auto flex w-max items-center gap-7">
+            {nav.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                target={item.external ? '_blank' : undefined}
+                rel={item.external ? 'noopener noreferrer' : undefined}
+                className="text-muted hover:text-ink transition-colors whitespace-nowrap"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </nav>
 
         {/* Right — GitHub · заказы · корзина · ThemeToggle · CTA */}
-        <div className="ml-auto lg:ml-0 flex items-center gap-1 md:gap-2">
+        <div className="ml-auto lg:ml-0 flex shrink-0 items-center gap-1 md:gap-2">
           {githubUrl && (
             <a
               href={githubUrl}
