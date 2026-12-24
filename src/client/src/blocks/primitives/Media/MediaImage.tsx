@@ -171,11 +171,11 @@ export function MediaImage({
       {...(zoom
         ? {
             'data-zoom': laneSet,
-            ...(file ? { 'data-zoom-full': zoomVideo?.src ?? file } : {}),
+            ...((play.src ?? file) ? { 'data-zoom-full': play.src ?? file } : {}),
             // Тип файла: лента по нему отличает запись от снимка и играет её.
             // Запись с переопределением: кадр стоит на странице, а играет mp4.
-            ...((zoomVideo?.mimeType ?? doc.mimeType)
-              ? { 'data-zoom-mime': zoomVideo?.mimeType ?? doc.mimeType }
+            ...((play.mimeType ?? doc.mimeType)
+              ? { 'data-zoom-mime': play.mimeType ?? doc.mimeType }
               : {}),
             // Внешний ролик: лента открывает iframe-плеер вместо кадра.
             ...(play.embedUrl ? { 'data-zoom-embed': play.embedUrl } : {}),

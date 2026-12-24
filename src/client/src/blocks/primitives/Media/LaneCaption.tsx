@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+
 import type { Shot } from './types';
 
 /**
@@ -23,7 +25,14 @@ const LONG = 90;
  * развёрнутый текст закрывает нижнюю треть снимка. Собрано на `details`,
  * без своего кода в браузере.
  */
-export function LaneCaption({ shot }: { readonly shot: Shot }) {
+export function LaneCaption({
+  shot,
+  hasFileButton = true,
+}: {
+  readonly shot: Shot;
+  /** Показывается ли кнопка файла в правом нижнем углу. */
+  readonly hasFileButton?: boolean;
+}) {
   const note = shot.note || (shot.alt !== shot.title ? shot.alt : '');
   if (!shot.title && !note) return null;
 
@@ -32,10 +41,13 @@ export function LaneCaption({ shot }: { readonly shot: Shot }) {
   return (
     <figcaption
       data-part="lane-caption"
-      // Кнопка файла стоит в правом нижнем углу. На широком
-      // экране подписи хватает места справа от неё, на узком подпись встаёт
-      // над кнопкой - иначе кнопка ложится на «ещё» и забирает касание.
-      className="pointer-events-auto mx-auto w-full max-w-[64ch] px-6 pb-16 md:pb-5 md:pr-32 text-on-media"
+      // Кнопка файла стоит в правом нижнем углу. Когда она есть, на широком
+      // экране оставляем справа место под неё, а на узком поднимаем подпись над
+      // кнопкой - иначе кнопка ложится на «ещё» и забирает касание.
+      className={cn(
+        'pointer-events-auto mx-auto w-full max-w-[64ch] px-6 text-on-media',
+        hasFileButton ? 'pb-16 md:pb-5 md:pr-32' : 'pb-5',
+      )}
     >
       {shot.title && <div className="text-base font-medium">{shot.title}</div>}
       {note &&

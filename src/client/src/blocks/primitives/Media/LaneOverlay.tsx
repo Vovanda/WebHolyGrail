@@ -27,6 +27,7 @@ import type { Shot } from './types';
 export function LaneOverlay({
   shot,
   closing = false,
+  isPlayer = false,
 }: {
   readonly shot: Shot;
   /**
@@ -37,22 +38,27 @@ export function LaneOverlay({
    * признака слой снимался мгновенно, и текст пропадал раньше кадра, рывком.
    */
   readonly closing?: boolean;
+  /** Активный слайд - плеер: подпись прижимается к низу экрана, мимо его контролов. */
+  readonly isPlayer?: boolean;
 }) {
+  const showFileButton = Boolean(shot.file) && !shot.embedUrl && !shot.stream;
+
   return (
     <div
       data-part="lane-caption-layer"
       /*
         Слой растёт вверх от нижней границы полотна, а не начинается под ней:
         когда полотно занимает экран целиком - на телефоне и при приближении, -
-        привязка сверху уводила текст за нижний край.
+        привязка сверху уводила текст за нижний край. Для плееров слой всегда
+        прижат к нижнему краю окна, чтобы подпись не ложилась поверх контролов.
       */
       className={cn(
         'pointer-events-none fixed inset-x-0 z-[10000] transition-opacity duration-200',
-        'bottom-[calc(100dvh-var(--lane-frame-bottom,100dvh))]',
+        isPlayer ? 'bottom-0' : 'bottom-[calc(100dvh-var(--lane-frame-bottom,100dvh))]',
         closing && 'opacity-0',
       )}
     >
-      <LaneCaption shot={shot} />
+      <LaneCaption shot={shot} hasFileButton={showFileButton} />
       {/*
         Кнопка открывает самый крупный файл в отдельной вкладке. Стоит в нижнем
         углу: верх занят счётчиком и кнопками, низ по центру - подписью.
@@ -61,9 +67,10 @@ export function LaneOverlay({
         целиком, и тянуть его всем без спроса незачем.
 
         Подписана разрешением файла, а не словом «оригинал»: у файла, с которого
-        убрали исходник ради места, самым крупным служит копия.
+        убрали исходник ради места, самым крупным служит копия. Для iframe и HLS
+        кнопка скрыта: вместо видео она открывала бы постер `.webp`.
       */}
-      {shot.file && (
+      {showFileButton && (
         <a
           href={shot.file}
           target="_blank"

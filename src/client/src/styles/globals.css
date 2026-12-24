@@ -1823,6 +1823,13 @@
  * в разметке - не крупнее натурального размера, - а стиль из разметки главнее
  * любого правила таблицы. Предел мешает: мелкий снимок оставался посреди
  * полотна, и стрелки оказывались в пустоте вдалеке от него. */
+/* Лайтбокс перекрывает окно целиком: NoScroll вешает yarl__no_scroll на body,
+ * поэтому снимаем резерв scrollbar-gutter на html через :has(), иначе справа
+ * остаётся 15px белая полоса и рамка сдвигается на 7.5px. */
+html:has(body.yarl__no_scroll) {
+  scrollbar-gutter: auto;
+}
+
 .lane .yarl__slide_image {
   width: var(--lane-frame-width, 100%) !important;
   height: auto !important;
@@ -1845,6 +1852,20 @@
   max-height: 100%;
   position: relative;
   flex: none;
+}
+
+.lane--player .yarl__slide {
+  box-sizing: border-box;
+  padding-bottom: var(--lane-player-caption-reserve, 0px);
+}
+
+.lane--player .lane-embed-frame {
+  --lane-embed-h: max(
+    0px,
+    calc(var(--lane-frame-height, 100vh) - var(--lane-player-caption-reserve, 0px))
+  );
+  width: min(var(--lane-frame-width, 100%), calc(var(--lane-embed-h) * var(--lane-ratio)));
+  max-height: var(--lane-embed-h);
 }
 
 .lane .lane-embed-media {

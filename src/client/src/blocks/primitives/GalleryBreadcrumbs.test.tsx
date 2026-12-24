@@ -86,4 +86,56 @@ describe('Gallery & Breadcrumbs alignment (BUG-03, BUG-07, BUG-09)', () => {
     expect(withRecording.match(/data-part="gallery-play"/g)).toHaveLength(1);
     expect(withRecording).not.toContain('Запись');
   });
+
+  it('запись в карусели занимает всю ширину и не сплющивает play-иконку', () => {
+    const recording: MediaRef = {
+      id: 2,
+      url: '/media/sample.mp4',
+      mimeType: 'video/mp4',
+      width: 1280,
+      height: 720,
+      preview: { ...MEDIA, blurData: 'data:image/webp;base64,AAA' } as MediaRef,
+    };
+    const html = renderToStaticMarkup(
+      <Gallery
+        node={
+          {
+            blockType: 'gallery',
+            id: 'g3',
+            data: { heading: 'Карусель с видео', view: 'carousel', files: [MEDIA, recording] },
+          } as never
+        }
+      />,
+    );
+    expect(html).toContain('class="relative block min-h-0 flex-1 w-full"');
+    expect(html).toContain('object-contain');
+    expect(html).toContain('h-14 w-14 shrink-0');
+    expect(html).toContain('data-zoom-full="/media/sample.mp4"');
+    expect(html).toContain('data-zoom-mime="video/mp4"');
+  });
+
+  it('fallback-запись без preview (только previewUrl) в карусели сохраняет object-contain', () => {
+    const fallbackRecording: MediaRef = {
+      id: 3,
+      url: '/media/fallback.mp4',
+      mimeType: 'video/mp4',
+      width: 1280,
+      height: 720,
+      previewUrl: '/media/fallback-poster.webp',
+    };
+    const html = renderToStaticMarkup(
+      <Gallery
+        node={
+          {
+            blockType: 'gallery',
+            id: 'g4',
+            data: { view: 'carousel', files: [fallbackRecording] },
+          } as never
+        }
+      />,
+    );
+    expect(html).toContain('src="/media/fallback-poster.webp"');
+    expect(html).toContain('object-contain');
+    expect(html).toContain('h-full w-full');
+  });
 });

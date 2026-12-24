@@ -155,6 +155,7 @@ mirror	scripts/zones.mjs
 mirror	src/client/Dockerfile
 mirror	src/client/next.config.ts
 mirror	src/client/playwright.config.ts
+mirror	src/client/playwright/lightbox-gallery.spec.ts
 mirror	src/client/playwright/side-panel.spec.ts
 mirror	src/client/playwright/smoke.spec.ts
 mirror	src/client/playwright/solo-playback.spec.ts
@@ -281,6 +282,7 @@ mirror	src/client/src/blocks/primitives/Media/lane-shots.ts
 mirror	src/client/src/blocks/primitives/Media/lane-slides.test.ts
 mirror	src/client/src/blocks/primitives/Media/lane-slides.ts
 mirror	src/client/src/blocks/primitives/Media/LaneCaption.tsx
+mirror	src/client/src/blocks/primitives/Media/LaneOverlay.test.tsx
 mirror	src/client/src/blocks/primitives/Media/LaneOverlay.tsx
 mirror	src/client/src/blocks/primitives/Media/MediaImage.test.tsx
 mirror	src/client/src/blocks/primitives/Media/MediaImage.tsx

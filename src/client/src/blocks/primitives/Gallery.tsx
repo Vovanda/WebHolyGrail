@@ -5,6 +5,7 @@ import { CarouselDeck, CarouselItem } from '@/blocks/arrangements/Carousel/Carou
 import { MediaImage } from '@/blocks/primitives/Media';
 import { galleryFrames, isRecording, type GalleryFrame } from '@/lib/gallery';
 import { singleFrameAspect, type FrameAspect } from '@/lib/media';
+import { cn } from '@/lib/utils';
 
 /**
  * Галерея: набор снимков одним из трёх видов.
@@ -56,7 +57,16 @@ export function Gallery({
     своим кадром из видео и меткой поверх - по ней видно, что это запись,
     а не снимок.
   */
-  const still = (item: GalleryFrame, place: string, className?: string, aspect?: FrameAspect) => {
+  const still = (
+    item: GalleryFrame,
+    place: string,
+    opts?: {
+      readonly wrapperClassName?: string | undefined;
+      readonly mediaClassName?: string | undefined;
+      readonly fit?: 'cover' | 'contain' | undefined;
+      readonly aspect?: FrameAspect | undefined;
+    },
+  ) => {
     const doc = item.file;
     const shot = doc.preview && typeof doc.preview === 'object' ? doc.preview : null;
     // Запись в лайтбоксе играет, а не листается как снимок: кубику говорим,
@@ -72,7 +82,7 @@ export function Gallery({
         }
       : undefined;
     return (
-      <span className="relative block h-full">
+      <span className={cn('relative block', opts?.wrapperClassName)}>
         {/*
           Кадр записи показывается тем же кубиком, что и снимок: он такой же
           файл медиатеки со своими ступенями. Документ приходит рядом с записью,
@@ -82,8 +92,9 @@ export function Gallery({
           <MediaImage
             media={shot}
             place={place}
-            aspect={aspect}
-            className={className ?? 'w-full'}
+            {...(opts?.fit ? { fit: opts.fit } : {})}
+            {...(opts?.aspect ? { aspect: opts.aspect } : {})}
+            className={opts?.mediaClassName ?? 'w-full'}
             alt={item.caption ?? doc.alt ?? ''}
             {...(video ? { zoomPlay: video } : { zoom: false })}
           />
@@ -93,7 +104,11 @@ export function Gallery({
             src={doc.previewUrl ?? ''}
             alt={item.caption ?? doc.alt ?? ''}
             loading="lazy"
-            className={className ?? 'w-full'}
+            className={cn(
+              opts?.fit === 'contain' && 'object-contain',
+              opts?.fit === 'cover' && 'object-cover',
+              opts?.mediaClassName ?? 'w-full',
+            )}
           />
         )}
         {video && (
@@ -113,17 +128,30 @@ export function Gallery({
     Одиночный кадр ряда: снимок или запись, подпись под ним. Форма места
     задаётся только там, где кадр стоит один в строке, - в виде «подряд».
   */
-  const frame = (item: GalleryFrame, place: string, className?: string, aspect?: FrameAspect) => (
+  const frame = (
+    item: GalleryFrame,
+    place: string,
+    opts?: {
+      readonly wrapperClassName?: string | undefined;
+      readonly mediaClassName?: string | undefined;
+      readonly aspect?: FrameAspect | undefined;
+    },
+  ) => (
     <figure className="m-0 flex h-full min-h-0 w-full flex-col items-center justify-center">
       {isRecording(item) ? (
-        still(item, place, className, aspect)
+        still(item, place, {
+          wrapperClassName: opts?.wrapperClassName,
+          mediaClassName: opts?.mediaClassName,
+          fit: 'contain',
+          aspect: opts?.aspect,
+        })
       ) : (
         <MediaImage
           media={item.file}
           place={place}
           fit="contain"
-          aspect={aspect}
-          {...(className ? { className } : {})}
+          {...(opts?.aspect ? { aspect: opts.aspect } : {})}
+          {...(opts?.mediaClassName ? { className: opts.mediaClassName } : {})}
           {...(item.caption ? { alt: item.caption } : {})}
         />
       )}
@@ -148,7 +176,11 @@ export function Gallery({
               {isRecording(item) ? (
                 /* Запись заполняет ячейку так же, как снимок: иначе кадр остаётся ниже ячейки,
                    треугольник стоит по центру ячейки без кадра, а подпись отрывается вниз. */
-                still(item, PLACE.tiles, 'h-full w-full')
+                still(item, PLACE.tiles, {
+                  wrapperClassName: 'h-full w-full',
+                  mediaClassName: 'h-full w-full',
+                  fit: 'cover',
+                })
               ) : (
                 <MediaImage
                   media={item.file}
@@ -181,7 +213,14 @@ export function Gallery({
         <CarouselDeck mode="single" arrows dots gap="md" aspect="16 / 9" label={data.heading}>
           {items.map((item, index) => (
             <CarouselItem key={index} width="full">
-              {frame(item, PLACE.carousel, 'min-h-0 flex-1 w-full object-contain')}
+              {isRecording(item)
+                ? frame(item, PLACE.carousel, {
+                    wrapperClassName: 'min-h-0 flex-1 w-full',
+                    mediaClassName: 'h-full w-full',
+                  })
+                : frame(item, PLACE.carousel, {
+                    mediaClassName: 'min-h-0 flex-1 w-full object-contain',
+                  })}
             </CarouselItem>
           ))}
         </CarouselDeck>
@@ -197,7 +236,11 @@ export function Gallery({
           {items.map((item, index) => (
             // Кадр один в строке и стоит по центру - подпись под ним тоже.
             <div key={index} className="w-full max-w-[52rem] [&_figcaption]:text-center">
-              {frame(item, PLACE.list, 'media-single rounded-lg', singleFrameAspect(item.file))}
+              {frame(item, PLACE.list, {
+                wrapperClassName: 'w-full',
+                mediaClassName: 'media-single rounded-lg',
+                aspect: singleFrameAspect(item.file),
+              })}
             </div>
           ))}
         </div>
@@ -231,7 +274,7 @@ export function Gallery({
  */
 function PlayIcon() {
   return (
-    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 shadow-lg ring-1 ring-white/35 backdrop-blur">
+    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-black/55 shadow-lg ring-1 ring-white/35 backdrop-blur">
       <svg viewBox="0 0 24 24" className="h-6 w-6 fill-white" aria-hidden="true">
         {/* Центр тяжести треугольника стоит в центре значка (12, 12): треугольник, выровненный по
             рамке, кажется смещённым вправо, так как вся масса у его основания. */}

@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   LANE_ZOOM,
   LANE_ZOOM_LIMIT,
+  PLAYER_OUTSIDE_MIN,
   fileButtonLabel,
   laneFrame,
+  laneNavMode,
+  lanePlayerCaptionReserve,
   laneSources,
   laneZoomRatio,
   parseRenditions,
@@ -78,6 +81,96 @@ describe('полотно на разных экранах', () => {
   it('на мониторе поля есть', () => {
     const got = laneFrame({ viewport: { width: 1920, height: 1080 } });
     expect(got.left).toBeGreaterThan(0);
+  });
+
+  it('на нечётной ширине окна поля равны и сумма не превышает ширину окна (0px наезда)', () => {
+    const got = laneFrame({ viewport: { width: 1441, height: 900 } });
+    expect(got.left).toBe(got.right);
+    expect(got.left * 2 + got.width).toBeLessThanOrEqual(1441);
+  });
+});
+
+describe('lanePlayerCaptionReserve: резерв высоты под подпись и кнопку файла', () => {
+  it.each([
+    {
+      name: '1440x900, подпись + кнопка',
+      input: {
+        viewportHeight: 900,
+        frameBottom: 810,
+        hasCaption: true,
+        hasFileButton: true,
+        compact: false,
+      },
+      expected: 6,
+    },
+    {
+      name: '1280x720, подпись',
+      input: {
+        viewportHeight: 720,
+        frameBottom: 648,
+        hasCaption: true,
+        hasFileButton: false,
+        compact: false,
+      },
+      expected: 24,
+    },
+    {
+      name: '1440x900, только кнопка файла',
+      input: {
+        viewportHeight: 900,
+        frameBottom: 810,
+        hasCaption: false,
+        hasFileButton: true,
+        compact: false,
+      },
+      expected: 0,
+    },
+    {
+      name: '390x844, подпись + кнопка',
+      input: {
+        viewportHeight: 844,
+        frameBottom: 844,
+        hasCaption: true,
+        hasFileButton: true,
+        compact: true,
+      },
+      expected: 124,
+    },
+    {
+      name: '390x844, подпись без кнопки (HLS/iframe)',
+      input: {
+        viewportHeight: 844,
+        frameBottom: 844,
+        hasCaption: true,
+        hasFileButton: false,
+        compact: true,
+      },
+      expected: 84,
+    },
+    {
+      name: '390x844, только кнопка (raw mp4 без подписи)',
+      input: {
+        viewportHeight: 844,
+        frameBottom: 844,
+        hasCaption: false,
+        hasFileButton: true,
+        compact: true,
+      },
+      expected: 64,
+    },
+    {
+      name: '390x844, без подписи и без кнопки',
+      input: {
+        viewportHeight: 844,
+        frameBottom: 844,
+        hasCaption: false,
+        hasFileButton: false,
+        compact: true,
+      },
+      expected: 0,
+    },
+  ])('$name -> $expected', ({ input, expected }) => {
+    expect(lanePlayerCaptionReserve(input)).toBe(expected);
   });
 });
 
@@ -170,5 +263,19 @@ describe('ступени приближения', () => {
     expect(
       laneZoomRatio({ viewport: { width: 1440, height: 900 }, file: { width: 0, height: 0 } }),
     ).toBe(1);
+  });
+});
+
+describe('laneNavMode: выбор режима стрелок по типу слайда и боковому полю', () => {
+  it.each([
+    { isPlayer: false, side: 0, expected: 'photo' },
+    { isPlayer: false, side: 71, expected: 'photo' },
+    { isPlayer: false, side: 240, expected: 'photo' },
+    { isPlayer: true, side: 0, expected: 'player-compact' },
+    { isPlayer: true, side: PLAYER_OUTSIDE_MIN - 1, expected: 'player-compact' },
+    { isPlayer: true, side: PLAYER_OUTSIDE_MIN, expected: 'player-outside' },
+    { isPlayer: true, side: 240, expected: 'player-outside' },
+  ] as const)('isPlayer=$isPlayer side=$side -> $expected', ({ isPlayer, side, expected }) => {
+    expect(laneNavMode({ isPlayer, side })).toBe(expected);
   });
 });

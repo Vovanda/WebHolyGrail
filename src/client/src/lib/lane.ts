@@ -130,10 +130,11 @@ export function laneFrame({
 
   /*
     Края равны между собой, а не досчитываются один из другого: по ним стоит
-    обвязка, и разница в точку между левой и правой стрелкой видна, тогда как
-    та же точка в сумме с шириной полотна - нет.
+    обвязка, и разница в точку между левой и правой стрелкой видна. Округление
+    вниз гарантирует, что на нечётной ширине окна зоны листания не зайдут на
+    1px поверх видеоплеера.
   */
-  const side = Math.round((viewport.width - width) / 2);
+  const side = Math.floor((viewport.width - width) / 2);
 
   return {
     width,
@@ -201,4 +202,66 @@ export function laneZoomRatio({
  */
 export function fileButtonLabel(width: number, height: number): string {
   return width > 0 && height > 0 ? `${width} × ${height}` : 'Файл';
+}
+
+/**
+ * Минимальное боковое поле (px), при котором стрелки видео-слайда стоят снаружи плеера.
+ *
+ * @remarks
+ * Кнопка стрелки с иконкой и отступами занимает около 56px. При поле меньше порога
+ * стрелка снаружи упирается в край экрана или обрезается, поэтому навигация переходит
+ * в компактный режим: маленькие кнопки по вертикальному центру краёв кадра.
+ */
+export const PLAYER_OUTSIDE_MIN = 72;
+
+/** Режим расстановки зон листания в ленте. */
+export type LaneNavMode = 'photo' | 'player-outside' | 'player-compact';
+
+/**
+ * Выбор режима зон листания по типу слайда и ширине бокового поля.
+ */
+export function laneNavMode({
+  side,
+  isPlayer,
+}: {
+  readonly side: number;
+  readonly isPlayer: boolean;
+}): LaneNavMode {
+  if (!isPlayer) return 'photo';
+  return side >= PLAYER_OUTSIDE_MIN ? 'player-outside' : 'player-compact';
+}
+
+/**
+ * Резерв высоты снизу (px) под подпись и кнопку файла для плеера.
+ *
+ * @remarks
+ * В `globals.css` резерв уходит в `padding-bottom` слайда и уменьшает максимальную
+ * высоту `.lane-embed-frame`, поэтому контролы `<video>` / `<iframe>` остаются
+ * выше подписи и кнопки файла даже на вертикальном ролике 9:16 и узких экранах.
+ */
+export function lanePlayerCaptionReserve({
+  viewportHeight,
+  frameBottom,
+  hasCaption,
+  hasFileButton,
+  compact,
+}: {
+  readonly viewportHeight: number;
+  readonly frameBottom: number;
+  readonly hasCaption: boolean;
+  readonly hasFileButton: boolean;
+  readonly compact: boolean;
+}): number {
+  if (!hasCaption && !hasFileButton) return 0;
+  const needBottom = compact
+    ? hasCaption && hasFileButton
+      ? 124
+      : hasCaption
+        ? 84
+        : 64
+    : hasCaption
+      ? 96
+      : 56;
+  const bottomGap = Math.max(0, viewportHeight - frameBottom);
+  return Math.max(0, needBottom - bottomGap);
 }

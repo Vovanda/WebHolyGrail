@@ -27,8 +27,8 @@
   --color-on-media-soft: color-mix(in oklab, var(--color-on-media) 85%, transparent);
   --color-on-media-muted: color-mix(in oklab, var(--color-on-media) 70%, transparent);
   --color-media-scrim: rgb(0 0 0 / 0.2);
-  --color-lane-glass: rgb(255 255 255 / 0.1);
-  --color-lane-glass-edge: rgb(255 255 255 / 0.16);
+  --color-lane-glass: rgb(0 0 0 / 0.45);
+  --color-lane-glass-edge: rgb(255 255 255 / 0.22);
   --shadow-lane-halo: 0 2px 6px rgb(0 0 0 / 0.4);
   --color-ink: #0a0a0a; /* near-black — основной текст */
   --color-muted: #737373; /* mid gray — мета, subtitles */

@@ -98,6 +98,19 @@ describe('MediaImage', () => {
     expect(hls).toContain('data-zoom-hls="/internal/video/manifest/7"');
   });
 
+  it('zoomPlay с сырым видеофайлом без stream/embedUrl кладёт data-zoom-full и data-zoom-mime', () => {
+    const rawVideo = renderToStaticMarkup(
+      <MediaImage
+        media={photo}
+        zoomPlay={{ src: 'https://site.ru/media/rec.mp4', mimeType: 'video/mp4' }}
+      />,
+    );
+    expect(rawVideo).toContain('data-zoom-full="https://site.ru/media/rec.mp4"');
+    expect(rawVideo).toContain('data-zoom-mime="video/mp4"');
+    expect(rawVideo).not.toContain('data-zoom-hls');
+    expect(rawVideo).not.toContain('data-zoom-embed');
+  });
+
   it('файл без вариантов показывает самим файлом, без перечня', () => {
     const { sizes: _cut, ...bare } = photo;
     const html = renderToStaticMarkup(<MediaImage media={bare} />);

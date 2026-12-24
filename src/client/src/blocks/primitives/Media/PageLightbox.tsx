@@ -5,11 +5,12 @@ import Lightbox, { isImageSlide } from 'yet-another-react-lightbox';
 import 'yet-another-react-lightbox/styles.css';
 import 'yet-another-react-lightbox/plugins/counter.css';
 
+import { laneNavMode } from '@/lib/lane';
 import { PAGE_GROUP, parseLaneHash } from '@/lib/lane-hash';
 
 import { LaneOverlay } from './LaneOverlay';
 import { leaveLane, pushLane, replaceLane } from './lane-history';
-import { LANE_PROPS } from './lane-look';
+import { LANE_PROPS, laneStyles } from './lane-look';
 import { useLaneFrame } from './useLaneFrame';
 import { useLaneZoom } from './useLaneZoom';
 import { collectShots } from './lane-shots';
@@ -98,8 +99,6 @@ export function PageLightbox() {
     setIndex(at.index);
   }, []);
 
-  useLaneFrame({ open: isOpen, zoomed, blur: shot?.blur });
-
   const slides = useMemo(() => slidesOf(shots), [shots]);
 
   const leave = useCallback(() => {
@@ -111,6 +110,21 @@ export function PageLightbox() {
   // Приближение только у снимков: ролик играет, масштабировать его незачем. Адрес ролика
   // в предел приближения не отдаём: его прочитали бы как картинку и скачали целиком.
   const currentSlide = isOpen ? slides[index] : undefined;
+  const isPlayer = Boolean(currentSlide && !isImageSlide(currentSlide));
+  const hasCaption = Boolean(
+    shot && (shot.title || shot.note || (shot.alt && shot.alt !== shot.title)),
+  );
+  const hasFileButton = Boolean(shot?.file) && !shot?.embedUrl && !shot?.stream;
+  const frame = useLaneFrame({
+    open: isOpen,
+    zoomed,
+    blur: shot?.blur,
+    isPlayer,
+    hasCaption,
+    hasFileButton,
+  });
+  const navMode = laneNavMode({ side: frame?.left ?? 0, isPlayer });
+  const styles = useMemo(() => laneStyles(navMode), [navMode]);
   const zoom = useLaneZoom(currentSlide && isImageSlide(currentSlide) ? currentSlide : undefined);
 
   if (!isOpen || slides.length === 0) return null;
@@ -119,6 +133,8 @@ export function PageLightbox() {
     <>
       <Lightbox
         {...LANE_PROPS}
+        className={isPlayer ? 'lane lane--player' : 'lane'}
+        styles={styles}
         zoom={zoom}
         open
         index={index}
@@ -140,7 +156,11 @@ export function PageLightbox() {
             replaceLane(PAGE_GROUP, at);
           },
         }}
-        render={{ controls: () => (shot ? <LaneOverlay shot={shot} closing={closing} /> : null) }}
+        render={{
+          controls: () =>
+            shot ? <LaneOverlay shot={shot} closing={closing} isPlayer={isPlayer} /> : null,
+          ...(isPlayer ? { buttonZoom: () => null } : {}),
+        }}
       />
     </>
   );

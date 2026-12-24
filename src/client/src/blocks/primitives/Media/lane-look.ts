@@ -15,6 +15,8 @@ import type { LightboxExternalProps } from 'yet-another-react-lightbox';
 import Counter from 'yet-another-react-lightbox/plugins/counter';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 
+import type { LaneNavMode } from '@/lib/lane';
+
 import { EmbedSlides } from './lane-embed';
 
 /**
@@ -95,19 +97,17 @@ export const ROUND = {
  * Стёклышко под значком.
  *
  * @remarks
- * Тёмная заливка спорит со снимком, поэтому под значком не она, а размытый
- * кружок с тонкой границей и мелкой тенью: он отделяет значок от любого фона
- * и кадра не закрывает. Границу видно на светлом снимке, тень - на тёмном,
- * поэтому нужны обе.
+ * Тёмное матовое стекло (`--color-lane-glass`) с тонкой светлой границей и
+ * мягкой тенью: белые значки не теряются ни на светлых снимках и белых кадрах
+ * видео, ни на чёрных полях вокруг.
  *
  * Один набор на все кнопки ленты и на кнопку файла: иначе
  * листание, закрытие и приближение выглядят кнопками из разных наборов.
  */
 export const HALO = {
   borderRadius: '9999px',
-  // Матовое стекло: сильное размытие плюс белёсая плёнка поверх. Одно
-  // размытие даёт прозрачную линзу, в которой кадр всё ещё читается,
-  // и значок на ней теряется.
+  // Матовое тёмное стекло: размытие плюс затемнение поверх, чтобы белые
+  // иконки оставались контрастными на светлых кадрах.
   backdropFilter: 'blur(8px) saturate(1.2)',
   background: 'var(--color-lane-glass)',
   border: '2px solid var(--color-lane-glass-edge)',
@@ -123,7 +123,21 @@ const LANE_ZONE = {
   alignItems: 'center',
   background: 'transparent',
   borderRadius: 0,
+  margin: 0,
   padding: 0,
+} as const;
+
+/** Компактная кнопка листания для плеера на узких экранах: не перекрывает верх и низ плеера. */
+const LANE_COMPACT_ZONE = {
+  top: '50%',
+  transform: 'translateY(-50%)',
+  height: 'auto',
+  width: 'auto',
+  margin: 0,
+  padding: 0,
+  background: 'transparent',
+  borderRadius: 0,
+  zIndex: 1,
 } as const;
 
 /**
@@ -151,44 +165,91 @@ export const LANE_COUNTER = {
  * @remarks
  * Задаётся здесь, а не стилями сайта: стили пакета подключаются позже наших
  * и перебивают правила по классам. В таблице сайта остаётся только наведение.
+ *
+ * На видео и iframe в режиме `player-outside` зоны листания стоят строго
+ * в боковых полях снаружи плеера (0px перекрытия). В `player-compact` зоны
+ * сжимаются до самих кнопок по вертикальному центру, оставляя верх и нижнюю
+ * панель управления плеера (play, seek, volume, fullscreen) полностью свободными.
  */
-export const LANE_STYLES = {
-  root: BUTTON_LOOK,
-  button: ROUND,
-  icon: {
-    ...HALO,
-    boxSizing: 'content-box' as const,
-    padding: '10px',
-  },
-  navigationPrev: {
-    ...LANE_ZONE,
-    /*
-      Зона листания лежит ниже кнопок: она занимает всю высоту и заходит
-      на края кадра, поэтому в верхних углах накрывала бы счётчик, закрытие
-      и приближение - нажатие по ним листало бы кадр.
-    */
-    zIndex: 1,
-    left: 0,
-    width: `calc(var(--lane-frame-left, 0px) + ${OVERLAP}px)`,
-    justifyContent: 'flex-end',
-    transition: `width ${MOVE_MS}ms ${EASING}`,
-  },
-  navigationNext: {
-    ...LANE_ZONE,
-    zIndex: 1,
-    right: 0,
-    width: `calc(var(--lane-frame-right, 0px) + ${OVERLAP}px)`,
-    justifyContent: 'flex-start',
-    transition: `width ${MOVE_MS}ms ${EASING}`,
-  },
-  toolbar: {
-    /* Кнопки поверх зон листания: они мельче и должны ловить нажатие первыми. */
-    zIndex: 2,
-    paddingRight: GUTTER,
-    gap: '0.5rem',
-    transition: `padding ${MOVE_MS}ms ${EASING}`,
-  },
-} as const;
+export function laneStyles(navMode: LaneNavMode = 'photo') {
+  const navigation =
+    navMode === 'player-outside'
+      ? {
+          navigationPrev: {
+            ...LANE_ZONE,
+            zIndex: 1,
+            left: 0,
+            width: 'var(--lane-frame-left, 0px)',
+            padding: '0 12px 0 0',
+            justifyContent: 'flex-end',
+            transition: `width ${MOVE_MS}ms ${EASING}`,
+          },
+          navigationNext: {
+            ...LANE_ZONE,
+            zIndex: 1,
+            right: 0,
+            width: 'var(--lane-frame-right, 0px)',
+            padding: '0 0 0 12px',
+            justifyContent: 'flex-start',
+            transition: `width ${MOVE_MS}ms ${EASING}`,
+          },
+        }
+      : navMode === 'player-compact'
+        ? {
+            navigationPrev: {
+              ...LANE_COMPACT_ZONE,
+              left: '8px',
+            },
+            navigationNext: {
+              ...LANE_COMPACT_ZONE,
+              right: '8px',
+            },
+          }
+        : {
+            navigationPrev: {
+              ...LANE_ZONE,
+              /*
+                Зона листания лежит ниже кнопок: она занимает всю высоту и заходит
+                на края кадра, поэтому в верхних углах накрывала бы счётчик, закрытие
+                и приближение - нажатие по ним листало бы кадр.
+              */
+              zIndex: 1,
+              left: 0,
+              width: `calc(var(--lane-frame-left, 0px) + ${OVERLAP}px)`,
+              justifyContent: 'flex-end',
+              transition: `width ${MOVE_MS}ms ${EASING}`,
+            },
+            navigationNext: {
+              ...LANE_ZONE,
+              zIndex: 1,
+              right: 0,
+              width: `calc(var(--lane-frame-right, 0px) + ${OVERLAP}px)`,
+              justifyContent: 'flex-start',
+              transition: `width ${MOVE_MS}ms ${EASING}`,
+            },
+          };
+
+  return {
+    root: BUTTON_LOOK,
+    button: ROUND,
+    icon: {
+      ...HALO,
+      boxSizing: 'content-box' as const,
+      padding: '10px',
+    },
+    ...navigation,
+    toolbar: {
+      /* Кнопки поверх зон листания: они мельче и должны ловить нажатие первыми. */
+      zIndex: 2,
+      paddingRight: GUTTER,
+      gap: '0.5rem',
+      transition: `padding ${MOVE_MS}ms ${EASING}`,
+    },
+  };
+}
+
+/** Стили ленты по умолчанию (режим фото). */
+export const LANE_STYLES = laneStyles('photo');
 
 /**
  * Подписи органов ленты.
