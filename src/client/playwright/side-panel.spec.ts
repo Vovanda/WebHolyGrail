@@ -423,6 +423,16 @@ test.describe('SidePanel — правая панель (каталог/плей�
     панель стоят там же, где были до начала. Когда окно отпустили, центр доезжает и стоит
     вплотную к панели - не наезжает на неё, не отстаёт и не выходит за край окна.
   */
+  const waitSettled = async (page: Page) => {
+    await page.waitForFunction(() => {
+      if (document.body.dataset.viewportFrozen || document.body.dataset.viewportSettling) {
+        return false;
+      }
+      const center = document.querySelector('[data-slot="center"]');
+      return !center || center.getAnimations().length === 0;
+    });
+  };
+
   for (const side of ['left', 'right'] as const) {
     test(`ресайз с открытой панелью (${side}): центр вплотную к панели и в границах окна`, async ({
       page,
@@ -460,27 +470,66 @@ test.describe('SidePanel — правая панель (каталог/плей�
         }, side);
 
       const widths = [1600, 1500, 1420, 1340, 1260, 1180, 1100, 1180, 1300, 1450, 1600];
+      let prevWidth = 1600;
       for (const w of widths) {
         const before = await measure();
+        // Ловим снимок в момент выставления data-viewport-frozen, чтобы не проиграть гонку idleTimer под нагрузкой.
+        await page.evaluate((s) => {
+          const win = window as unknown as {
+            __frozenSnap: { cl: number; cr: number; pl: number; pr: number } | null;
+            __frozenObs?: MutationObserver;
+          };
+          win.__frozenObs?.disconnect();
+          win.__frozenSnap = null;
+          const obs = new MutationObserver(() => {
+            if (document.body.dataset.viewportFrozen === 'true') {
+              const center = document
+                .querySelector('[data-slot="center"]')!
+                .getBoundingClientRect();
+              const panel = document
+                .querySelector(`.side-panel--push[data-side="${s}"]`)!
+                .getBoundingClientRect();
+              win.__frozenSnap = {
+                cl: Math.round(center.left),
+                cr: Math.round(center.right),
+                pl: Math.round(panel.left),
+                pr: Math.round(panel.right),
+              };
+              obs.disconnect();
+            }
+          });
+          obs.observe(document.body, {
+            attributes: true,
+            attributeFilter: ['data-viewport-frozen'],
+          });
+          win.__frozenObs = obs;
+        }, side);
         await page.setViewportSize({ width: w, height: 800 });
         await page.evaluate(
-          () =>
-            new Promise<void>((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-            ),
+          () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
         );
-        const frozen = await measure();
-        if (frozen.frozen) {
-          const fnote = `ширина ${w}, заморозка: ${JSON.stringify({ before, frozen })}`;
-          expect([frozen.cl, frozen.cr, frozen.pl, frozen.pr], fnote).toEqual([
+        await waitSettled(page);
+        const frozenSnap = await page.evaluate(() => {
+          const win = window as unknown as {
+            __frozenSnap: { cl: number; cr: number; pl: number; pr: number } | null;
+            __frozenObs?: MutationObserver;
+          };
+          win.__frozenObs?.disconnect();
+          return win.__frozenSnap;
+        });
+        if (w !== prevWidth) {
+          const fnote = `ширина ${w}, заморозка: ${JSON.stringify({ before, frozenSnap })}`;
+          expect(frozenSnap, fnote).not.toBeNull();
+          expect([frozenSnap!.cl, frozenSnap!.cr, frozenSnap!.pl, frozenSnap!.pr], fnote).toEqual([
             before.cl,
             before.cr,
             before.pl,
             before.pr,
           ]);
+        } else {
+          expect(frozenSnap, `ширина ${w}`).toBeNull();
         }
-        // Окно отпустили: пауза RESIZE_IDLE_MS (160) и переход доезда (520) с запасом.
-        await page.waitForTimeout(900);
+        prevWidth = w;
         const m = await measure();
         const note = `ширина ${w}: ${JSON.stringify(m)}`;
         expect(m.frozen, note).toBe(false);
@@ -494,6 +543,42 @@ test.describe('SidePanel — правая панель (каталог/плей�
       }
     });
   }
+
+  /*
+    `--vw` нужен центру, шапке и бургеру на любой странице. После клиентского перехода с
+    магазина (панели размонтировались) сужение окна всё равно должно обновить ширину
+    листа: центр не шире окна, бургер в пределах экрана.
+  */
+  test('ресайз после перехода на страницу без панелей: центр и бургер в границах окна', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 800 });
+    await page.goto('/shop', { waitUntil: 'networkidle' });
+    await page.getByRole('link', { name: 'Главная' }).first().click();
+    await page.waitForURL((url) => url.pathname === '/');
+    await page.waitForLoadState('networkidle');
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
+    await waitSettled(page);
+    const m = await page.evaluate(() => {
+      const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
+      const burger = document
+        .querySelector('button[aria-label="Открыть меню"]')!
+        .getBoundingClientRect();
+      return {
+        vw: document.body.clientWidth,
+        cr: Math.round(center.right),
+        br: Math.round(burger.right),
+        bl: Math.round(burger.left),
+      };
+    });
+    const note = JSON.stringify(m);
+    expect(m.cr, note).toBeLessThanOrEqual(m.vw + 1);
+    expect(m.bl, note).toBeGreaterThanOrEqual(0);
+    expect(m.br, note).toBeLessThanOrEqual(m.vw);
+  });
 
   /*
     Зум (Ctrl +/-) меняет `devicePixelRatio`, а окно никто не тянет: раскладка не
@@ -540,5 +625,74 @@ test.describe('SidePanel — правая панель (каталог/плей�
     expect(first.bodyW, note).toBe(first.clientW);
     expect(first.cl, note).toBe(first.pr);
     expect([first.cl, first.cr], note).toEqual([settled.cl, settled.cr]);
+  });
+
+  test('выдвижное меню тянется до края окна, колонка пунктов держится у содержимого', async ({
+    page,
+  }) => {
+    const openAndMeasure = async () => {
+      await page.getByRole('button', { name: 'Открыть меню' }).click();
+      await page.waitForTimeout(100);
+      const res = await page.evaluate(() => {
+        const box = (sel: string) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width) };
+        };
+        return {
+          vw: document.body.clientWidth,
+          center: box('[data-slot="center"]'),
+          rightPanel: box('.side-panel--push[data-side="right"][data-open="true"]'),
+          drawer: box('aside[aria-label="Главная навигация"]'),
+          column: box('[data-part="nav-drawer-column"]'),
+        };
+      });
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
+      return res;
+    };
+
+    await page.setViewportSize({ width: 3000, height: 900 });
+    await page.goto('/shop', { waitUntil: 'networkidle' });
+    const wideNone = await openAndMeasure();
+    expect(
+      Math.abs(wideNone.drawer!.l - wideNone.center!.r),
+      JSON.stringify(wideNone),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(wideNone.drawer!.r - wideNone.vw),
+      JSON.stringify(wideNone),
+    ).toBeLessThanOrEqual(1);
+    expect(wideNone.column!.w, JSON.stringify(wideNone)).toBe(280);
+    expect(
+      Math.abs(wideNone.column!.l - wideNone.drawer!.l),
+      JSON.stringify(wideNone),
+    ).toBeLessThanOrEqual(1);
+
+    await page.evaluate(() =>
+      (document.querySelector('[data-part="catalog-toggle"]') as HTMLElement).click(),
+    );
+    await page.waitForTimeout(900);
+    const wideRight = await openAndMeasure();
+    expect(
+      Math.abs(wideRight.drawer!.l - wideRight.rightPanel!.r),
+      JSON.stringify(wideRight),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(wideRight.drawer!.r - wideRight.vw),
+      JSON.stringify(wideRight),
+    ).toBeLessThanOrEqual(1);
+    expect(wideRight.column!.w, JSON.stringify(wideRight)).toBe(280);
+    expect(
+      Math.abs(wideRight.column!.l - wideRight.drawer!.l),
+      JSON.stringify(wideRight),
+    ).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto('/shop', { waitUntil: 'networkidle' });
+    const narrow = await openAndMeasure();
+    expect(narrow.drawer!.w, JSON.stringify(narrow)).toBe(280);
+    expect(Math.abs(narrow.drawer!.r - narrow.vw), JSON.stringify(narrow)).toBeLessThanOrEqual(1);
   });
 });

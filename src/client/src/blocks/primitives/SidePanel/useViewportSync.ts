@@ -2,21 +2,37 @@
 
 import { useEffect } from 'react';
 
+import { panelMotionMs } from './motion';
+
 /** Событие: окно перестали тянуть, `--vw` обновлён, раскладка идёт к новой ширине. */
 export const VIEWPORT_SETTLED_EVENT = 'viewport:settled';
 
 /** Пауза после последнего `resize`, по которой считаем, что окно перестали тянуть. */
-const RESIZE_IDLE_MS = 160;
+export const RESIZE_IDLE_MS = 160;
 
-function motionMs(): number {
-  const raw = getComputedStyle(document.body).getPropertyValue('--panel-motion-duration').trim();
-  const value = Number.parseFloat(raw);
-  if (Number.isNaN(value)) return 520;
-  return raw.endsWith('ms') ? value : value * 1000;
+export type ResizeAction = 'ignore' | 'reflow' | 'freeze';
+
+/**
+ * Что делать с очередным `resize`.
+ *
+ * @remarks
+ * Изменилась только высота (адресная строка телефона, панель DevTools снизу) -
+ * ничего. Зум меняет `devicePixelRatio`, а окно никто не тянет: кадры не
+ * запаздывают, лист сразу встаёт по новой ширине. На сенсорных экранах окно не
+ * тянут вовсе. Остальное - перетаскивание окна мышью, раскладка замирает.
+ */
+export function classifyResize(input: {
+  readonly zoomed: boolean;
+  readonly widthChanged: boolean;
+  readonly finePointer: boolean;
+}): ResizeAction {
+  if (!input.widthChanged && !input.zoomed) return 'ignore';
+  if (input.zoomed || !input.finePointer) return 'reflow';
+  return 'freeze';
 }
 
 /**
- * Синхронизация ширины окна в `--vw` и заморозка раскладки на время растягивания.
+ * Синхронизация ширины листа в `--vw` и заморозка раскладки на время растягивания.
  *
  * @remarks
  * Пока окно тянут, браузер показывает кадры с запозданием: старый кадр прижат к левому
@@ -26,40 +42,39 @@ function motionMs(): number {
  * прижата к левому краю. Справа при росте окна виден фон страницы с мягкой кромкой, при
  * сжатии лишнее обрезается. Полоса прокрутки на это время скрыта.
  *
- * Заморозка только для перетаскивания окна мышью (и на рост, и на сжатие). Зум (Ctrl +/-, меняет
- * `devicePixelRatio`), переезд на монитор с другим масштабом и поворот сенсорного экрана
- * пересчитывают раскладку сразу и по центру: там нет запаздывающих кадров, а лист,
- * прижатый влево, дёргался бы.
- *
  * Когда `resize` затих на `RESIZE_IDLE_MS`, `--vw` получает реальную ширину, а ширина
  * `body`, поля центра и положение панелей по переходу доезжают до неё
- * (`body[data-viewport-settling]`). `data-resizing` остаётся общим признаком «без
- * переходов» (его ставят и свайп, и drawer), заморозка идёт отдельным признаком.
+ * (`body[data-viewport-settling]`). Зум и сенсорные экраны идут мимо заморозки
+ * (`classifyResize`). `data-resizing` остаётся общим признаком «без переходов» (его
+ * ставят и свайп, и drawer), заморозка идёт отдельным признаком.
  *
- * `--vw` - ширина `body` без полосы прокрутки, чтобы `--side-gutter` и положение
- * панели совпадали с листом пиксель в пиксель. Пока `body` заморожен, его ширину не
- * прочесть, поэтому запоминается разница `clientWidth` окна и `body` (резерв под полосу,
- * `scrollbar-gutter: stable`), и после снятия заморозки ширина берётся от окна.
+ * `--vw` - ширина листа без полосы прокрутки (`html { scrollbar-gutter: stable }`
+ * держит её вне `clientWidth`). Смена ширины окна определяется по `innerWidth`: он не
+ * меняется, когда заморозка прячет полосу прокрутки и доезд возвращает её.
+ *
+ * Хук глобальный: монтируется один раз на лист (`ViewportSync` в `SiteLayout`), потому
+ * что от `--vw` зависят центр, шапка и бургер на любой странице, а не только там, где
+ * есть панели.
  */
 export function useViewportSync(): void {
   useEffect(() => {
     const body = document.body;
     const root = document.documentElement;
+    const finePointer = window.matchMedia('(pointer: fine)');
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
     let settlingTimer: ReturnType<typeof setTimeout> | undefined;
+    let reflowTimer: ReturnType<typeof setTimeout> | undefined;
     let frozen = false;
-    /** Сколько окно шире `body` вне заморозки: резерв под полосу прокрутки. */
-    let reserve = 0;
+    let lastDpr = window.devicePixelRatio;
+    let lastWidth = window.innerWidth;
 
     function publish(width: number): void {
       root.style.setProperty('--vw', `${width}px`);
     }
 
-    /** Свободный `body`: читаем его ширину и заодно запоминаем резерв. */
+    /** Свободный `body`: его ширина и есть ширина листа. */
     function publishFree(): void {
-      const width = body.clientWidth || root.clientWidth;
-      reserve = Math.max(0, root.clientWidth - width);
-      publish(width);
+      publish(body.clientWidth || root.clientWidth);
     }
     publishFree();
 
@@ -77,23 +92,19 @@ export function useViewportSync(): void {
       delete body.dataset['viewportFrozen'];
       delete body.dataset['resizing'];
       body.dataset['viewportSettling'] = 'true';
-      /* `width: var(--vw)` на `body` не меняется, пока не обновим `--vw`: переход
-         стартует с замороженной ширины. */
-      publish(Math.max(0, root.clientWidth - reserve));
+      /* Ширина `body` ещё держится по старому `--vw`, поэтому читаем окно: полоса
+         прокрутки вернулась вместе со снятием заморозки, `clientWidth` уже без неё.
+         Переход стартует с замороженной ширины. */
+      publish(root.clientWidth);
       window.dispatchEvent(new Event(VIEWPORT_SETTLED_EVENT));
       if (settlingTimer) clearTimeout(settlingTimer);
       settlingTimer = setTimeout(() => {
         delete body.dataset['viewportSettling'];
         publishFree();
-      }, motionMs() + 80);
+      }, panelMotionMs() + 80);
     }
 
-    let lastDpr = window.devicePixelRatio;
-    let lastWidth = root.clientWidth;
-    const finePointer = window.matchMedia('(pointer: fine)');
-    let reflowTimer: ReturnType<typeof setTimeout> | undefined;
-
-    /** Зум, смена монитора, поворот экрана: раскладка сразу встаёт по новой ширине, без заморозки. */
+    /** Зум, смена монитора, поворот экрана: раскладка сразу встаёт по новой ширине. */
     function reflowNow(): void {
       if (frozen) {
         frozen = false;
@@ -111,21 +122,7 @@ export function useViewportSync(): void {
       }, RESIZE_IDLE_MS);
     }
 
-    function onResize(): void {
-      const dpr = window.devicePixelRatio;
-      const zoomed = dpr !== lastDpr;
-      lastDpr = dpr;
-      const width = root.clientWidth;
-      const widthChanged = width !== lastWidth;
-      lastWidth = width;
-      /* Изменилась только высота (панель адреса на телефоне): ширина та же, морозить нечего. */
-      if (!widthChanged && !zoomed) return;
-      /* Зум меняет `devicePixelRatio`, а окно никто не тянет: кадры не запаздывают, и
-         лист должен сразу встать по центру. На сенсорных экранах окно не тянут вовсе. */
-      if (zoomed || !finePointer.matches) {
-        reflowNow();
-        return;
-      }
+    function freeze(): void {
       if (!frozen) {
         frozen = true;
         if (settlingTimer) clearTimeout(settlingTimer);
@@ -135,6 +132,20 @@ export function useViewportSync(): void {
       body.dataset['resizing'] = 'true';
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(settle, RESIZE_IDLE_MS);
+    }
+
+    function onResize(): void {
+      const dpr = window.devicePixelRatio;
+      const width = window.innerWidth;
+      const action = classifyResize({
+        zoomed: dpr !== lastDpr,
+        widthChanged: width !== lastWidth,
+        finePointer: finePointer.matches,
+      });
+      lastDpr = dpr;
+      lastWidth = width;
+      if (action === 'reflow') reflowNow();
+      else if (action === 'freeze') freeze();
     }
 
     window.addEventListener('resize', onResize);

@@ -125,14 +125,19 @@ function VideoSlide({
 
     let live = true;
     let detach: (() => void) | undefined;
-    attachStream(video, slide.src).then((stop) => {
-      if (!live) {
-        stop();
-        return;
-      }
-      detach = stop;
-      start();
-    });
+    attachStream(video, slide.src)
+      .then((stop) => {
+        if (!live) {
+          stop();
+          return;
+        }
+        detach = stop;
+        start();
+      })
+      .catch((error: unknown) => {
+        // HLS не подключился: рамка остаётся с постером, причина - в консоли, без unhandled rejection.
+        console.error('lightbox: HLS stream failed', error);
+      });
     return () => {
       live = false;
       detach?.();

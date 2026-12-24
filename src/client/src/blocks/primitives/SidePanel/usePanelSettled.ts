@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { panelMotionMs } from './motion';
+
 /**
  * Оседание панели после выезда.
  *
@@ -22,19 +24,7 @@ export function usePanelSettled(open: boolean): boolean {
       setSettled(true);
       return;
     }
-    const raw =
-      typeof window !== 'undefined'
-        ? getComputedStyle(document.documentElement)
-            .getPropertyValue('--panel-motion-duration')
-            .trim()
-        : '';
-    const parsed = raw.endsWith('ms')
-      ? parseFloat(raw)
-      : raw.endsWith('s')
-        ? parseFloat(raw) * 1000
-        : 520;
-    const ms = Number.isFinite(parsed) && parsed > 0 ? parsed : 520;
-    const t = setTimeout(() => setSettled(true), ms);
+    const t = setTimeout(() => setSettled(true), panelMotionMs());
     return () => clearTimeout(t);
   }, [open]);
   return settled;

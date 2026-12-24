@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 import { SidePanel } from './SidePanel';
+import { panelMotionMs } from './SidePanel/motion';
 
 /**
  * DetailDrawer — выезжающая слева панель «карточка детали» (item / щенок /
@@ -156,19 +157,7 @@ export function DetailDrawer({
         // Держим содержимое ровно до конца --panel-motion-duration (раньше было
         // захардкожено 260ms при длительности 520ms, из-за чего контент пропадал
         // на середине закрытия).
-        const raw =
-          typeof window !== 'undefined'
-            ? getComputedStyle(document.documentElement)
-                .getPropertyValue('--panel-motion-duration')
-                .trim()
-            : '';
-        const parsed = raw.endsWith('ms')
-          ? parseFloat(raw)
-          : raw.endsWith('s')
-            ? parseFloat(raw) * 1000
-            : 520;
-        const durationMs = Number.isFinite(parsed) && parsed > 0 ? parsed : 520;
-        timer = setTimeout(() => setLeaving(false), durationMs + 40);
+        timer = setTimeout(() => setLeaving(false), panelMotionMs() + 40);
       }
     }
     if (open) setLeaving(false);
@@ -178,11 +167,15 @@ export function DetailDrawer({
     };
   }, [open, isSide]);
 
+  const openRef = useRef(open);
+  openRef.current = open;
+
   const close = useCallback(() => {
-    if (!open) return;
+    if (!openRef.current) return;
+    openRef.current = false;
     setOpen(false);
     closeDetail();
-  }, [open]);
+  }, []);
 
   const initializedRef = useRef(false);
 

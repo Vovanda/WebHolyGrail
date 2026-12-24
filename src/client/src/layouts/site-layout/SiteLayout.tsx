@@ -3,6 +3,7 @@ import type { PanelConfig, SiteLayoutConfig, SiteSettings, SlotName } from 'cont
 
 import { MediaReveal, PageLightbox } from '@/blocks/primitives/Media';
 import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
+import { ViewportSync } from '@/blocks/primitives/SidePanel/ViewportSync';
 
 import { blockSpaceVars, hasBackdrop } from '@/lib/page-backdrop';
 
@@ -77,6 +78,7 @@ export function SiteLayout({
       className="relative flex min-h-screen flex-col text-ink"
       style={blockSpaceVars(settings)}
     >
+      <ViewportSync />
       <PageBackdrop background={settings.pageBackground} />
       {grouped.top.length > 0 && (
         <div

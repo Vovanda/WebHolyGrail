@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react';
 
 import { syncPanelLayout } from './panel-layout';
-import { VIEWPORT_SETTLED_EVENT } from './useViewportSync';
 
 /**
  * Публикация открытости панели на `body`.
@@ -11,7 +10,8 @@ import { VIEWPORT_SETTLED_EVENT } from './useViewportSync';
  * @remarks
  * Центр уступает место правилом в стилях по признаку на `body` (`data-side-panel-*`)
  * и по ширине `--side-panel-<side>`. Стороны считаются порознь. Режим раскладки
- * (`data-panel-layout`) выбирается при открытии и когда окно перестали тянуть, пока панель открыта.
+ * (`data-panel-layout`) выбирается при открытии и при закрытии соседней панели; когда
+ * окно перестали тянуть, его пересчитывает общий `ViewportSync`.
  *
  * При закрытии признак снимается сразу: центр и крылья возвращаются по переходу, вместе
  * с панелью, и левая и правая идут по одним правилам. При размонтировании на переходе
@@ -38,9 +38,7 @@ export function usePanelBodyState({
     body.style.setProperty(cssKey, width);
     body.dataset['panelLast'] = side;
     syncPanelLayout();
-    window.addEventListener(VIEWPORT_SETTLED_EVENT, syncPanelLayout);
     return () => {
-      window.removeEventListener(VIEWPORT_SETTLED_EVENT, syncPanelLayout);
       if (!openRef.current) {
         delete body.dataset[dataKey];
         body.style.removeProperty(cssKey);

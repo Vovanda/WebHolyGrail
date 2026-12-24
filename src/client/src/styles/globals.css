@@ -138,8 +138,8 @@
 
   .action-button {
     display: inline-flex;
-    height: 2.25rem;
-    width: 2.25rem;
+    height: var(--action-button-size);
+    width: var(--action-button-size);
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
@@ -567,7 +567,6 @@
   body[data-resizing] .side-panel-sheet,
   body[data-resizing] .side-panel-slit-host,
   body[data-resizing] .side-panel-slit,
-  body[data-resizing] .side-panel-slit__shadow,
   body[data-resizing] .row-slit-glow,
   body[data-resizing] .footer-bottom::after,
   body[data-resizing] .action-button--floating {
@@ -635,6 +634,7 @@
       opacity calc(var(--panel-motion-duration) * 0.7) var(--panel-motion-ease),
       mask-position var(--panel-motion-duration) var(--panel-motion-ease),
       -webkit-mask-position var(--panel-motion-duration) var(--panel-motion-ease),
+      clip-path var(--panel-motion-duration) var(--panel-motion-ease),
       left var(--panel-motion-duration) var(--panel-motion-ease),
       visibility 0s;
   }

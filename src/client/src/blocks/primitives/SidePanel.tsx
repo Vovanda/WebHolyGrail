@@ -14,7 +14,6 @@ import { usePanelSettled } from './SidePanel/usePanelSettled';
 import { usePanelTop } from './SidePanel/usePanelTop';
 import { usePanelYield } from './SidePanel/usePanelYield';
 import { useSwipeClose } from './SidePanel/useSwipeClose';
-import { useViewportSync } from './SidePanel/useViewportSync';
 
 /**
  * Боковая панель, которая сдвигает контент, а не перекрывает его.
@@ -85,7 +84,7 @@ export interface SidePanelProps {
    * места, куда человек нажал.
    */
   readonly alignTop?: 'screen' | 'trigger';
-  /** На широком экране (>= 1024px) не закрывать панель кликом мимо — закрытие по крестику или Esc. */
+  /** В режиме «рядом» (`squeeze`) не закрывать панель кликом мимо — закрытие по крестику или Esc. */
   readonly keepOpenOnDesktop?: boolean;
   readonly className?: string;
 }
@@ -113,7 +112,6 @@ export function SidePanel({
 
   const { top, followTrigger } = usePanelTop({ open, alignTop, minTop, triggerRef, panelRef });
   usePanelBodyState({ open, side, width });
-  useViewportSync();
   useOutsideClose({ open, keepOpenOnDesktop, setOpen, panelRef, triggerRef });
   useEscapeClose({ open, close });
   usePanelYield({ open, side, close });
