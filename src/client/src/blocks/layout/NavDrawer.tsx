@@ -77,7 +77,7 @@ export function NavDrawer({
           'action-button action-button--floating yarl__no_scroll_padding z-50',
           isLeft
             ? 'left-[calc(var(--floating-inset-left,var(--side-gutter,0px))+24px)]'
-            : 'right-[calc(var(--floating-inset-right,var(--side-gutter,0px))+24px)]',
+            : 'left-[calc(var(--vw,100vw)-var(--floating-inset-right,var(--side-gutter,0px))-24px-var(--action-button-size,2.25rem))]',
         ].join(' ')}
       >
         {open ? <IconX /> : <IconBurger />}
@@ -106,13 +106,26 @@ export function NavDrawer({
           isLeft ? 'left-0 border-r border-border' : 'right-0 border-l border-border',
           open ? 'flex translate-x-0' : 'hidden',
         ].join(' ')}
-        style={{ width, background: 'var(--color-page-bg)' }}
+        style={{
+          /* На широком окне полотно тянется от края содержимого (или открытой панели
+             своей стороны) до края окна; не хватает поля - минимальная ширина колонки. */
+          width: isLeft
+            ? `max(${width}px, calc(var(--floating-inset-left, var(--side-gutter, 0px)) - var(--side-panel-left, 0px)))`
+            : `max(${width}px, calc(var(--floating-inset-right, var(--side-gutter, 0px)) - var(--side-panel-right, 0px)))`,
+          background: 'var(--color-page-bg)',
+        }}
       >
         {/* Header drawer — той же высоты что Header сайта (py-3 + h-11/12).
             Лого по центру и кликабельно → главная. */}
         {/* Drawer header — высота и отступы как у sticky-Header сайта
             (py-3 + h-9 monogram = 60px, pl-4 md:pl-6) для visual continuity. */}
-        <div className="flex h-[var(--header-height)] shrink-0 items-center gap-2 pl-4 md:pl-6 pr-4 border-b border-border">
+        <div
+          className={[
+            "relative flex h-[var(--header-height)] shrink-0 items-center gap-2 pl-4 md:pl-6 pr-4 after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border",
+            isLeft ? 'ml-auto' : '',
+          ].join(' ')}
+          style={{ width }}
+        >
           <Link
             href="/"
             onClick={() => setOpen(false)}
@@ -135,101 +148,112 @@ export function NavDrawer({
             иначе на телефоне в альбомной ориентации меню из десятка пунктов
             зажимается в узкую полосу, потому что контакты занимают низ панели. */}
         <div className="flex-1 overflow-y-auto">
-          {/* Nav-пункты — full-width разделители, выраженный hover */}
-          <nav>
-            <ul>
-              {nav.map((item) => (
-                <li key={item.href} className="border-b border-border last:border-b-0">
-                  <Link
-                    href={item.href}
-                    target={item.external ? '_blank' : undefined}
-                    rel={item.external ? 'noopener noreferrer' : undefined}
-                    onClick={() => setOpen(false)}
-                    className="
+          {/* Колонка пунктов и контактов остаётся фиксированной ширины у содержимого,
+              даже когда полотно меню тянется до края широкого окна. */}
+          <div
+            data-part="nav-drawer-column"
+            className={isLeft ? 'ml-auto' : undefined}
+            style={{ width }}
+          >
+            {/* Nav-пункты — разделители с отступом от краёв, выраженный hover */}
+            <nav>
+              <ul>
+                {nav.map((item) => (
+                  <li
+                    key={item.href}
+                    className="relative after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border last:after:hidden"
+                  >
+                    <Link
+                      href={item.href}
+                      target={item.external ? '_blank' : undefined}
+                      rel={item.external ? 'noopener noreferrer' : undefined}
+                      onClick={() => setOpen(false)}
+                      className="
                     group relative flex items-center px-6 py-4
                     font-display text-lg text-ink
                     hover:bg-accent/10 hover:text-accent
                     transition-colors
                   "
-                  >
-                    <span
-                      aria-hidden
-                      className="
+                    >
+                      <span
+                        aria-hidden
+                        className="
                       absolute left-0 top-0 bottom-0 w-1 bg-accent
                       opacity-0 group-hover:opacity-100 transition-opacity
                     "
-                    />
-                    <span>{item.label}</span>
-                  </Link>
+                      />
+                      <span>{item.label}</span>
+                    </Link>
 
-                  {/* Подпункты открыты сразу. Прятать их за раскрытием — требовать
+                    {/* Подпункты открыты сразу. Прятать их за раскрытием — требовать
                     лишнее касание ради того, что и так помещается, а для раздела
                     из девяти направлений это основной способ попасть внутрь. */}
-                  {item.children && item.children.length > 0 && (
-                    <ul className="pb-2">
-                      {item.children.map((child) => (
-                        <li key={child.href}>
-                          <Link
-                            href={child.href}
-                            target={child.external ? '_blank' : undefined}
-                            rel={child.external ? 'noopener noreferrer' : undefined}
-                            onClick={() => setOpen(false)}
-                            className="
+                    {item.children && item.children.length > 0 && (
+                      <ul className="pb-2">
+                        {item.children.map((child) => (
+                          <li key={child.href}>
+                            <Link
+                              href={child.href}
+                              target={child.external ? '_blank' : undefined}
+                              rel={child.external ? 'noopener noreferrer' : undefined}
+                              onClick={() => setOpen(false)}
+                              className="
                             block py-2 pl-10 pr-6
                             font-display text-sm text-muted
                             hover:bg-accent/10 hover:text-accent
                             transition-colors
                           "
-                          >
-                            {child.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </nav>
+                            >
+                              {child.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
 
-          {/* Контакты + соцсети — сразу под меню, не прижатые ко дну */}
-          {(phone || email || hours || social.length > 0) && (
-            <div className="px-6 py-5 space-y-3">
-              {phone && (
-                <a
-                  href={`tel:${phone.replace(/[^+\d]/g, '')}`}
-                  className="block font-display text-accent text-lg font-semibold hover:text-accent-hover transition-colors"
-                >
-                  {phone}
-                </a>
-              )}
-              {email && (
-                <a
-                  href={`mailto:${email}`}
-                  className="block text-sm text-ink/85 hover:text-accent transition-colors"
-                >
-                  {email}
-                </a>
-              )}
-              {hours && <p className="text-sm text-muted">{hours}</p>}
-              {social.length > 0 && (
-                <div className="flex items-center gap-2 pt-2">
-                  {social.map((s) => (
-                    <a
-                      key={s.url}
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={s.label ?? s.platform}
-                      className="grid place-items-center h-9 w-9 rounded-full border border-border text-muted hover:text-accent hover:border-accent transition-colors"
-                    >
-                      <SocialIcon platform={s.platform} />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+            {/* Контакты + соцсети — сразу под меню, не прижатые ко дну */}
+            {(phone || email || hours || social.length > 0) && (
+              <div className="px-6 py-5 space-y-3">
+                {phone && (
+                  <a
+                    href={`tel:${phone.replace(/[^+\d]/g, '')}`}
+                    className="block font-display text-accent text-lg font-semibold hover:text-accent-hover transition-colors"
+                  >
+                    {phone}
+                  </a>
+                )}
+                {email && (
+                  <a
+                    href={`mailto:${email}`}
+                    className="block text-sm text-ink/85 hover:text-accent transition-colors"
+                  >
+                    {email}
+                  </a>
+                )}
+                {hours && <p className="text-sm text-muted">{hours}</p>}
+                {social.length > 0 && (
+                  <div className="flex items-center gap-2 pt-2">
+                    {social.map((s) => (
+                      <a
+                        key={s.url}
+                        href={s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={s.label ?? s.platform}
+                        className="grid place-items-center h-9 w-9 rounded-full border border-border text-muted hover:text-accent hover:border-accent transition-colors"
+                      >
+                        <SocialIcon platform={s.platform} />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </aside>
     </div>
