@@ -93,6 +93,7 @@ export const Users: CollectionConfig = {
       name: 'channelTitle',
       label: 'Название канала',
       type: 'text',
+      maxLength: 80,
       admin: {
         description: 'Показывается на странице канала. Пусто — личное имя.',
       },
