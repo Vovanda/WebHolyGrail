@@ -32,6 +32,14 @@ export function classifyResize(input: {
 }
 
 /**
+ * Ширина листа для `settle()`: вычитает известную ширину полосы прокрутки
+ * (`scrollbar-gutter: stable`), чтобы в конце доезда `--vw` не прыгнул на 15px.
+ */
+export function settledViewportWidth(rootWidth: number, gutter: number): number {
+  return Math.max(0, rootWidth - Math.max(0, gutter));
+}
+
+/**
  * Синхронизация ширины листа в `--vw` и заморозка раскладки на время растягивания.
  *
  * @remarks
@@ -67,14 +75,19 @@ export function useViewportSync(): void {
     let frozen = false;
     let lastDpr = window.devicePixelRatio;
     let lastWidth = window.innerWidth;
+    let lastGutter = 0;
 
     function publish(width: number): void {
       root.style.setProperty('--vw', `${width}px`);
     }
 
-    /** Свободный `body`: его ширина и есть ширина листа. */
+    /** Свободный `body`: его ширина и есть ширина листа (без полосы прокрутки). */
     function publishFree(): void {
-      publish(body.clientWidth || root.clientWidth);
+      const sheet = body.clientWidth || root.clientWidth;
+      if (body.clientWidth > 0 && root.clientWidth >= body.clientWidth) {
+        lastGutter = root.clientWidth - body.clientWidth;
+      }
+      publish(sheet);
     }
     publishFree();
 
@@ -92,10 +105,9 @@ export function useViewportSync(): void {
       delete body.dataset['viewportFrozen'];
       delete body.dataset['resizing'];
       body.dataset['viewportSettling'] = 'true';
-      /* Ширина `body` ещё держится по старому `--vw`, поэтому читаем окно: полоса
-         прокрутки вернулась вместе со снятием заморозки, `clientWidth` уже без неё.
-         Переход стартует с замороженной ширины. */
-      publish(root.clientWidth);
+      /* Ширина `body` ещё держится по старому `--vw`, поэтому читаем окно и вычитаем
+         последнюю известную ширину полосы прокрутки (`scrollbar-gutter: stable`). */
+      publish(settledViewportWidth(root.clientWidth, lastGutter));
       window.dispatchEvent(new Event(VIEWPORT_SETTLED_EVENT));
       if (settlingTimer) clearTimeout(settlingTimer);
       settlingTimer = setTimeout(() => {

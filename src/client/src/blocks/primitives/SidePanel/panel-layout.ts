@@ -76,6 +76,12 @@ export function syncPanelLayout(): void {
   if (!decision) return;
   document.body.dataset['panelLayout'] = decision.mode;
   if (decision.yielding) {
+    // Синхронно снимаем уступившую панель с body до старта CSS-перехода центра,
+    // иначе при settle() центр и оставшаяся панель разъезжаются на кадры.
+    const yieldDataKey = decision.yielding === 'left' ? 'sidePanelLeft' : 'sidePanelRight';
+    const yieldCssKey = decision.yielding === 'left' ? '--side-panel-left' : '--side-panel-right';
+    delete document.body.dataset[yieldDataKey];
+    document.body.style.removeProperty(yieldCssKey);
     window.dispatchEvent(new CustomEvent(YIELD_EVENT, { detail: decision.yielding }));
   }
 }

@@ -738,4 +738,130 @@ test.describe('SidePanel — правая панель (каталог/плей�
 
     await expect(panel).toHaveAttribute('data-open', 'false');
   });
+
+  for (const order of ['left-then-right', 'right-then-left'] as const) {
+    test(`обе панели, сжатие 1600 -> 1250 (${order}): без зазора между центром и оставшейся панелью при доезде`, async ({
+      page,
+    }) => {
+      const keptSide = order === 'left-then-right' ? 'right' : 'left';
+      const yieldedSide = order === 'left-then-right' ? 'left' : 'right';
+
+      await page.setViewportSize({ width: 1600, height: 800 });
+      await page.goto('/shop', { waitUntil: 'networkidle' });
+
+      const openLeft = () =>
+        page
+          .getByRole('button', { name: /Все фильтры/i })
+          .first()
+          .click();
+      const openRight = () =>
+        page.evaluate(() =>
+          (document.querySelector('[data-part="catalog-toggle"]') as HTMLElement).click(),
+        );
+
+      if (order === 'left-then-right') {
+        await openLeft();
+        await page.waitForTimeout(200);
+        await openRight();
+      } else {
+        await openRight();
+        await page.waitForTimeout(200);
+        await openLeft();
+      }
+      await page.waitForTimeout(900);
+
+      await expect(page.locator('aside[data-side="left"]')).toHaveAttribute('data-open', 'true');
+      await expect(page.locator('aside[data-side="right"]')).toHaveAttribute('data-open', 'true');
+
+      // Запускаем покадровый семплер зазора между центром и оставшейся панелью на время freeze/settle.
+      await page.evaluate((kept) => {
+        type Frame = {
+          t: number;
+          bodyW: number;
+          cl: number;
+          cr: number;
+          pl: number;
+          pr: number;
+          gap: number;
+          frozen: boolean;
+          settling: boolean;
+        };
+        const win = window as unknown as { __settleFrames: Frame[]; __sampling: boolean };
+        win.__settleFrames = [];
+        win.__sampling = true;
+        const t0 = performance.now();
+        const sample = () => {
+          if (!win.__sampling) return;
+          const center = document.querySelector('[data-slot="center"]')?.getBoundingClientRect();
+          const panel = document
+            .querySelector(`.side-panel--push[data-side="${kept}"]`)
+            ?.getBoundingClientRect();
+          if (center && panel) {
+            const gap =
+              kept === 'right'
+                ? Math.round((panel.left - center.right) * 10) / 10
+                : Math.round((center.left - panel.right) * 10) / 10;
+            win.__settleFrames.push({
+              t: Math.round(performance.now() - t0),
+              bodyW: Math.round(document.body.getBoundingClientRect().width * 10) / 10,
+              cl: Math.round(center.left * 10) / 10,
+              cr: Math.round(center.right * 10) / 10,
+              pl: Math.round(panel.left * 10) / 10,
+              pr: Math.round(panel.right * 10) / 10,
+              gap,
+              frozen: document.body.dataset.viewportFrozen === 'true',
+              settling: document.body.dataset.viewportSettling === 'true',
+            });
+          }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }, keptSide);
+
+      await page.setViewportSize({ width: 1250, height: 800 });
+      await page.waitForFunction(() => document.body.dataset.viewportFrozen === 'true');
+      await waitSettled(page);
+      await page.waitForTimeout(150);
+
+      const frames = await page.evaluate(() => {
+        const win = window as unknown as {
+          __settleFrames: Array<{
+            t: number;
+            bodyW: number;
+            cl: number;
+            cr: number;
+            pl: number;
+            pr: number;
+            gap: number;
+            frozen: boolean;
+            settling: boolean;
+          }>;
+          __sampling: boolean;
+        };
+        win.__sampling = false;
+        return win.__settleFrames;
+      });
+
+      const state = await page.evaluate(
+        ({ kept, yielded }) => ({
+          layout: document.body.dataset.panelLayout,
+          keptOpen: document.querySelector(`aside[data-side="${kept}"]`)?.getAttribute('data-open'),
+          yieldedOpen: document
+            .querySelector(`aside[data-side="${yielded}"]`)
+            ?.getAttribute('data-open'),
+        }),
+        { kept: keptSide, yielded: yieldedSide },
+      );
+
+      expect(state.layout).toBe('squeeze');
+      expect(state.keptOpen).toBe('true');
+      expect(state.yieldedOpen).toBe('false');
+
+      const maxGap = frames.reduce((m, f) => Math.max(m, Math.abs(f.gap)), 0);
+      expect(
+        maxGap,
+        `maxGap=${maxGap}; nonZero=${JSON.stringify(frames.filter((f) => Math.abs(f.gap) > 1).slice(0, 15))}`,
+      ).toBeLessThanOrEqual(2);
+    });
+  }
 });

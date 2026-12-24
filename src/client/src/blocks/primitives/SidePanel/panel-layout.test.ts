@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CENTER_MIN_PX, choosePanelLayout, type PanelLayoutInput } from './panel-layout';
+import {
+  CENTER_MIN_PX,
+  choosePanelLayout,
+  syncPanelLayout,
+  YIELD_EVENT,
+  type PanelLayoutInput,
+} from './panel-layout';
 
 const W = 352;
 
@@ -61,4 +67,76 @@ describe('choosePanelLayout', () => {
       yielding: 'left',
     });
   });
+});
+
+describe('syncPanelLayout', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['right', 'left', 'sidePanelLeft', '--side-panel-left'],
+    ['left', 'right', 'sidePanelRight', '--side-panel-right'],
+  ] as const)(
+    'при уступке (last=%s) синхронно снимает %s до отправки side-panel:yield',
+    (last, yielding, yieldDataKey, yieldCssKey) => {
+      const dataset: Record<string, string> = {
+        panelLast: last,
+        sidePanelLeft: 'open',
+        sidePanelRight: 'open',
+      };
+      const props = new Map<string, string>([
+        ['--side-panel-left', '352px'],
+        ['--side-panel-right', '352px'],
+      ]);
+      const dispatched: Array<{ side: string; stillSet: boolean; cssStillSet: boolean }> = [];
+
+      vi.stubGlobal('document', {
+        body: {
+          dataset,
+          style: {
+            removeProperty: (k: string) => {
+              props.delete(k);
+            },
+          },
+        },
+        documentElement: { clientWidth: 1250 },
+        querySelector: () => ({ getBoundingClientRect: () => ({ width: 352 }) }),
+      });
+      vi.stubGlobal('window', {
+        matchMedia: () => ({ matches: true }),
+        dispatchEvent: (event: CustomEvent<string>) => {
+          if (event.type === YIELD_EVENT) {
+            dispatched.push({
+              side: event.detail,
+              stillSet: yieldDataKey in dataset,
+              cssStillSet: props.has(yieldCssKey),
+            });
+          }
+          return true;
+        },
+      });
+      vi.stubGlobal(
+        'CustomEvent',
+        class {
+          constructor(
+            public readonly type: string,
+            init?: { detail?: unknown },
+          ) {
+            this.detail = init?.detail;
+          }
+          readonly detail: unknown;
+        },
+      );
+
+      syncPanelLayout();
+
+      expect(dataset['panelLayout']).toBe('squeeze');
+      expect(dispatched).toEqual([{ side: yielding, stillSet: false, cssStillSet: false }]);
+      const keptDataKey = yielding === 'left' ? 'sidePanelRight' : 'sidePanelLeft';
+      const keptCssKey = yielding === 'left' ? '--side-panel-right' : '--side-panel-left';
+      expect(dataset[keptDataKey]).toBe('open');
+      expect(props.get(keptCssKey)).toBe('352px');
+    },
+  );
 });
