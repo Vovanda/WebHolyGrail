@@ -84,7 +84,7 @@ export interface SidePanelProps {
    * места, куда человек нажал.
    */
   readonly alignTop?: 'screen' | 'trigger';
-  /** В режиме «рядом» (`squeeze`) не закрывать панель кликом мимо — закрытие по крестику или Esc. */
+  /** В режиме «рядом» (`squeeze`) не закрывать панель кликом мимо — закрытие по крестику или Esc. По умолчанию `true` для всех сдвигающих панелей. */
   readonly keepOpenOnDesktop?: boolean;
   readonly className?: string;
 }
@@ -99,7 +99,7 @@ export function SidePanel({
   alignTop = 'screen',
   open: openFromOutside,
   onOpenChange,
-  keepOpenOnDesktop = false,
+  keepOpenOnDesktop = true,
   className,
 }: SidePanelProps) {
   const { open, setOpen, close } = usePanelOpen(openFromOutside, onOpenChange);

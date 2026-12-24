@@ -4,6 +4,25 @@ import { useEffect, type RefObject } from 'react';
 
 import { isDockedLayout } from './panel-layout';
 
+export interface OutsideClickInput {
+  readonly keepOpenOnDesktop: boolean;
+  readonly docked: boolean;
+  readonly insidePanel: boolean;
+  readonly insideTrigger: boolean;
+  readonly insidePortal: boolean;
+  readonly detailLink: boolean;
+  readonly keepTarget: boolean;
+}
+
+/** Решение о закрытии панели по клику мимо; `true` — закрыть. */
+export function shouldCloseOnOutsideClick(input: OutsideClickInput): boolean {
+  if (input.insidePanel || input.insideTrigger || input.insidePortal) return false;
+  if (input.keepOpenOnDesktop && input.docked) return false;
+  if (input.detailLink) return false;
+  if (input.docked && input.keepTarget) return false;
+  return true;
+}
+
 /**
  * Закрытие панели по клику мимо.
  *
@@ -36,40 +55,44 @@ export function useOutsideClose({
       const target = event.target as Element | null;
       if (!target) return;
       const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
-      if (
-        panelRef.current &&
-        (panelRef.current.contains(target) || path.includes(panelRef.current))
-      ) {
-        return;
-      }
-      if (
+      const insidePanel = Boolean(
+        panelRef.current && (panelRef.current.contains(target) || path.includes(panelRef.current)),
+      );
+      const insideTrigger = Boolean(
         triggerRef.current &&
-        (triggerRef.current.contains(target) || path.includes(triggerRef.current))
-      ) {
-        return;
-      }
+        (triggerRef.current.contains(target) || path.includes(triggerRef.current)),
+      );
       // Порталы поверх панели (PhotoLightbox / yet-another-react-lightbox, диалоги)
       // монтируются прямо в document.body снаружи panelRef: клик по их кнопкам
       // (зум, стрелки, слайд) не должен закрывать SidePanel на мобилке (< 1024px).
-      if (
+      const insidePortal = Boolean(
         target.closest('.yarl__root, .yarl__portal, [role="dialog"]') ||
         path.some(
           (node) =>
             node instanceof Element && node.matches('.yarl__root, .yarl__portal, [role="dialog"]'),
-        )
-      ) {
-        return;
-      }
-      // На ПК сдвигающая панель стоит рядом с контентом (карта/каталог/новости):
-      // клик мимо неё не должен закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
-      if (keepOpenOnDesktop && isDockedLayout()) return;
+        ),
+      );
       // Клик по другой карточке (#d= / data-detail-dialog) обновляет содержимое
       // открытой панели, а не закрывает её.
-      if (target.closest('[data-detail-dialog], a[href^="#d="]')) return;
+      const detailLink = Boolean(target.closest('[data-detail-dialog], a[href^="#d="]'));
       // На широком экране быстрые фильтры, сброс и поиск относятся к той же работе,
       // что и открытая панель — не захлопываем её при клике по ним.
-      if (isDockedLayout() && target.closest('[data-side-panel-keep]')) return;
-      setOpen(false);
+      const keepTarget = Boolean(target.closest('[data-side-panel-keep]'));
+      // На ПК сдвигающая панель стоит рядом с контентом (карта/каталог/плейлист/новости):
+      // клик мимо неё не должен закрывать панель и дёргать страницу туда-сюда — есть крестик и Esc.
+      if (
+        shouldCloseOnOutsideClick({
+          keepOpenOnDesktop,
+          docked: isDockedLayout(),
+          insidePanel,
+          insideTrigger,
+          insidePortal,
+          detailLink,
+          keepTarget,
+        })
+      ) {
+        setOpen(false);
+      }
     }
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
