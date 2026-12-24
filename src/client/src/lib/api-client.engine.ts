@@ -17,8 +17,10 @@ import type {
   OfferDetailView,
   OfferView,
   PageDoc,
+  ResolvedSiteNavigation,
   ReusableBlockDoc,
   SiteSettings,
+  SitemapEntry,
   VideoChapter,
   VideoSetItem,
   VideoSetRef,
@@ -149,6 +151,32 @@ export async function getSiteSettings(): Promise<SiteSettings | null> {
   // Переключатели едут вместе с настройками: по ним отрисовка блоков знает,
   // какие модули выключены, и рисует заглушку вместо их блоков.
   return { ...((await response.json()) as SiteSettings), toggles };
+}
+
+/**
+ * Получить вычисленные слоты навигации (шапка, боковое меню, подвал) для маршрута.
+ */
+export async function getNavigationSlots(
+  pathname?: string | null,
+): Promise<ResolvedSiteNavigation | null> {
+  const path = pathname?.trim() || '/';
+  const response = await fetch(`${CMS_URL}/api/navigation/slots?path=${encodeURIComponent(path)}`, {
+    cache: 'no-store',
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  return (await response.json().catch(() => null)) as ResolvedSiteNavigation | null;
+}
+
+/**
+ * Получить канонические URL для `/sitemap.xml` из единого реестра провайдеров CMS.
+ */
+export async function getSitemapEntries(): Promise<SitemapEntry[] | null> {
+  const response = await fetch(`${CMS_URL}/api/navigation/sitemap`, { cache: 'no-store' }).catch(
+    () => null,
+  );
+  if (!response?.ok) return null;
+  const data = (await response.json().catch(() => null)) as { entries?: SitemapEntry[] } | null;
+  return Array.isArray(data?.entries) ? data.entries : null;
 }
 
 /**
@@ -340,6 +368,7 @@ export async function listAllThreads(): Promise<ReadonlyArray<BlogThread>> {
 export interface SitemapEntryDoc {
   readonly slug: string;
   readonly updatedAt?: string;
+  readonly seo?: { readonly noindex?: boolean | null | undefined } | null | undefined;
 }
 
 /**

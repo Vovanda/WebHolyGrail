@@ -6,7 +6,7 @@ import { PATHNAME_HEADER } from '@/lib/pathname-header';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 
-import { getSiteSettings } from '@/lib/api-client';
+import { getNavigationSlots, getSiteSettings } from '@/lib/api-client';
 import { resolveMediaUrl } from '@/lib/media';
 import { ThemeBootstrap } from '@/lib/theme-bootstrap';
 import { PaletteOverride } from '@/lib/palette-override';
@@ -49,10 +49,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const settings = (await getSiteSettings().catch(() => null)) ?? FALLBACK_SITE_SETTINGS;
   // Адрес кладёт middleware: серверной раскладке его больше взять негде,
-  // а панели вроде плейлиста нужны не на каждой странице.
+  // а панели вроде плейлиста и переопределения меню нужны не на каждой странице.
   const pathname = (await headers()).get(PATHNAME_HEADER);
+  const [rawSettings, navigation] = await Promise.all([
+    getSiteSettings().catch(() => null),
+    getNavigationSlots(pathname).catch(() => null),
+  ]);
+  const baseSettings = rawSettings ?? FALLBACK_SITE_SETTINGS;
+  const settings = navigation ? { ...baseSettings, navigation } : baseSettings;
   const layoutConfig = settings.layout ?? FALLBACK_SITE_SETTINGS.layout!;
   const themeConfig = settings.theme ?? FALLBACK_SITE_SETTINGS.theme!;
   const activeCounters = resolveActiveCounters(

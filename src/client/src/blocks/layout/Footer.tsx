@@ -5,6 +5,7 @@ import {
   FOOTER_CREDITS_KEY,
   FOOTER_ENGINE_CREDIT_KEY,
   type FooterSettings,
+  resolveNavSlot,
   siteNav,
   type SiteSettings,
 } from 'contracts';
@@ -115,9 +116,13 @@ export function Footer({
   const docs = data.docsLinks ?? [];
   const project = data.projectLinks ?? [];
   // settings-based fallback: если в node.data нет docsLinks/projectLinks,
-  // используем SiteSettings.footerNav (или mainNav как fallback) — даёт
-  // контент-менеджеру управление footer-nav через CMS без правки кода.
-  const settingsNav = settings.footerNav?.length ? settings.footerNav : siteNav(settings);
+  // используем вычисленный слот footer (или legacy footerNav/mainNav, R10).
+  const legacyFallback = settings.footerNav?.length ? settings.footerNav : siteNav(settings);
+  const footerSlot = resolveNavSlot(settings.navigation, 'footer', legacyFallback);
+  if (!footerSlot.visible) return null;
+  const settingsNav = footerSlot.items;
+  const navGroups = settingsNav.filter((item) => item.children && item.children.length > 0);
+  const flatLinks = settingsNav.filter((item) => !item.children || item.children.length === 0);
   const year = new Date().getFullYear();
   const version = process.env.NEXT_PUBLIC_WHG_VERSION;
   /*
@@ -133,7 +138,20 @@ export function Footer({
   const hasDocs = docs.length > 0;
   const hasProject = project.length > 0;
   const hasSettingsNav = !hasDocs && !hasProject && settingsNav.length > 0;
-  const columns = 1 + (hasDocs ? 1 : 0) + (hasProject ? 1 : 0) + (hasSettingsNav ? 1 : 0);
+  const hasGroupedNav = hasSettingsNav && navGroups.length > 0;
+  const columns =
+    1 +
+    (hasDocs ? 1 : 0) +
+    (hasProject ? 1 : 0) +
+    (hasGroupedNav ? navGroups.length + (flatLinks.length > 0 ? 1 : 0) : hasSettingsNav ? 1 : 0);
+  const gridColsClass =
+    columns >= 4
+      ? 'md:grid-cols-4'
+      : columns === 3
+        ? 'md:grid-cols-3'
+        : columns === 2
+          ? 'md:grid-cols-2'
+          : 'md:grid-cols-1';
 
   return (
     <footer className="relative text-ink">
@@ -154,7 +172,7 @@ export function Footer({
             // sm+ = 2 cols (wordmark тоже full-width на узких sm-tablets);
             // md+ = равные 1/2/3 cols
             'footer-center mx-auto w-full max-w-wide shrink-0 border-t border-border px-4 md:px-6 py-10 md:py-14 grid gap-6 md:gap-12 grid-cols-2',
-            columns === 3 ? 'md:grid-cols-3' : columns === 2 ? 'md:grid-cols-2' : 'md:grid-cols-1',
+            gridColsClass,
           ].join(' ')}
         >
           {/* Col 1 — wordmark + tagline. Full-width на mobile/sm (col-span-2),
@@ -206,16 +224,35 @@ export function Footer({
           )}
 
           {/* Fallback: если node.data не задал docsLinks/projectLinks — показываем
-            SiteSettings.footerNav (или mainNav) единой колонкой "Навигация". */}
-          {hasSettingsNav && (
+            слот footer (группы с children идут отдельными колонками, плоские — в «Навигация»). */}
+          {hasGroupedNav &&
+            navGroups.map((group) => (
+              <nav key={group.id}>
+                <div className="font-display font-semibold text-ink text-sm mb-3">
+                  {group.href ? <FooterLink href={group.href} label={group.label} /> : group.label}
+                </div>
+                <ul className="space-y-2">
+                  {group.children?.map((child) =>
+                    child.href ? (
+                      <li key={child.id}>
+                        <FooterLink href={child.href} label={child.label} />
+                      </li>
+                    ) : null,
+                  )}
+                </ul>
+              </nav>
+            ))}
+          {hasSettingsNav && (!hasGroupedNav || flatLinks.length > 0) && (
             <nav>
               <div className="font-display font-semibold text-ink text-sm mb-3">Навигация</div>
               <ul className="space-y-2">
-                {settingsNav.map((item) => (
-                  <li key={item.href}>
-                    <FooterLink href={item.href} label={item.label} />
-                  </li>
-                ))}
+                {(hasGroupedNav ? flatLinks : settingsNav).map((item) =>
+                  item.href ? (
+                    <li key={item.id}>
+                      <FooterLink href={item.href} label={item.label} />
+                    </li>
+                  ) : null,
+                )}
               </ul>
             </nav>
           )}

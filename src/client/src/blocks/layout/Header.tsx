@@ -3,11 +3,13 @@ import { Github } from 'lucide-react';
 import {
   type BlockNode,
   isModuleEnabled,
+  resolveNavSlot,
   shopSettings,
   siteNav,
   type SiteSettings,
 } from 'contracts';
 
+import { HeaderNav } from './HeaderNav';
 import { ThemeToggle } from './ThemeToggle';
 import { BrandMark } from '@/blocks/primitives/BrandMark';
 import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
@@ -47,7 +49,8 @@ export function Header({
 }) {
   const data = node.data ?? {};
   // Пункт каталога появляется сам, пока магазин включён (siteNav).
-  const nav = siteNav(settings);
+  const slot = resolveNavSlot(settings.navigation, 'header', siteNav(settings));
+  if (!slot.visible) return null;
   const showThemeToggle = settings.theme?.userToggle ?? true;
   const githubUrl = data.githubUrl;
   const cta = data.primaryCta;
@@ -98,20 +101,8 @@ export function Header({
           среднюю секцию, лишние пункты обрезаются, а не ложатся поверх панели. Пока места
           хватает, ряд стоит по центру (mx-auto схлопывается, когда ряд шире полосы).
         */}
-        <nav className="hidden lg:block min-w-0 flex-1 overflow-hidden text-sm">
-          <div className="mx-auto flex w-max items-center gap-7">
-            {nav.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                target={item.external ? '_blank' : undefined}
-                rel={item.external ? 'noopener noreferrer' : undefined}
-                className="text-muted hover:text-ink transition-colors whitespace-nowrap"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
+        <nav className="hidden lg:block min-w-0 flex-1 overflow-x-clip overflow-y-visible text-sm">
+          <HeaderNav items={slot.items} />
         </nav>
 
         {/* Right — GitHub · заказы · корзина · ThemeToggle · CTA */}

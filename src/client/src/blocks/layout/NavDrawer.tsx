@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { type BlockNode, siteNav, type SiteSettings } from 'contracts';
+import { type BlockNode, resolveNavSlot, siteNav, type SiteSettings } from 'contracts';
 
 import { BrandMark } from '@/blocks/primitives/BrandMark';
 
@@ -34,7 +34,8 @@ export function NavDrawer({
   const side = node.data?.side ?? 'right';
   const width = node.data?.width ?? 280;
   // Пункт каталога появляется сам, пока магазин включён (siteNav).
-  const nav = siteNav(settings);
+  const slot = resolveNavSlot(settings.navigation, 'drawer', siteNav(settings));
+  const nav = slot.items;
   const phone = settings.contacts?.phone;
   const email = settings.contacts?.email;
   const hours = settings.contacts?.hours;
@@ -59,6 +60,7 @@ export function NavDrawer({
   // жмёт бургер и получает пустоту. На свежем сайте меню и контакты ещё не
   // заполнены, поэтому проверяем перед отрисовкой, а не полагаемся на то, что
   // владелец успел всё внести.
+  if (!slot.visible) return null;
   const hasContent = nav.length > 0 || Boolean(phone || email || hours) || social.length > 0;
   if (!hasContent) return null;
 
@@ -160,54 +162,60 @@ export function NavDrawer({
               <ul>
                 {nav.map((item) => (
                   <li
-                    key={item.href}
+                    key={item.id}
                     className="relative after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border last:after:hidden"
                   >
-                    <Link
-                      href={item.href}
-                      target={item.external ? '_blank' : undefined}
-                      rel={item.external ? 'noopener noreferrer' : undefined}
-                      onClick={() => setOpen(false)}
-                      className="
-                    group relative flex items-center px-6 py-4
-                    font-display text-lg text-ink
-                    hover:bg-accent/10 hover:text-accent
-                    transition-colors
-                  "
-                    >
-                      <span
-                        aria-hidden
+                    {item.href ? (
+                      <Link
+                        href={item.href}
+                        target={item.external ? '_blank' : undefined}
+                        rel={item.external ? 'noopener noreferrer' : undefined}
+                        onClick={() => setOpen(false)}
                         className="
-                      absolute left-0 top-0 bottom-0 w-1 bg-accent
-                      opacity-0 group-hover:opacity-100 transition-opacity
+                      group relative flex items-center px-6 py-4
+                      font-display text-lg text-ink
+                      hover:bg-accent/10 hover:text-accent
+                      transition-colors
                     "
-                      />
-                      <span>{item.label}</span>
-                    </Link>
+                      >
+                        <span
+                          aria-hidden
+                          className="
+                        absolute left-0 top-0 bottom-0 w-1 bg-accent
+                        opacity-0 group-hover:opacity-100 transition-opacity
+                      "
+                        />
+                        <span>{item.label}</span>
+                      </Link>
+                    ) : (
+                      <div className="px-6 py-4 font-display text-lg text-ink">{item.label}</div>
+                    )}
 
                     {/* Подпункты открыты сразу. Прятать их за раскрытием — требовать
                     лишнее касание ради того, что и так помещается, а для раздела
                     из девяти направлений это основной способ попасть внутрь. */}
                     {item.children && item.children.length > 0 && (
                       <ul className="pb-2">
-                        {item.children.map((child) => (
-                          <li key={child.href}>
-                            <Link
-                              href={child.href}
-                              target={child.external ? '_blank' : undefined}
-                              rel={child.external ? 'noopener noreferrer' : undefined}
-                              onClick={() => setOpen(false)}
-                              className="
-                            block py-2 pl-10 pr-6
-                            font-display text-sm text-muted
-                            hover:bg-accent/10 hover:text-accent
-                            transition-colors
-                          "
-                            >
-                              {child.label}
-                            </Link>
-                          </li>
-                        ))}
+                        {item.children.map((child) =>
+                          child.href ? (
+                            <li key={child.id}>
+                              <Link
+                                href={child.href}
+                                target={child.external ? '_blank' : undefined}
+                                rel={child.external ? 'noopener noreferrer' : undefined}
+                                onClick={() => setOpen(false)}
+                                className="
+                              block py-2 pl-10 pr-6
+                              font-display text-sm text-muted
+                              hover:bg-accent/10 hover:text-accent
+                              transition-colors
+                            "
+                              >
+                                {child.label}
+                              </Link>
+                            </li>
+                          ) : null,
+                        )}
                       </ul>
                     )}
                   </li>

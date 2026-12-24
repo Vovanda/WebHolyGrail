@@ -166,4 +166,91 @@ describe('Footer', () => {
     expect(html).not.toContain('Web Holy Grail');
     expect(html).toContain('SawKing Tech');
   });
+
+  it('строит отдельные колонки из NavNode.children, а плоские ссылки собирает в «Навигация»', () => {
+    const html = renderToStaticMarkup(
+      <Footer
+        node={{ blockType: 'footer', id: 'f4', data: {} }}
+        settings={{
+          ...BASE_SETTINGS,
+          navigation: {
+            header: { visible: true, items: [] },
+            drawer: { visible: true, items: [] },
+            footer: {
+              visible: true,
+              items: [
+                {
+                  id: 'g-shop',
+                  label: 'Каталог',
+                  href: '/shop',
+                  children: [
+                    { id: 'c-tools', label: 'Инструмент', href: '/shop/tools' },
+                    { id: 'c-paint', label: 'Краски', href: '/shop/paint' },
+                  ],
+                },
+                {
+                  id: 'g-docs',
+                  label: 'Справка',
+                  children: [{ id: 'c-faq', label: 'FAQ', href: '/faq' }],
+                },
+                { id: 'flat-1', label: 'Контакты', href: '/contacts' },
+              ],
+            },
+          },
+        }}
+      />,
+    );
+
+    expect(html).toContain('md:grid-cols-4');
+    expect(html).toContain('href="/shop"');
+    expect(html).toContain('href="/shop/tools"');
+    expect(html).toContain('Справка');
+    expect(html).toContain('href="/faq"');
+    expect(html).toContain('Навигация');
+    expect(html).toContain('href="/contacts"');
+  });
+
+  it('скрывает подвал при footer.visible=false', () => {
+    const html = renderToStaticMarkup(
+      <Footer
+        node={{ blockType: 'footer', id: 'f5', data: {} }}
+        settings={{
+          ...BASE_SETTINGS,
+          navigation: {
+            header: { visible: true, items: [] },
+            drawer: { visible: true, items: [] },
+            footer: { visible: false, items: [{ id: 'x', label: 'Скрытая', href: '/x' }] },
+          },
+        }}
+      />,
+    );
+    expect(html).toBe('');
+  });
+
+  it('сохраняет R10: legacy docsLinks/projectLinks перекрывают слот footer', () => {
+    const html = renderToStaticMarkup(
+      <Footer
+        node={{
+          blockType: 'footer',
+          id: 'f6',
+          data: {
+            docsLinks: [{ label: 'Старая дока', href: '/old-docs' }],
+          },
+        }}
+        settings={{
+          ...BASE_SETTINGS,
+          navigation: {
+            header: { visible: true, items: [] },
+            drawer: { visible: true, items: [] },
+            footer: {
+              visible: true,
+              items: [{ id: 'new-1', label: 'Новое меню', href: '/new-menu' }],
+            },
+          },
+        }}
+      />,
+    );
+    expect(html).toContain('Старая дока');
+    expect(html).not.toContain('Новое меню');
+  });
 });
