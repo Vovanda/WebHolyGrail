@@ -271,7 +271,24 @@ test.describe('SidePanel — правая панель (каталог/плей�
       await page
         .locator('.side-panel--push[data-side="right"] button[aria-label="Закрыть"]')
         .click();
-      await page.waitForTimeout(700);
+
+      // Пока закрывающаяся панель уезжает, раскладка «две панели» держится:
+      // центр не распрямляется рывком, и панель не оказывается поверх него.
+      await page.waitForTimeout(150);
+      const midClose = await page.evaluate(() => {
+        const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();
+        return {
+          rightAttr: document.body.getAttribute('data-side-panel-right'),
+          left: Math.round(center.left),
+          right: Math.round(center.right),
+        };
+      });
+      expect(midClose.rightAttr).toBe('open');
+      expect(Math.abs(midClose.left - both.center.left)).toBeLessThanOrEqual(2);
+      expect(Math.abs(midClose.right - both.center.right)).toBeLessThanOrEqual(2);
+
+      // Ход панели 520 мс; запас на загруженную машину, где кадры тянутся дольше.
+      await page.waitForTimeout(1100);
 
       const one = await page.evaluate(() => {
         const center = document.querySelector('[data-slot="center"]')!.getBoundingClientRect();

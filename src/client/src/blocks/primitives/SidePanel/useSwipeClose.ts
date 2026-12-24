@@ -113,11 +113,13 @@ export function useSwipeClose({
         dragPx >= Math.max(72, panelW * 0.25) || (dragPx >= 36 && velocity >= 0.45);
 
       resetInlineDrag();
-      if (shouldClose) {
-        close();
-      } else {
-        document.body.style.setProperty(cssKey, width);
-      }
+      /*
+        Ширина возвращается и при закрытии: пока вторая панель открыта, признак
+        закрывающейся держится до конца хода, и в нём не должна залипнуть
+        «недотянутая» ширина от пальца.
+      */
+      document.body.style.setProperty(cssKey, width);
+      if (shouldClose) close();
     };
 
     panel.addEventListener('touchstart', onTouchStart, { passive: true });
