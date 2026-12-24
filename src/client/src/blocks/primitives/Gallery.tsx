@@ -146,7 +146,9 @@ export function Gallery({
           {(item) => (
             <figure className="relative m-0 h-full">
               {isRecording(item) ? (
-                still(item, PLACE.tiles)
+                /* Запись заполняет ячейку так же, как снимок: иначе кадр остаётся ниже ячейки,
+                   треугольник стоит по центру ячейки без кадра, а подпись отрывается вниз. */
+                still(item, PLACE.tiles, 'h-full w-full')
               ) : (
                 <MediaImage
                   media={item.file}
@@ -229,7 +231,7 @@ export function Gallery({
  */
 function PlayIcon() {
   return (
-    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 backdrop-blur">
+    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 shadow-lg ring-1 ring-white/35 backdrop-blur">
       <svg viewBox="0 0 24 24" className="h-6 w-6 fill-white" aria-hidden="true">
         {/* Центр тяжести треугольника стоит в центре значка (12, 12): треугольник, выровненный по
             рамке, кажется смещённым вправо, так как вся масса у его основания. */}
