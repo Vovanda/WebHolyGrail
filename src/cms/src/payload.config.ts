@@ -9,6 +9,8 @@ import { en } from '@payloadcms/translations/languages/en';
 import { buildConfig } from 'payload';
 import sharp from 'sharp';
 
+import { SQLITE_BUSY_TIMEOUT_MS } from './lib/db/sqlite-options';
+
 import { adoptEnvToggles } from './lib/toggles/adopt';
 import { adoptSystemToggles } from './lib/toggles/system';
 import { CaretReadyFeature } from './editor/caret-ready';
@@ -251,6 +253,10 @@ export default buildConfig({
         ? { encryptionKey: process.env.DATABASE_ENCRYPTION_KEY }
         : {}),
     },
+    // PRAGMA busy_timeout действует на соединение, а не на файл БД: без него
+    // параллельная запись в рантайме и при сине-зелёной выкладке падает с
+    // SQLITE_BUSY / database is locked.
+    busyTimeout: SQLITE_BUSY_TIMEOUT_MS,
     // Drizzle push выключен: схема меняется только через миграции.
     // Workflow — `.claude/skills/payload-migration/SKILL.md`.
     push: false,

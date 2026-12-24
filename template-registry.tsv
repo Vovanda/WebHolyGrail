@@ -933,6 +933,8 @@ mirror	src/cms/src/lib/bytes.ts
 mirror	src/cms/src/lib/channel.test.ts
 mirror	src/cms/src/lib/channel.ts
 mirror	src/cms/src/lib/ci-workflows.test.ts
+mirror	src/cms/src/lib/db/sqlite-busy-timeout.test.ts
+mirror	src/cms/src/lib/db/sqlite-options.ts
 mirror	src/cms/src/lib/enum-names.ts
 mirror	src/cms/src/lib/hls.test.ts
 mirror	src/cms/src/lib/hls.ts

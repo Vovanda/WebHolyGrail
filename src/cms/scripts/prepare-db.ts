@@ -22,8 +22,7 @@ import { existsSync } from 'node:fs';
 
 import Database from 'libsql';
 
-/** Сколько ждать освобождения базы, прежде чем признать её занятой. */
-const BUSY_TIMEOUT_MS = 15_000;
+import { SQLITE_BUSY_TIMEOUT_MS } from '../src/lib/db/sqlite-options.js';
 
 function sourceFromEnv(): string {
   const uri = process.env['DATABASE_URI'] ?? '';
@@ -49,7 +48,7 @@ function main(): void {
   const db = new Database(source, (key ? { encryptionKey: key } : {}) as OpenOptions);
 
   try {
-    db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    db.pragma(`busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
 
     const before = journalMode(db);
     if (before !== 'wal') {
@@ -60,7 +59,7 @@ function main(): void {
     console.log(
       `подготовка базы: журнал ${after}` +
         (before === after ? ' (был уже такой)' : ` (был ${before})`) +
-        `, ожидание блокировки ${BUSY_TIMEOUT_MS} мс`,
+        `, ожидание блокировки ${SQLITE_BUSY_TIMEOUT_MS} мс`,
     );
 
     if (after !== 'wal') {
