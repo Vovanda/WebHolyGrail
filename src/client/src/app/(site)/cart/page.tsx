@@ -6,7 +6,6 @@ import { CATALOG_HREF, isModuleEnabled, shopSettings } from 'contracts';
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PreviewLiveData } from '@/blocks/primitives/PreviewLiveData';
 import { RefreshOnSave } from '@/blocks/primitives/RefreshOnSave';
-import { Cart } from '@/blocks/primitives/Shop/Cart';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
 import { renderBlockNode } from '@/layouts/site-layout';
 import { getPageBySlug } from '@/lib/api-client';
@@ -88,10 +87,7 @@ export default async function CartPage() {
           currentPath="/cart"
         />
       </div>
-      <Cart
-        node={{ blockType: 'shop-cart', id: 'default-cart', data: {} }}
-        checkout={shop.checkout}
-      />
+      {renderBlockNode({ blockType: 'shop-cart', id: 'default-cart', data: {} }, activeSettings)}
     </>
   );
 }
