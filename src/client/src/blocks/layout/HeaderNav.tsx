@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { NavNode } from 'contracts';
+import { resolveNavSlot, type NavItem, type NavNode } from 'contracts';
+
+import { useSiteNavigation } from './NavigationProvider';
 
 /**
  * Горизонтальная строка навигации шапки с доступным выпадающим списком.
@@ -12,7 +14,20 @@ import type { NavNode } from 'contracts';
  * Поддерживает клик, клавиатуру (`Enter`/`Space`, `Escape` с возвратом фокуса,
  * `ArrowDown`/`ArrowUp` по ссылкам подменю) и закрытие по клику снаружи.
  */
-export function HeaderNav({ items }: { readonly items: readonly NavNode[] }) {
+export function HeaderNav({
+  items: initialItems,
+  liveSlot,
+  fallbackItems,
+}: {
+  readonly items: readonly NavNode[];
+  readonly liveSlot?: 'header' | undefined;
+  readonly fallbackItems?: readonly NavItem[] | undefined;
+}) {
+  const { navigation } = useSiteNavigation();
+  const items =
+    liveSlot && navigation
+      ? resolveNavSlot(navigation, liveSlot, fallbackItems ?? []).items
+      : initialItems;
   const [openId, setOpenId] = useState<string | null>(null);
   const navRef = useRef<HTMLDivElement | null>(null);
   const triggerRefs = useRef(new Map<string, HTMLButtonElement>());

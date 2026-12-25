@@ -12,7 +12,10 @@ import { SiteLayout } from './SiteLayout';
 
 const settings = { siteName: 'Проверка' } as SiteSettings;
 
-function layoutWith(routes?: ReadonlyArray<string>): SiteLayoutConfig {
+function layoutWith(
+  routes?: ReadonlyArray<string>,
+  excludeRoutes?: ReadonlyArray<string>,
+): SiteLayoutConfig {
   return {
     grid: { template: 'classic-site' },
     panels: [
@@ -26,14 +29,19 @@ function layoutWith(routes?: ReadonlyArray<string>): SiteLayoutConfig {
         slot: 'bottom',
         content: { kind: 'block', node: { blockType: 'footer', id: 'f', data: {} } },
         ...(routes ? { routes } : {}),
+        ...(excludeRoutes ? { excludeRoutes } : {}),
       },
     ],
   };
 }
 
-function panelsOn(pathname: string | null, routes?: ReadonlyArray<string>): string[] {
+function panelsOn(
+  pathname: string | null,
+  routes?: ReadonlyArray<string>,
+  excludeRoutes?: ReadonlyArray<string>,
+): string[] {
   const html = renderToStaticMarkup(
-    <SiteLayout config={layoutWith(routes)} settings={settings} pathname={pathname}>
+    <SiteLayout config={layoutWith(routes, excludeRoutes)} settings={settings} pathname={pathname}>
       <main>содержимое</main>
     </SiteLayout>,
   );
@@ -61,6 +69,11 @@ describe('отбор панелей по адресу', () => {
 
   it('адрес неизвестен - панель показывается', () => {
     expect(panelsOn(null, ['/video'])).toContain('только-видео');
+  });
+
+  it('excludeRoutes скрывает панель на исключённом маршруте и оставляет на остальных', () => {
+    expect(panelsOn('/shop/catalog', undefined, ['/shop/*'])).not.toContain('только-видео');
+    expect(panelsOn('/blog', undefined, ['/shop/*'])).toContain('только-видео');
   });
 });
 

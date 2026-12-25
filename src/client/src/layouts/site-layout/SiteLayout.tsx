@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { PanelConfig, SiteLayoutConfig, SiteSettings, SlotName } from 'contracts';
 
 import { ContextNavPanel } from '@/blocks/layout/ContextNavPanel';
+import { NavigationProvider } from '@/blocks/layout/NavigationProvider';
 import { MediaReveal, PageLightbox } from '@/blocks/primitives/Media';
 import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
 import { ViewportSync } from '@/blocks/primitives/SidePanel/ViewportSync';
@@ -9,9 +10,10 @@ import { ViewportSync } from '@/blocks/primitives/SidePanel/ViewportSync';
 import { blockSpaceVars, hasBackdrop } from '@/lib/page-backdrop';
 
 import { PageBackdrop } from './PageBackdrop';
-import { panelMatchesRoute } from './panel-routes';
+import { panelHasRouteFilter } from './panel-routes';
 import { panelScreenClass } from './panel-visibility';
 import { renderPanelContent } from './renderPanelContent';
+import { RoutePanelGate } from './RoutePanelGate';
 
 /**
  * Универсальный layout-движок Holy Grail (Panel/Slot composition).
@@ -52,9 +54,7 @@ export function SiteLayout({
   readonly pathname?: string | null;
   readonly children: ReactNode;
 }) {
-  const grouped = groupPanelsBySlot(
-    config.panels.filter((panel) => panelMatchesRoute(panel.routes, pathname)),
-  );
+  const grouped = groupPanelsBySlot(config.panels);
 
   warnUnimplementedSlots(grouped);
 
@@ -73,107 +73,114 @@ export function SiteLayout({
       Слоты идут вплотную: общий зазор между ними отделял шапку от содержимого
       полосой фона страницы, хотя отступ - дело самого содержимого.
     */
-    <div
-      data-site-shell
-      data-backdrop={hasBackdrop(settings) ? '' : undefined}
-      className="relative flex min-h-screen flex-col text-ink"
-      style={blockSpaceVars(settings)}
+    <NavigationProvider
+      initialNavigation={settings.navigation ?? null}
+      initialPathname={pathname ?? null}
     >
-      <ViewportSync />
-      <PageBackdrop background={settings.pageBackground} />
-      {grouped.top.length > 0 && (
-        <div
-          data-slot="top"
-          data-sticky={settings.header?.sticky ? '' : undefined}
-          className="flex flex-col"
-        >
-          {grouped.top.map((panel) => (
-            <PanelHost key={panel.id} panel={panel} settings={settings} />
-          ))}
-        </div>
-      )}
+      <div
+        data-site-shell
+        data-backdrop={hasBackdrop(settings) ? '' : undefined}
+        className="relative flex min-h-screen flex-col text-ink"
+        style={blockSpaceVars(settings)}
+      >
+        <ViewportSync />
+        <PageBackdrop background={settings.pageBackground} />
+        {grouped.top.length > 0 && (
+          <div
+            data-slot="top"
+            data-sticky={settings.header?.sticky ? '' : undefined}
+            className="flex flex-col"
+          >
+            {grouped.top.map((panel) => (
+              <PanelHost key={panel.id} panel={panel} settings={settings} pathname={pathname} />
+            ))}
+          </div>
+        )}
 
-      {isClassicSite ? (
-        <div data-slot-row="center" className="relative flex flex-1 w-full">
-          <RowSlitGlow outerColor="var(--color-page-bg)" innerColor="var(--color-bg)" />
-          {/*
-            Оба пустых крыла выводятся в HTML ДО [data-slot="center"] и расставляются
-            через CSS `order`: при SSR-стриминге длинной страницы правое крыло иначе
-            приходит в самом конце потока, и до его прихода левое `flex-1` прижимает
-            весь контент к правому краю экрана.
-          */}
-          <div
-            aria-hidden="true"
-            data-wing="left"
-            className="center-side order-1 flex-1 min-w-0 overflow-hidden"
-          />
-          <div
-            aria-hidden="true"
-            data-wing="right"
-            className="center-side order-3 flex-1 min-w-0 overflow-hidden"
-          />
-          <div data-slot="center" className={`order-2 ${centerContentClass}`}>
+        {isClassicSite ? (
+          <div data-slot-row="center" className="relative flex flex-1 w-full">
+            <RowSlitGlow outerColor="var(--color-page-bg)" innerColor="var(--color-bg)" />
+            {/*
+              Оба пустых крыла выводятся в HTML ДО [data-slot="center"] и расставляются
+              через CSS `order`: при SSR-стриминге длинной страницы правое крыло иначе
+              приходит в самом конце потока, и до его прихода левое `flex-1` прижимает
+              весь контент к правому краю экрана.
+            */}
+            <div
+              aria-hidden="true"
+              data-wing="left"
+              className="center-side order-1 flex-1 min-w-0 overflow-hidden"
+            />
+            <div
+              aria-hidden="true"
+              data-wing="right"
+              className="center-side order-3 flex-1 min-w-0 overflow-hidden"
+            />
+            <div data-slot="center" className={`order-2 ${centerContentClass}`}>
+              {grouped.center.length > 0
+                ? grouped.center.map((panel) => (
+                    <PanelHost
+                      key={panel.id}
+                      panel={panel}
+                      settings={settings}
+                      pathname={pathname}
+                      pageChildren={isPageOutletPanel(panel) ? children : undefined}
+                    />
+                  ))
+                : children}
+            </div>
+          </div>
+        ) : (
+          <div data-slot="center" className={centerContentClass}>
             {grouped.center.length > 0
               ? grouped.center.map((panel) => (
                   <PanelHost
                     key={panel.id}
                     panel={panel}
                     settings={settings}
+                    pathname={pathname}
                     pageChildren={isPageOutletPanel(panel) ? children : undefined}
                   />
                 ))
               : children}
           </div>
-        </div>
-      ) : (
-        <div data-slot="center" className={centerContentClass}>
-          {grouped.center.length > 0
-            ? grouped.center.map((panel) => (
-                <PanelHost
-                  key={panel.id}
-                  panel={panel}
-                  settings={settings}
-                  pageChildren={isPageOutletPanel(panel) ? children : undefined}
-                />
-              ))
-            : children}
-        </div>
-      )}
+        )}
 
-      {grouped.bottom.length > 0 && (
-        <div data-slot="bottom" className="flex flex-col">
-          {grouped.bottom.map((panel) => (
-            <PanelHost key={panel.id} panel={panel} settings={settings} />
-          ))}
-        </div>
-      )}
+        {grouped.bottom.length > 0 && (
+          <div data-slot="bottom" className="flex flex-col">
+            {grouped.bottom.map((panel) => (
+              <PanelHost key={panel.id} panel={panel} settings={settings} pathname={pathname} />
+            ))}
+          </div>
+        )}
 
-      {grouped.left.map((panel) => (
-        <PanelHost key={panel.id} panel={panel} settings={settings} />
-      ))}
-      {grouped.right.map((panel) => (
-        <PanelHost key={panel.id} panel={panel} settings={settings} />
-      ))}
-      {/*
-        Всегда держим ContextNavPanel смонтированным: RootLayout в App Router не
-        перерендеривается при клиентских переходах по <Link>, поэтому панель сама
-        отслеживает usePathname() и обновляется даже если на стартовом маршруте
-        (например /shop) она была скрыта.
-      */}
-      <ContextNavPanel
-        panel={settings.navigation?.contextPanel ?? null}
-        activeHref={pathname ?? undefined}
-      />
+        {grouped.left.map((panel) => (
+          <PanelHost key={panel.id} panel={panel} settings={settings} pathname={pathname} />
+        ))}
+        {grouped.right.map((panel) => (
+          <PanelHost key={panel.id} panel={panel} settings={settings} pathname={pathname} />
+        ))}
+        {/*
+          Всегда держим ContextNavPanel смонтированным: RootLayout в App Router не
+          перерендеривается при клиентских переходах по <Link>, поэтому панель берёт
+          актуальный слот из NavigationProvider даже если на стартовом маршруте
+          (например /shop) она была скрыта.
+        */}
+        <ContextNavPanel
+          panel={settings.navigation?.contextPanel ?? null}
+          activeHref={pathname ?? undefined}
+        />
 
-      {/*
-        Лента картинок на весь экран. Стоит здесь одна на весь сайт: блоки в неё
-        ничего не подключают, картинку записывает сам кубик `MediaImage`.
-      */}
-      <PageLightbox />
+        {/*
+          Лента картинок на весь экран. Стоит здесь одна на весь сайт: блоки в неё
+          ничего не подключают, картинку записывает сам кубик `MediaImage`.
+        */}
+        <PageLightbox />
 
-      {/* Снимает размытую заготовку, когда кадр пришёл. */}
-      <MediaReveal />
-    </div>
+        {/* Снимает размытую заготовку, когда кадр пришёл. */}
+        <MediaReveal />
+      </div>
+    </NavigationProvider>
   );
 }
 
@@ -218,56 +225,74 @@ function centerWidthClass(size: PanelConfig['size']): string {
 function PanelHost({
   panel,
   settings,
+  pathname,
   pageChildren,
 }: {
   readonly panel: PanelConfig;
   readonly settings: SiteSettings;
+  readonly pathname?: string | null | undefined;
   readonly pageChildren?: ReactNode;
 }) {
-  if (panel.slot === 'left' || panel.slot === 'right') {
-    /*
-      Боковую панель рисует сам блок: у навигации своя кнопка в шапке, у
-      плейлиста - своя над плеером, и поведение у них разное.
+  const renderHost = () => {
+    if (panel.slot === 'left' || panel.slot === 'right') {
+      /*
+        Боковую панель рисует сам блок: у навигации своя кнопка в шапке, у
+        плейлиста - своя над плеером, и поведение у них разное.
 
-      Раскладка пробовала собирать такие панели сама, и вышло хуже: кнопка
-      оказывалась ярлыком у края экрана, одна на всю страницу, тогда как
-      плейлистов на ней бывает несколько. Кнопка принадлежит своему блоку.
-    */
+        Раскладка пробовала собирать такие панели сама, и вышло хуже: кнопка
+        оказывалась ярлыком у края экрана, одна на всю страницу, тогда как
+        плейлистов на ней бывает несколько. Кнопка принадлежит своему блоку.
+      */
+      return (
+        <section
+          data-panel-id={panel.id}
+          data-panel-slot={panel.slot}
+          className={panelScreenClass(panel.visibility)}
+        >
+          {renderPanelContent(panel.content, settings, pageChildren)}
+        </section>
+      );
+    }
+
+    if (panel.slot === 'center') {
+      const wrapClass = centerWidthClass(panel.size);
+      return (
+        <section
+          data-panel-id={panel.id}
+          data-panel-slot={panel.slot}
+          data-panel-size={panel.size ?? 'wide'}
+        >
+          {wrapClass ? (
+            <div className={wrapClass}>
+              {renderPanelContent(panel.content, settings, pageChildren)}
+            </div>
+          ) : (
+            renderPanelContent(panel.content, settings, pageChildren)
+          )}
+        </section>
+      );
+    }
+
     return (
-      <section
-        data-panel-id={panel.id}
-        data-panel-slot={panel.slot}
-        className={panelScreenClass(panel.visibility)}
-      >
+      <section data-panel-id={panel.id} data-panel-slot={panel.slot}>
         {renderPanelContent(panel.content, settings, pageChildren)}
       </section>
     );
-  }
+  };
 
-  if (panel.slot === 'center') {
-    const wrapClass = centerWidthClass(panel.size);
+  if (panelHasRouteFilter(panel)) {
     return (
-      <section
-        data-panel-id={panel.id}
-        data-panel-slot={panel.slot}
-        data-panel-size={panel.size ?? 'wide'}
+      <RoutePanelGate
+        routes={panel.routes}
+        excludeRoutes={panel.excludeRoutes}
+        initialPathname={pathname}
       >
-        {wrapClass ? (
-          <div className={wrapClass}>
-            {renderPanelContent(panel.content, settings, pageChildren)}
-          </div>
-        ) : (
-          renderPanelContent(panel.content, settings, pageChildren)
-        )}
-      </section>
+        {renderHost()}
+      </RoutePanelGate>
     );
   }
 
-  return (
-    <section data-panel-id={panel.id} data-panel-slot={panel.slot}>
-      {renderPanelContent(panel.content, settings, pageChildren)}
-    </section>
-  );
+  return renderHost();
 }
 
 function isPageOutletPanel(panel: PanelConfig): boolean {

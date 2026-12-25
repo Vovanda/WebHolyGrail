@@ -1,26 +1,26 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
-import type { ResolvedContextPanel, ResolvedSiteNavigation } from 'contracts';
+import type { ResolvedContextPanel } from 'contracts';
 
 import { SideTreePanel } from '@/blocks/primitives/SideTreePanel';
 import { useSideDockOpen } from '@/blocks/primitives/SidePanel/panel-dock';
-import { isSpecializedSidebarPath, normalizeContextNavPath } from '@/lib/context-nav';
+import { isSpecializedSidebarPath } from '@/lib/context-nav';
+
+import { useSiteNavigation } from './NavigationProvider';
 
 /**
  * Контекстная боковая панель навигации (оглавление статьи, серия блога, якоря секций).
  *
  * @remarks
  * Строится поверх общего `SideTreePanel` (push-`SidePanel` с `keepOpenOnDesktop`).
- * Следит за клиентской сменой маршрута через `usePathname()` и подтягивает актуальный
- * состав панели через same-origin `/internal/navigation/slots` (R15), потому что
- * корневой `RootLayout` в App Router не перерендеривается при переходах по `<Link>`.
+ * Получает актуальный состав панели из единого `NavigationProvider` (1 общий запрос
+ * `/internal/navigation/slots` на клиентский переход по `<Link>`, 0 запросов на SSR).
  *
  * Кнопка открытия стоит в полосе шапки (`top: 0.625rem` из `.action-button--floating`),
  * симметрично бургеру `NavDrawer`: слева от логотипа для `side="left"` и левее бургера
- * для `side="right"`. Пока панель открыта (`isOpen`), кнопка скрывается — у панели
- * есть свой крестик закрытия.
+ * для `side="right"`. Пока открыта любая панель стороны (`isOpen || dockOpenOnSide`),
+ * плавающая кнопка скрывается — у панели есть шапка с табами и крестиком.
  */
 export function ContextNavPanel({
   panel: initialPanel,
@@ -29,57 +29,21 @@ export function ContextNavPanel({
   readonly panel: ResolvedContextPanel | null;
   readonly activeHref?: string | undefined;
 }) {
-  const routerPathname = usePathname();
-  const ssrPath = normalizeContextNavPath(activeHref);
-  const currentPath = normalizeContextNavPath(routerPathname ?? activeHref);
-
-  const [state, setState] = useState<{
-    readonly path: string;
-    readonly panel: ResolvedContextPanel | null;
-  }>(() => ({ path: ssrPath, panel: initialPanel }));
+  const { navigation, currentPath, isPending } = useSiteNavigation(null, activeHref ?? null);
   const [open, setOpen] = useState(false);
 
-  // При переходе по <Link> синхронизируем панель с текущим маршрутом.
+  const livePanel = navigation ? (navigation.contextPanel ?? null) : initialPanel;
+  const specialized = isSpecializedSidebarPath(currentPath);
+
   useEffect(() => {
-    if (currentPath === state.path) return;
-
-    if (isSpecializedSidebarPath(currentPath)) {
+    if (specialized || (!isPending && (!livePanel?.visible || livePanel.items.length === 0))) {
       setOpen(false);
-      setState({ path: currentPath, panel: null });
-      return;
     }
-
-    const controller = new AbortController();
-    void fetch(`/internal/navigation/slots?path=${encodeURIComponent(currentPath)}`, {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<ResolvedSiteNavigation>) : null))
-      .then((nav) => {
-        if (controller.signal.aborted) return;
-        const next = nav?.contextPanel ?? null;
-        if (!next?.visible || next.items.length === 0) {
-          setOpen(false);
-          setState({ path: currentPath, panel: null });
-          return;
-        }
-        setState({ path: currentPath, panel: next });
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
-        setOpen(false);
-        setState({ path: currentPath, panel: null });
-      });
-
-    return () => controller.abort();
-  }, [currentPath, state.path]);
+  }, [specialized, isPending, livePanel]);
 
   // На специализированных маршрутах (/shop, /video, /channel) и при закрытой панели
-  // на новом маршруте до ответа сервера не показываем устаревшую панель ни на один кадр.
-  const panel =
-    isSpecializedSidebarPath(currentPath) || (!open && state.path !== currentPath)
-      ? null
-      : state.panel;
+  // на новом маршруте до ответа провайдера не показываем устаревшую панель ни на один кадр.
+  const panel = specialized || (!open && isPending) ? null : livePanel;
   const dockOpenOnSide = useSideDockOpen(panel?.side ?? 'left');
   if (!panel || !panel.visible || panel.items.length === 0) return null;
 

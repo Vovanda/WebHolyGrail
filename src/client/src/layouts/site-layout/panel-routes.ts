@@ -13,6 +13,9 @@
  *
  * Хвостовая косая черта не считается: `/video` и `/video/` для человека одно
  * и то же, и панель не должна пропадать от лишнего символа в ссылке.
+ *
+ * `excludeRoutes` имеет приоритет над `routes`: позволяет задать «везде, кроме
+ * /shop/*» или «на /blog/*, кроме /blog/promo».
  */
 
 /** Кусочки адреса между косыми чертами, без пустых. */
@@ -55,17 +58,39 @@ function matchesMask(mask: string, parts: ReadonlyArray<string>): boolean {
   );
 }
 
+function matchesAny(masks: ReadonlyArray<string>, parts: ReadonlyArray<string>): boolean {
+  return masks.some((mask) => mask.trim().length > 0 && matchesMask(mask.trim(), parts));
+}
+
+/** Есть ли у панели адресные ограничения (`routes` или `excludeRoutes`). */
+export function panelHasRouteFilter(panel: {
+  readonly routes?: ReadonlyArray<string> | undefined;
+  readonly excludeRoutes?: ReadonlyArray<string> | undefined;
+}): boolean {
+  return Boolean(
+    (panel.routes && panel.routes.length > 0) ||
+    (panel.excludeRoutes && panel.excludeRoutes.length > 0),
+  );
+}
+
 /** Показывается ли панель с такими масками на этом адресе. */
 export function panelMatchesRoute(
   routes: ReadonlyArray<string> | undefined,
   pathname: string | null | undefined,
+  excludeRoutes?: ReadonlyArray<string> | undefined,
 ): boolean {
-  if (!routes || routes.length === 0) return true;
+  const hasRoutes = Boolean(routes && routes.length > 0);
+  const hasExcludes = Boolean(excludeRoutes && excludeRoutes.length > 0);
+  if (!hasRoutes && !hasExcludes) return true;
 
   // Адрес неизвестен - показываем: пропавшая панель заметнее лишней, а
   // заголовок с путём может не дойти, например при отдаче из кеша.
   if (!pathname) return true;
 
   const parts = partsOf(pathname);
-  return routes.some((mask) => mask.trim().length > 0 && matchesMask(mask.trim(), parts));
+  if (hasExcludes && excludeRoutes && matchesAny(excludeRoutes, parts)) {
+    return false;
+  }
+  if (!hasRoutes || !routes) return true;
+  return matchesAny(routes, parts);
 }

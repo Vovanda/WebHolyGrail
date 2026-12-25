@@ -6,6 +6,7 @@ import { type BlockNode, resolveNavSlot, siteNav, type SiteSettings } from 'cont
 
 import { BrandMark } from '@/blocks/primitives/BrandMark';
 
+import { useSiteNavigation } from './NavigationProvider';
 import { ThemeToggle } from './ThemeToggle';
 import { SocialIcon } from '@/blocks/primitives/SocialIcon';
 
@@ -33,8 +34,9 @@ export function NavDrawer({
 }) {
   const side = node.data?.side ?? 'right';
   const width = node.data?.width ?? 280;
+  const { navigation, currentPath } = useSiteNavigation(settings.navigation);
   // Пункт каталога появляется сам, пока магазин включён (siteNav).
-  const slot = resolveNavSlot(settings.navigation, 'drawer', siteNav(settings));
+  const slot = resolveNavSlot(navigation ?? undefined, 'drawer', siteNav(settings));
   const nav = slot.items;
   const phone = settings.contacts?.phone;
   const email = settings.contacts?.email;
@@ -42,6 +44,10 @@ export function NavDrawer({
   const social = settings.social ?? [];
 
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [currentPath]);
 
   useEffect(() => {
     if (!open) return;

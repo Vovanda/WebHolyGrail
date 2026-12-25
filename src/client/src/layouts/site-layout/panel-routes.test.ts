@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { panelMatchesRoute } from './panel-routes';
+import { panelHasRouteFilter, panelMatchesRoute } from './panel-routes';
 
 /**
  * Ошибка здесь либо уносит панель со страницы, где её ждут, либо вешает её
@@ -67,5 +67,76 @@ describe('несколько масок', () => {
 describe('адрес неизвестен', () => {
   it('панель показывается: пропавшая заметнее лишней', () => {
     expect(panelMatchesRoute(['/video'], null)).toBe(true);
+    expect(panelMatchesRoute(undefined, null, ['/shop/*'])).toBe(true);
+  });
+});
+
+describe('excludeRoutes (исключения с приоритетом над routes)', () => {
+  it.each([
+    {
+      name: 'везде кроме /shop/*',
+      routes: undefined,
+      exclude: ['/shop/*'],
+      path: '/shop/cart',
+      expected: false,
+    },
+    {
+      name: 'везде кроме /shop/* — совпадает сам /shop',
+      routes: undefined,
+      exclude: ['/shop/*'],
+      path: '/shop',
+      expected: false,
+    },
+    {
+      name: 'везде кроме /shop/* — на /blog показывается',
+      routes: undefined,
+      exclude: ['/shop/*'],
+      path: '/blog',
+      expected: true,
+    },
+    {
+      name: 'routes + excludeRoutes: /blog/promo скрыт, /blog/post показан',
+      routes: ['/blog/*'],
+      exclude: ['/blog/promo'],
+      path: '/blog/promo',
+      expected: false,
+    },
+    {
+      name: 'routes + excludeRoutes: разрешённый подмаршрут',
+      routes: ['/blog/*'],
+      exclude: ['/blog/promo'],
+      path: '/blog/post',
+      expected: true,
+    },
+    {
+      name: 'routes + excludeRoutes: чужой маршрут вне routes скрыт',
+      routes: ['/blog/*'],
+      exclude: ['/blog/promo'],
+      path: '/faq',
+      expected: false,
+    },
+    {
+      name: 'исключение главной страницы /',
+      routes: undefined,
+      exclude: ['/'],
+      path: '/',
+      expected: false,
+    },
+    {
+      name: 'исключение главной не скрывает вложенные',
+      routes: undefined,
+      exclude: ['/'],
+      path: '/blog',
+      expected: true,
+    },
+  ])('$name', ({ routes, exclude, path, expected }) => {
+    expect(panelMatchesRoute(routes, path, exclude)).toBe(expected);
+  });
+
+  it('panelHasRouteFilter определяет наличие хотя бы одного фильтра', () => {
+    expect(panelHasRouteFilter({})).toBe(false);
+    expect(panelHasRouteFilter({ routes: [], excludeRoutes: [] })).toBe(false);
+    expect(panelHasRouteFilter({ routes: ['/video'] })).toBe(true);
+    expect(panelHasRouteFilter({ excludeRoutes: ['/shop/*'] })).toBe(true);
   });
 });
