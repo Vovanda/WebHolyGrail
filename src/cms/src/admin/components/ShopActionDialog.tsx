@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@payloadcms/ui';
 import { useEffect, useId, useState } from 'react';
 
 import { InspectorModal } from './InspectorModal';
@@ -76,21 +77,26 @@ export function ShopActionDialog({
       title={title}
       footer={
         <div className="whg-shop-dialog__actions">
-          <button type="button" className="whg-order-panel__btn" disabled={busy} onClick={onCancel}>
-            {cancelLabel}
-          </button>
-          <button
+          <Button
             type="button"
-            className={
-              tone === 'danger'
-                ? 'whg-shop-dialog__submit whg-shop-dialog__submit--danger'
-                : 'whg-shop-dialog__submit'
-            }
+            buttonStyle="secondary"
+            size="medium"
+            margin={false}
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {cancelLabel}
+          </Button>
+          <Button
+            type="button"
+            buttonStyle={tone === 'danger' ? 'error' : 'primary'}
+            size="medium"
+            margin={false}
             disabled={busy || (Boolean(input?.required) && !value.trim())}
             onClick={submit}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       }
     >

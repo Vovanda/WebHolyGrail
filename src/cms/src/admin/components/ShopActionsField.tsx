@@ -229,7 +229,7 @@ export function ShopActionsField() {
             key={item.action}
             {...(item.tone === 'danger' ? { className: 'whg-shop-btn--danger' } : {})}
             buttonStyle={item.tone === 'primary' ? 'primary' : 'secondary'}
-            size="small"
+            size="medium"
             margin={false}
             disabled={busy}
             onClick={() => run(item)}

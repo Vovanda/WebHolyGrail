@@ -1,6 +1,6 @@
 'use client';
 
-import { useConfig, useDocumentInfo } from '@payloadcms/ui';
+import { Button, useConfig, useDocumentInfo } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -166,32 +166,38 @@ export function OrderSummaryPanel() {
         <div className="whg-order-panel__head-actions">
           {activeUrl ? (
             <>
-              <button
+              <Button
                 type="button"
-                className="whg-order-panel__btn whg-order-panel__btn--primary"
+                buttonStyle="primary"
+                size="small"
+                margin={false}
                 disabled={busy}
                 onClick={() => void copyUrl(activeUrl)}
               >
                 {copied ? 'Ссылка скопирована' : 'Скопировать ссылку покупателя'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="whg-order-panel__btn"
+                buttonStyle="secondary"
+                size="small"
+                margin={false}
                 disabled={busy}
                 onClick={() => setRotateOpen(true)}
               >
                 Сменить ссылку
-              </button>
+              </Button>
             </>
           ) : (
-            <button
+            <Button
               type="button"
-              className="whg-order-panel__btn whg-order-panel__btn--primary"
+              buttonStyle="primary"
+              size="small"
+              margin={false}
               disabled={busy}
               onClick={() => void reissueLink()}
             >
               Создать ссылку покупателя
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -206,9 +212,16 @@ export function OrderSummaryPanel() {
             aria-label="Ссылка заказа для покупателя"
             onFocus={(e) => e.currentTarget.select()}
           />
-          <a className="whg-order-panel__btn" href={activeUrl} target="_blank" rel="noreferrer">
+          <Button
+            el="anchor"
+            url={activeUrl}
+            newTab
+            buttonStyle="secondary"
+            size="small"
+            margin={false}
+          >
             Открыть
-          </a>
+          </Button>
         </div>
       )}
 
@@ -251,15 +264,17 @@ export function OrderSummaryPanel() {
           </h4>
           <div className="whg-order-removable__list">
             {removable.map((l) => (
-              <button
+              <Button
                 key={l.index}
                 type="button"
-                className="whg-order-panel__btn"
+                buttonStyle="secondary"
+                size="small"
+                margin={false}
                 disabled={busy}
                 onClick={() => setRemovingLine(l)}
               >
                 {`Снять: ${l.title}`}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useConfig, useDocumentInfo } from '@payloadcms/ui';
+import { Button, useConfig, useDocumentInfo } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -266,9 +266,15 @@ export function OrderBuyerPreviewField() {
                       Способы оплаты не заполнены — покупатель не увидит, куда переводить деньги
                       (СБП, карта или реквизиты банка).
                     </span>
-                    <a className="whg-order-panel__btn" href={adminURL('/globals/site-settings')}>
+                    <Button
+                      el="anchor"
+                      url={adminURL('/globals/site-settings')}
+                      buttonStyle="secondary"
+                      size="small"
+                      margin={false}
+                    >
                       {'Заполнить в «Настройки сайта -> Магазин»'}
-                    </a>
+                    </Button>
                   </div>
                 )}
 

@@ -57,6 +57,7 @@ export const Invoices: CollectionConfig = {
     components: {
       edit: {
         beforeDocumentControls: ['/admin/components/ShopActionsField#ShopActionsField'],
+        SaveButton: '/admin/components/NoopSaveButton#NoopSaveButton',
       },
     },
   },

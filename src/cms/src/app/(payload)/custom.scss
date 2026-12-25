@@ -3046,15 +3046,13 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
 }
 
 .btn.whg-shop-btn--danger {
-  background: transparent;
   color: var(--theme-error-500);
-  border: 1px solid var(--theme-error-400, var(--theme-error-500));
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--theme-error-400, var(--theme-error-500));
 }
 
 .btn.whg-shop-btn--danger:hover:not(:disabled) {
   background: var(--theme-error-500);
-  border-color: var(--theme-error-500);
+  box-shadow: inset 0 0 0 1px var(--theme-error-500);
   color: #fff;
 }
 
@@ -3307,37 +3305,6 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
   color: var(--theme-error-500);
 }
 
-.whg-order-panel__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 4px 10px;
-  border: 1px solid var(--theme-elevation-200);
-  border-radius: 5px;
-  background: var(--theme-elevation-0);
-  color: var(--theme-text);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.whg-order-panel__btn:hover:not(:disabled) {
-  background: var(--theme-elevation-100);
-  border-color: var(--theme-elevation-300);
-}
-
-.whg-order-panel__btn:focus-visible {
-  outline: 2px solid var(--theme-elevation-500);
-  outline-offset: 2px;
-}
-
-.whg-order-panel__btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .whg-order-panel__error {
   margin: 0;
   font-size: 12px;
@@ -3407,8 +3374,9 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
 @media (pointer: coarse) {
   .whg-shop-bar .btn,
   .doc-controls__controls .btn,
-  .whg-order-panel__btn,
-  .whg-shop-dialog__submit,
+  .whg-order-panel .btn,
+  .whg-shop-dialog__actions .btn,
+  .whg-buyer-payment-warn .btn,
   .whg-order-invoice-row,
   .whg-buyer-sheet-wrap__summary {
     min-height: 40px;
@@ -3420,17 +3388,6 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-}
-
-.whg-order-panel__btn--primary {
-  background: var(--theme-elevation-900);
-  border-color: var(--theme-elevation-900);
-  color: var(--theme-elevation-0);
-}
-
-.whg-order-panel__btn--primary:hover:not(:disabled) {
-  background: var(--theme-elevation-800);
-  border-color: var(--theme-elevation-800);
 }
 
 /* Стилизованный диалог действий магазина (вместо window.confirm / window.prompt). */
@@ -3479,37 +3436,6 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.whg-shop-dialog__submit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding: 5px 14px;
-  border: 1px solid var(--theme-elevation-900);
-  border-radius: 6px;
-  background: var(--theme-elevation-900);
-  color: var(--theme-elevation-0);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.whg-shop-dialog__submit--danger {
-  border-color: var(--theme-error-500);
-  background: var(--theme-error-500);
-  color: #fff;
-}
-
-.whg-shop-dialog__submit:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.whg-shop-dialog__submit:focus-visible {
-  outline: 2px solid var(--theme-elevation-500);
-  outline-offset: 2px;
 }
 
 /* Полноценное нижнее превью заказа «Глазами покупателя» (1-в-1 со страницей /order/<token>). */

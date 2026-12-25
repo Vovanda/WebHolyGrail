@@ -804,6 +804,7 @@ mirror	src/cms/src/admin/components/MenuItemRowLabel.tsx
 mirror	src/cms/src/admin/components/ModulesBoard.tsx
 mirror	src/cms/src/admin/components/MoneyCell.tsx
 mirror	src/cms/src/admin/components/MoneyField.tsx
+mirror	src/cms/src/admin/components/NoopSaveButton.tsx
 mirror	src/cms/src/admin/components/OfferSpecsField.tsx
 mirror	src/cms/src/admin/components/OrderBuyerPreviewField.tsx
 mirror	src/cms/src/admin/components/OrderSummaryPanel.tsx
