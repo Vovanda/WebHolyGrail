@@ -3314,6 +3314,136 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
   gap: 6px;
 }
 
+/* Выбор стиля админки в «Настройки сайта -> Оформление». */
+.whg-admin-style {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 8px;
+  background: var(--theme-elevation-50);
+}
+
+.whg-admin-style__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.whg-admin-style__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.whg-admin-style__hint {
+  font-size: 12px;
+  color: var(--theme-elevation-550);
+}
+
+.whg-admin-style__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.whg-admin-style__card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 7px;
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
+
+.whg-admin-style__card:hover {
+  border-color: var(--theme-elevation-400);
+}
+
+.whg-admin-style__card--active {
+  border-color: var(--theme-elevation-700, var(--theme-text));
+  box-shadow: 0 0 0 1px var(--theme-elevation-700, var(--theme-text));
+}
+
+.whg-admin-style__card:focus-visible {
+  outline: 2px solid var(--theme-elevation-600);
+  outline-offset: 2px;
+}
+
+.whg-admin-style__card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.whg-admin-style__radio {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 999px;
+  border: 1.5px solid var(--theme-elevation-400);
+  background: var(--theme-elevation-0);
+}
+
+.whg-admin-style__card--active .whg-admin-style__radio {
+  border-color: var(--theme-text);
+}
+
+.whg-admin-style__card--active .whg-admin-style__radio::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 999px;
+  background: var(--theme-text);
+}
+
+.whg-admin-style__card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.whg-admin-style__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--theme-success-100, color-mix(in srgb, #16a34a 14%, var(--theme-elevation-0)));
+  color: var(--theme-success-700, #15803d);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.whg-admin-style__card-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--theme-elevation-600);
+}
+
+@media (max-width: 760px) {
+  .whg-admin-style__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Убираем height: 100%, чтобы нижний край (и горизонтальный скроллбар)
    не уезжал под overflow: hidden родителя ниже тулбара. */
 .live-preview-window__main {

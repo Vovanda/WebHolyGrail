@@ -785,6 +785,7 @@ mirror	src/cms/src/admin/components/AdminDashboardCardsClient.tsx
 mirror	src/cms/src/admin/components/AdminNav.tsx
 mirror	src/cms/src/admin/components/AdminNavClient.tsx
 mirror	src/cms/src/admin/components/AdminNavGroups.tsx
+mirror	src/cms/src/admin/components/AdminStyleField.tsx
 mirror	src/cms/src/admin/components/AppearanceField.tsx
 mirror	src/cms/src/admin/components/block-drawer-mode.test.ts
 mirror	src/cms/src/admin/components/block-drawer-mode.ts

@@ -305,8 +305,17 @@ export const SiteSettings: GlobalConfig = {
         },
         {
           label: 'Оформление',
-          description: 'Тема, палитра и композиция панелей.',
+          description: 'Тема, палитра, стиль админки и композиция панелей.',
           fields: [
+            {
+              name: 'adminStyle',
+              type: 'ui',
+              admin: {
+                components: {
+                  Field: '/admin/components/AdminStyleField#AdminStyleField',
+                },
+              },
+            },
             {
               name: 'header',
               label: 'Шапка',

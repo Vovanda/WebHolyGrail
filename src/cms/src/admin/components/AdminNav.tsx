@@ -12,7 +12,6 @@ import { readToggles } from '../../lib/toggles/source';
 import { NAV_ORDER_PREFERENCE } from '../../lib/admin-nav/arrange';
 import { readAdminInboxCounts } from '../../lib/admin-nav/badges';
 import { AdminNavClient } from './AdminNavClient';
-import { DensityToggle } from './DensityToggle';
 import { ThemeToggle } from './ThemeToggle';
 
 /**
@@ -143,7 +142,6 @@ export async function AdminNav(props: ServerProps & { req?: PayloadRequest }) {
         />
         {slot(afterNavLinks)}
         <div className="nav__controls">
-          <DensityToggle />
           <ThemeToggle />
           {logout?.Button ? (
             RenderServerComponent({

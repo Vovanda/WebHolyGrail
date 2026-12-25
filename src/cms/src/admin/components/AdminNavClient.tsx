@@ -9,6 +9,7 @@ import { isModuleEnabled, type ModuleKey } from 'contracts';
 import { arrangeNav } from '../../lib/admin-nav/arrange';
 import type { NavBadgeCounts } from '../../lib/admin-nav/badges';
 import { resetModules, useNavState } from '../navState';
+import { applyAdminDensity, readStoredAdminDensity } from './admin-density';
 import { AdminNavGroups } from './AdminNavGroups';
 
 /**
@@ -35,6 +36,11 @@ export function AdminNavClient({
 
   // Новый снимок сервера - включённость модулей снова за ним.
   useEffect(() => resetModules(), [modules]);
+
+  // Синхронизируем выбранный стиль админки на <html> при каждой загрузке.
+  useEffect(() => {
+    applyAdminDensity(readStoredAdminDensity(), { persist: false });
+  }, []);
 
   const isOn = (key: ModuleKey) => local.modules[key] ?? isModuleEnabled(modules, key);
 
