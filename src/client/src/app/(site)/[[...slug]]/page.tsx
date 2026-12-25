@@ -5,7 +5,6 @@ import type { SiteSettings } from 'contracts';
 import { getArticleBySlug, getPageBySlug, getSiteSettings } from '@/lib/api-client';
 import { editorPass } from '@/lib/editor';
 import { RefreshOnSave } from '@/blocks/primitives/RefreshOnSave';
-import { PreviewScrollFollower } from '@/blocks/primitives/PreviewScrollFollower';
 import { PreviewLiveData } from '@/blocks/primitives/PreviewLiveData';
 import { withPreviewDraft } from '@/lib/preview-draft';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
@@ -135,7 +134,6 @@ export default async function CatchallPage({ params }: { params: Promise<Params>
     <>
       <RefreshOnSave />
       <PreviewLiveData />
-      <PreviewScrollFollower />
       {resolveSlug(slug) === 'home' && (
         <script
           type="application/ld+json"

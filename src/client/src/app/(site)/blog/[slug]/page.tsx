@@ -6,7 +6,6 @@ import type { MediaRef } from 'contracts';
 import { getArticleBySlug, getSiteSettings, listArticles } from '@/lib/api-client';
 import { editorPass } from '@/lib/editor';
 import { RefreshOnSave } from '@/blocks/primitives/RefreshOnSave';
-import { PreviewScrollFollower } from '@/blocks/primitives/PreviewScrollFollower';
 import { PreviewLiveData } from '@/blocks/primitives/PreviewLiveData';
 import { withPreviewDraft } from '@/lib/preview-draft';
 import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
@@ -134,7 +133,6 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
       </div>
       <RefreshOnSave />
       <PreviewLiveData />
-      <PreviewScrollFollower />
       {/*
         Переход к серии, в которую входит запись. Раньше здесь стояла карточка
         с рамкой: у плашки над заголовком не читалось назначение — кнопка

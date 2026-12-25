@@ -20,6 +20,9 @@ const ACTIONS: Readonly<
         readonly text: string;
         readonly yes: string;
         readonly no: string;
+        readonly reasonMode?: 'required' | 'optional';
+        readonly reasonLabel?: string;
+        readonly reasonPlaceholder?: string;
       };
     }
   >
@@ -33,6 +36,9 @@ const ACTIONS: Readonly<
       text: 'Позиции вернутся на витрину. Отмену не вернуть - понадобится новый заказ.',
       yes: 'Отменить заказ',
       no: 'Не отменять',
+      reasonMode: 'optional',
+      reasonLabel: 'Причина отмены (необязательно)',
+      reasonPlaceholder: 'Если хотите, напишите почему - это поможет нам стать лучше',
     },
   },
   report: {
@@ -46,9 +52,12 @@ const ACTIONS: Readonly<
     primary: false,
     confirm: {
       title: 'Отказаться от счёта?',
-      text: 'Счёт будет аннулирован, продавец увидит отказ. Заказ при этом не отменяется.',
+      text: 'Счёт будет аннулирован, продавец увидит причину и сможет выставить новый. Заказ при этом не отменяется.',
       yes: 'Отказаться',
       no: 'Оставить счёт',
+      reasonMode: 'required',
+      reasonLabel: 'Причина отказа *',
+      reasonPlaceholder: 'Например: не подошла доставка, хочу изменить состав',
     },
   },
 };
@@ -56,6 +65,7 @@ const ACTIONS: Readonly<
 /** Отказ сервера словами: что случилось и что делать. */
 const ERRORS: Readonly<Record<string, string>> = {
   money_held: 'По заказу уже есть оплата или вы сообщили о ней - отмените через продавца.',
+  reason_required: 'Напишите причину отказа - продавец увидит её и сможет поправить счёт.',
 };
 
 /**
@@ -79,7 +89,13 @@ export function OrderActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
   const spec = ACTIONS[action];
+
+  const closeDialog = () => {
+    setAsking(false);
+    setReason('');
+  };
 
   const fail = (code?: string) => {
     setAsking(false);
@@ -90,13 +106,16 @@ export function OrderActions({
   // busy снимается только при неудаче: при успехе страница перезагружается,
   // и до перезагрузки кнопки должны оставаться неактивными.
   const run = async () => {
+    const trimmed = reason.trim();
+    if (spec.confirm?.reasonMode === 'required' && !trimmed) return;
     setBusy(true);
     setError(null);
     try {
+      const payload = trimmed ? { reason: trimmed } : {};
       const r = await fetch(spec.url(invoiceId), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Order-Secret': token },
-        body: '{}',
+        body: JSON.stringify(payload),
       });
       if (r.ok) return window.location.reload();
       fail(((await r.json().catch(() => ({}))) as { error?: string }).error);
@@ -104,6 +123,8 @@ export function OrderActions({
       fail();
     }
   };
+
+  const needReason = spec.confirm?.reasonMode === 'required';
 
   return (
     <div className="inline-flex flex-wrap items-center gap-3">
@@ -124,13 +145,29 @@ export function OrderActions({
         <ConfirmDialog
           open={asking}
           busy={busy}
+          confirmDisabled={needReason && !reason.trim()}
           title={spec.confirm.title}
           text={spec.confirm.text}
           confirmLabel={spec.confirm.yes}
           cancelLabel={spec.confirm.no}
           onConfirm={() => void run()}
-          onCancel={() => setAsking(false)}
-        />
+          onCancel={closeDialog}
+        >
+          {spec.confirm.reasonMode && (
+            <label className="grid gap-1.5 text-sm text-ink">
+              <span className="font-medium">{spec.confirm.reasonLabel}</span>
+              <textarea
+                rows={3}
+                maxLength={200}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={spec.confirm.reasonPlaceholder}
+                required={needReason}
+                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+              />
+            </label>
+          )}
+        </ConfirmDialog>
       )}
     </div>
   );

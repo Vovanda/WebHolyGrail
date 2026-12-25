@@ -13,6 +13,8 @@ import { PaletteOverride } from '@/lib/palette-override';
 import { AnalyticsScripts } from '@/lib/analytics';
 import { resolveActiveCounters, shouldShowCookieBanner } from '@/lib/cookie-consent';
 import { CookieConsentBanner } from '@/blocks/layout/CookieConsentBanner';
+import { PreviewLinkGuard } from '@/blocks/primitives/PreviewLinkGuard';
+import { PreviewScrollFollower } from '@/blocks/primitives/PreviewScrollFollower';
 import { SiteLayout } from '@/layouts/site-layout';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
 import '@/styles/globals.css';
@@ -81,6 +83,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {children}
         </SiteLayout>
         <CookieConsentBanner enabled={showCookieBanner} />
+        <PreviewScrollFollower />
+        <PreviewLinkGuard />
         <AnalyticsScripts counters={activeCounters} />
       </body>
     </html>

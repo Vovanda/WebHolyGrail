@@ -48,9 +48,34 @@ describe('SideTreePanel (TreeNodes)', () => {
     expect(html).toContain('>10<');
     expect(html).toContain('>5<');
     expect(html).toContain('>2<');
-    // Активная ветка (root-a, tools) раскрыта, неактивная (root-b) закрыта
-    const openCount = html.match(/<details open=""/g)?.length ?? 0;
+    // Активная ветка (root-a, tools) раскрыта, неактивная (root-b) закрыта; <a> не вложен в <summary>.
+    const openCount = html.match(/aria-expanded="true"/g)?.length ?? 0;
     expect(openCount).toBe(2);
+    expect(html).not.toContain('<summary');
+  });
+
+  it('поддерживает defaultOpenRoots, нативные якоря #... и нормализует /home?q=1#h', () => {
+    const html = renderToStaticMarkup(
+      <TreeNodes
+        nodes={[
+          {
+            id: 'root',
+            label: 'Навигация',
+            href: '/home',
+            children: [{ id: 'a1', label: 'Раздел', href: '#section-1' }],
+          },
+        ]}
+        trail={new Set()}
+        activeHref="/?tab=1#top"
+        partPrefix="context-nav"
+        depth={0}
+        defaultOpenRoots
+      />,
+    );
+
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('href="#section-1"');
   });
 
   it('рендерится в неконтролируемом режиме без open/onOpenChange', () => {

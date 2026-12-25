@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PanelConfig, SiteLayoutConfig, SiteSettings, SlotName } from 'contracts';
 
+import { ContextNavPanel } from '@/blocks/layout/ContextNavPanel';
 import { MediaReveal, PageLightbox } from '@/blocks/primitives/Media';
 import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
 import { ViewportSync } from '@/blocks/primitives/SidePanel/ViewportSync';
@@ -147,6 +148,12 @@ export function SiteLayout({
       {grouped.right.map((panel) => (
         <PanelHost key={panel.id} panel={panel} settings={settings} />
       ))}
+      {settings.navigation?.contextPanel?.visible ? (
+        <ContextNavPanel
+          panel={settings.navigation.contextPanel}
+          activeHref={pathname ?? undefined}
+        />
+      ) : null}
 
       {/*
         Лента картинок на весь экран. Стоит здесь одна на весь сайт: блоки в неё

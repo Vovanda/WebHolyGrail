@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 import { primaryButton, secondaryButton } from './ui';
 
@@ -28,8 +28,10 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
+  children,
 }: {
   readonly open: boolean;
   readonly title: string;
@@ -38,8 +40,11 @@ export function ConfirmDialog({
   readonly cancelLabel: string;
   /** Действие выполняется: кнопки неактивны, окно не закрыть. */
   readonly busy?: boolean;
+  /** Кнопка подтверждения отключена до заполнения обязательного поля. */
+  readonly confirmDisabled?: boolean;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  readonly children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -84,11 +89,17 @@ export function ConfirmDialog({
             {text}
           </p>
         )}
+        {children}
         <div data-part="actions" className="flex flex-wrap justify-end gap-3">
           <button type="button" disabled={busy} onClick={onCancel} className={secondaryButton}>
             {cancelLabel}
           </button>
-          <button type="button" disabled={busy} onClick={onConfirm} className={primaryButton}>
+          <button
+            type="button"
+            disabled={busy || confirmDisabled}
+            onClick={onConfirm}
+            className={primaryButton}
+          >
             {confirmLabel}
           </button>
         </div>

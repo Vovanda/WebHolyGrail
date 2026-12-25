@@ -5,7 +5,6 @@ import { CATALOG_HREF, isModuleEnabled, shopSettings } from 'contracts';
 
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PreviewLiveData } from '@/blocks/primitives/PreviewLiveData';
-import { PreviewScrollFollower } from '@/blocks/primitives/PreviewScrollFollower';
 import { RefreshOnSave } from '@/blocks/primitives/RefreshOnSave';
 import { Cart } from '@/blocks/primitives/Shop/Cart';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
@@ -51,7 +50,6 @@ export default async function CartPage() {
       <>
         <RefreshOnSave />
         <PreviewLiveData />
-        <PreviewScrollFollower />
         <div className="mx-auto max-w-wide px-4 md:px-6">
           <Breadcrumbs
             items={[

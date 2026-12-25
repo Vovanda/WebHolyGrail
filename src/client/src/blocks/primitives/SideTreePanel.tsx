@@ -31,6 +31,7 @@ export function SideTreePanel({
   onOpenChange,
   trigger,
   partPrefix = 'tree',
+  defaultOpenRoots = false,
 }: {
   readonly nodes: readonly NavNode[];
   readonly activeHref?: string | undefined;
@@ -43,6 +44,7 @@ export function SideTreePanel({
   readonly onOpenChange?: ((next: boolean) => void) | undefined;
   readonly trigger: (api: { readonly open: () => void; readonly isOpen: boolean }) => ReactNode;
   readonly partPrefix?: string | undefined;
+  readonly defaultOpenRoots?: boolean | undefined;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   if (nodes.length === 0) return null;
@@ -79,9 +81,70 @@ export function SideTreePanel({
           activeHref={activeHref}
           partPrefix={partPrefix}
           depth={0}
+          defaultOpenRoots={defaultOpenRoots}
         />
       </nav>
     </SidePanel>
+  );
+}
+
+function normalizeTreePath(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const clean = raw.split('?')[0]?.split('#')[0]?.trim() ?? '';
+  if (!clean) return undefined;
+  if (clean === '/' || clean === '/home') return '/';
+  return clean.replace(/\/+$/, '') || '/';
+}
+
+function TreeBranch({
+  node,
+  labelNode,
+  trail,
+  activeHref,
+  partPrefix,
+  depth,
+  defaultOpenRoots,
+}: {
+  readonly node: NavNode;
+  readonly labelNode: ReactNode;
+  readonly trail: ReadonlySet<string>;
+  readonly activeHref?: string | undefined;
+  readonly partPrefix: string;
+  readonly depth: number;
+  readonly defaultOpenRoots: boolean;
+}) {
+  const [expanded, setExpanded] = useState((defaultOpenRoots && depth === 0) || trail.has(node.id));
+
+  return (
+    <>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`${expanded ? 'Свернуть' : 'Развернуть'}: ${node.label}`}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="inline-flex h-8 w-6 shrink-0 items-center justify-center rounded text-muted transition-transform hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <span
+            aria-hidden="true"
+            className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`}
+          >
+            ›
+          </span>
+        </button>
+        {labelNode}
+      </div>
+      {expanded && (
+        <TreeNodes
+          nodes={node.children ?? []}
+          trail={trail}
+          activeHref={activeHref}
+          partPrefix={partPrefix}
+          depth={depth + 1}
+          defaultOpenRoots={defaultOpenRoots}
+        />
+      )}
+    </>
   );
 }
 
@@ -92,19 +155,21 @@ export function TreeNodes({
   activeHref,
   partPrefix,
   depth,
+  defaultOpenRoots = false,
 }: {
   readonly nodes: readonly NavNode[];
   readonly trail: ReadonlySet<string>;
   readonly activeHref?: string | undefined;
   readonly partPrefix: string;
   readonly depth: number;
+  readonly defaultOpenRoots?: boolean | undefined;
 }) {
-  const normalizedActive = activeHref ? activeHref.replace(/\/+$/, '') || '/' : undefined;
+  const normalizedActive = normalizeTreePath(activeHref);
 
   return (
     <ul className={depth > 0 ? 'ml-3 border-l border-border pl-2' : ''}>
       {nodes.map((node) => {
-        const normalizedHref = node.href ? node.href.replace(/\/+$/, '') || '/' : undefined;
+        const normalizedHref = normalizeTreePath(node.href);
         const isActive = Boolean(normalizedHref && normalizedActive === normalizedHref);
         const content = (
           <>
@@ -117,17 +182,29 @@ export function TreeNodes({
         const rowClass = `flex min-h-10 flex-1 items-center justify-between gap-3 rounded-md px-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent ${
           isActive ? 'font-semibold text-accent' : 'text-ink'
         }`;
+        const isAnchor = Boolean(node.href?.startsWith('#'));
         const labelNode = node.href ? (
-          <Link
-            href={node.href}
-            data-part={`${partPrefix}-node`}
-            target={node.external ? '_blank' : undefined}
-            rel={node.external ? 'noopener noreferrer' : undefined}
-            aria-current={isActive ? 'page' : undefined}
-            className={rowClass}
-          >
-            {content}
-          </Link>
+          isAnchor ? (
+            <a
+              href={node.href}
+              data-part={`${partPrefix}-node`}
+              aria-current={isActive ? 'page' : undefined}
+              className={rowClass}
+            >
+              {content}
+            </a>
+          ) : (
+            <Link
+              href={node.href}
+              data-part={`${partPrefix}-node`}
+              target={node.external ? '_blank' : undefined}
+              rel={node.external ? 'noopener noreferrer' : undefined}
+              aria-current={isActive ? 'page' : undefined}
+              className={rowClass}
+            >
+              {content}
+            </Link>
+          )
         ) : (
           <span data-part={`${partPrefix}-node`} className={rowClass}>
             {content}
@@ -138,27 +215,18 @@ export function TreeNodes({
         return (
           <li key={node.id}>
             {hasChildren ? (
-              <details open={trail.has(node.id)} className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
-                  <span
-                    aria-hidden="true"
-                    className="w-4 shrink-0 text-center text-muted transition-transform group-open:rotate-90"
-                  >
-                    ›
-                  </span>
-                  {labelNode}
-                </summary>
-                <TreeNodes
-                  nodes={node.children ?? []}
-                  trail={trail}
-                  activeHref={activeHref}
-                  partPrefix={partPrefix}
-                  depth={depth + 1}
-                />
-              </details>
+              <TreeBranch
+                node={node}
+                labelNode={labelNode}
+                trail={trail}
+                activeHref={activeHref}
+                partPrefix={partPrefix}
+                depth={depth}
+                defaultOpenRoots={defaultOpenRoots}
+              />
             ) : (
               <div className="flex items-center gap-1">
-                <span className="w-4 shrink-0" aria-hidden="true" />
+                <span className="w-6 shrink-0" aria-hidden="true" />
                 {labelNode}
               </div>
             )}

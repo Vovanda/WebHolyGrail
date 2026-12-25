@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
-import type { BlockNode, MediaDoc, SiteSettings } from 'contracts';
+import {
+  createHeadingIdResolver,
+  type BlockNode,
+  type MediaDoc,
+  type SiteSettings,
+} from 'contracts';
 import { renderBlockNode } from '@/layouts/site-layout/block-registry';
 import { singleFrameAspect } from '@/lib/media';
 import { MediaImage } from '../Media';
@@ -114,9 +119,13 @@ export function LexicalRenderer({ value, className, settings }: LexicalRendererP
       .slice(0, PRIORITY_COUNT),
   );
 
+  const resolveHeadingId = createHeadingIdResolver();
+
   return (
     <div className={cn('flex flex-col gap-5 text-ink leading-relaxed', className)}>
-      {root.children.map((node, index) => renderNode(node, index, settings, priority))}
+      {root.children.map((node, index) =>
+        renderNode(node, index, settings, priority, resolveHeadingId),
+      )}
     </div>
   );
 }
@@ -126,6 +135,7 @@ function renderNode(
   key: number,
   settings?: SiteSettings,
   priority: ReadonlySet<number> = new Set(),
+  resolveHeadingId?: (text: string) => string,
 ): ReactNode {
   if (!node) return null;
 
@@ -144,7 +154,7 @@ function renderNode(
     }
 
     case 'heading':
-      return renderHeading(node, key, settings);
+      return renderHeading(node, key, settings, resolveHeadingId);
 
     case 'list':
       return renderList(node, key, settings);
@@ -300,11 +310,31 @@ const HEADING_CLASS: Record<string, string> = {
   h6: 'text-base font-semibold mt-2',
 };
 
-function renderHeading(node: LexNode, key: number, settings?: SiteSettings): ReactNode {
+function collectHeadingText(node: LexNode): string {
+  if (typeof node.text === 'string') return node.text;
+  if (!Array.isArray(node.children)) return '';
+  return node.children.map(collectHeadingText).join('');
+}
+
+function renderHeading(
+  node: LexNode,
+  key: number,
+  settings?: SiteSettings,
+  resolveHeadingId?: (text: string) => string,
+): ReactNode {
   const tag = (node.tag ?? 'h2').toLowerCase();
   const Tag = (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tag) ? tag : 'h2') as 'h2';
+  const plainText = collectHeadingText(node).replace(/\s+/g, ' ').trim();
+  const id =
+    (Tag === 'h2' || Tag === 'h3') && plainText && resolveHeadingId
+      ? resolveHeadingId(plainText)
+      : undefined;
   return (
-    <Tag key={key} className={HEADING_CLASS[Tag] ?? HEADING_CLASS.h2}>
+    <Tag
+      key={key}
+      id={id}
+      className={cn(HEADING_CLASS[Tag] ?? HEADING_CLASS.h2, id ? 'scroll-mt-24' : undefined)}
+    >
       {renderChildren(node, settings)}
     </Tag>
   );
