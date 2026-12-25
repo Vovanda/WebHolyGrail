@@ -122,7 +122,7 @@ async function fetchArticles(data: ArticlesSectionData): Promise<ReadonlyArray<B
     return (await listArticles({ limit, sort, threadSlug: slug })).docs;
   }
 
-  return (await listArticles({ limit, sort })).docs;
+  return (await listArticles({ limit, sort, excludeHiddenThreads: true })).docs;
 }
 
 /**

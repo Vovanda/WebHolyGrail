@@ -217,6 +217,7 @@ export interface ListArticlesParams {
   readonly threadSlug?: string;
   readonly authorSlug?: string;
   readonly sort?: 'newest' | 'oldest';
+  readonly excludeHiddenThreads?: boolean;
 }
 
 export interface ListArticlesResult {
@@ -229,20 +230,57 @@ export interface ListArticlesResult {
 }
 
 /**
+ * Идентификаторы тредов, скрытых из общей ленты `/blog`.
+ *
+ * @remarks
+ * Отдельный запрос нужен из-за SQLite `LEFT JOIN`: условие
+ * `where[thread.hideFromBlogFeed][not_equals]=true` отсекает статьи без треда
+ * (`thread IS NULL`), потому что `NULL != 1` в SQL даёт `UNKNOWN`.
+ */
+async function listHiddenThreadIds(): Promise<ReadonlyArray<string>> {
+  const query = new URLSearchParams({
+    'where[hideFromBlogFeed][equals]': 'true',
+    limit: '200',
+    depth: '0',
+  });
+  const response = await fetch(`${CMS_URL}/api/threads?${query.toString()}`, {
+    cache: 'no-store',
+  });
+  if (!response.ok) return [];
+  const data = (await response.json()) as { docs?: ReadonlyArray<{ id?: string | number }> };
+  return (data.docs ?? [])
+    .map((doc) => (doc.id === undefined || doc.id === null ? '' : String(doc.id)))
+    .filter(Boolean);
+}
+
+/**
  * Список опубликованных Articles с pagination + optional filters.
  * Filters: tagSlug / threadSlug / authorSlug (выполняются через nested where).
  */
 export async function listArticles(params: ListArticlesParams = {}): Promise<ListArticlesResult> {
   const query = new URLSearchParams({
-    'where[status][equals]': 'published',
     depth: '2',
     limit: String(params.limit ?? 10),
     page: String(params.page ?? 1),
     sort: params.sort === 'oldest' ? 'publishedAt' : '-publishedAt',
   });
-  if (params.tagSlug) query.append('where[tags.slug][equals]', params.tagSlug);
-  if (params.threadSlug) query.append('where[thread.slug][equals]', params.threadSlug);
-  if (params.authorSlug) query.append('where[author.slug][equals]', params.authorSlug);
+  const hiddenIds = params.excludeHiddenThreads ? await listHiddenThreadIds() : [];
+  if (hiddenIds.length > 0) {
+    let clause = 0;
+    query.append(`where[and][${clause++}][status][equals]`, 'published');
+    if (params.tagSlug) query.append(`where[and][${clause++}][tags.slug][equals]`, params.tagSlug);
+    if (params.threadSlug)
+      query.append(`where[and][${clause++}][thread.slug][equals]`, params.threadSlug);
+    if (params.authorSlug)
+      query.append(`where[and][${clause++}][author.slug][equals]`, params.authorSlug);
+    query.append(`where[and][${clause}][or][0][thread][exists]`, 'false');
+    query.append(`where[and][${clause}][or][1][thread][not_in]`, hiddenIds.join(','));
+  } else {
+    query.append('where[status][equals]', 'published');
+    if (params.tagSlug) query.append('where[tags.slug][equals]', params.tagSlug);
+    if (params.threadSlug) query.append('where[thread.slug][equals]', params.threadSlug);
+    if (params.authorSlug) query.append('where[author.slug][equals]', params.authorSlug);
+  }
   const response = await fetch(`${CMS_URL}/api/articles?${query.toString()}`, {
     cache: 'no-store',
   });

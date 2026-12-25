@@ -20,7 +20,7 @@ export async function GET() {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
   const [settings, { docs }] = await Promise.all([
     getSiteSettings(),
-    listArticles({ limit: FEED_LIMIT, sort: 'newest' }),
+    listArticles({ limit: FEED_LIMIT, sort: 'newest', excludeHiddenThreads: true }),
   ]);
 
   const siteName = settings?.siteName ?? 'Блог';

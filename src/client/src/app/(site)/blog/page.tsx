@@ -47,6 +47,7 @@ export default async function BlogIndexPage({
     page,
     limit: blogSettings.postsPerPage,
     sort: blogSettings.defaultSort,
+    excludeHiddenThreads: true,
   });
 
   return (

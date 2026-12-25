@@ -43,6 +43,7 @@ export interface BlogThread {
   readonly cover?: BlogMediaRef | null;
   readonly status: 'draft' | 'published';
   readonly order?: number;
+  readonly hideFromBlogFeed?: boolean;
 }
 
 export interface BlogDisplayOverrides {

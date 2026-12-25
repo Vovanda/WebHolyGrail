@@ -149,6 +149,7 @@ async function collectCards(
   const found = await listArticles({
     limit,
     sort: (data.sourceOrder ?? data.source?.order) === 'oldest' ? 'oldest' : 'newest',
+    excludeHiddenThreads: true,
   }).catch(() => null);
   if (!found) return [];
 

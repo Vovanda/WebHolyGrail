@@ -67,6 +67,17 @@ export const Threads: CollectionConfig = {
           'Если пусто — по publishedAt ASC.',
       },
     },
+    {
+      name: 'hideFromBlogFeed',
+      label: 'Скрыть из общей ленты /blog',
+      type: 'checkbox',
+      defaultValue: false,
+      index: true,
+      admin: {
+        description:
+          'Статьи этого треда не попадут в общую ленту /blog и RSS, но останутся доступны в самом треде, у автора и в блоках.',
+      },
+    },
   ],
   access: {
     read: ({ req: { user } }) => {

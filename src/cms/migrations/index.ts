@@ -98,6 +98,7 @@ import * as migration_20261224_205525_menus_and_navigation_slots from './2026122
 import * as migration_20261224_235541_context_panel_and_sidebar from './20261224_235541_context_panel_and_sidebar';
 import * as migration_20261225_042241_shop_order_token_and_recipients from './20261225_042241_shop_order_token_and_recipients';
 import * as migration_20261225_051049_pages_priority from './20261225_051049_pages_priority';
+import * as migration_20261225_204848_thread_hide_from_blog_feed from './20261225_204848_thread_hide_from_blog_feed';
 
 export const migrations = [
   {
@@ -599,5 +600,10 @@ export const migrations = [
     up: migration_20261225_051049_pages_priority.up,
     down: migration_20261225_051049_pages_priority.down,
     name: '20261225_051049_pages_priority',
+  },
+  {
+    up: migration_20261225_204848_thread_hide_from_blog_feed.up,
+    down: migration_20261225_204848_thread_hide_from_blog_feed.down,
+    name: '20261225_204848_thread_hide_from_blog_feed',
   },
 ];
