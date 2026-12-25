@@ -91,6 +91,39 @@ export async function createLandingPage(
     existingSettings.siteName === DEFAULT_SITE_NAME ||
     existingSettings.siteName === WHG_SITE_NAME;
   if (siteNameIsUntouched) {
+    const existingMainMenu = await payload.find({
+      collection: 'menus',
+      where: { slug: { equals: 'main' } },
+      limit: 1,
+      depth: 0,
+    });
+    const mainMenu =
+      existingMainMenu.docs[0] ??
+      (await payload.create({
+        collection: 'menus',
+        data: {
+          title: 'Основное меню',
+          slug: 'main',
+          items: [
+            { kind: 'link', href: '#features', label: 'Возможности', external: false },
+            { kind: 'link', href: '#growth', label: 'Рост', external: false },
+            { kind: 'link', href: '#stack', label: 'Стек', external: false },
+            {
+              kind: 'link',
+              href: 'https://github.com/Vovanda/WebHolyGrail/blob/main/docs/whg/30-philosophy.md',
+              label: 'Правила',
+              external: true,
+            },
+            {
+              kind: 'link',
+              href: 'https://github.com/Vovanda/WebHolyGrail/blob/main/docs/whg/00-overview.md',
+              label: 'Документация',
+              external: true,
+            },
+          ],
+        },
+      }));
+
     await payload.updateGlobal({
       slug: 'site-settings',
       data: {
@@ -104,22 +137,12 @@ export async function createLandingPage(
           userToggle: true,
           palettePreset: 'whg-default',
         },
-        mainNav: [
-          { href: '#features', label: 'Возможности' },
-          { href: '#growth', label: 'Рост' },
-          { href: '#stack', label: 'Стек' },
-          {
-            href: 'https://github.com/Vovanda/WebHolyGrail/blob/main/docs/whg/30-philosophy.md',
-            label: 'Правила',
-            external: true,
-          },
-          {
-            href: 'https://github.com/Vovanda/WebHolyGrail/blob/main/docs/whg/00-overview.md',
-            label: 'Документация',
-            external: true,
-          },
-        ],
-      },
+        navigationSlots: {
+          headerMenu: mainMenu.id,
+          drawerMenu: mainMenu.id,
+          footerMenu: mainMenu.id,
+        },
+      } as never,
     });
   }
 
