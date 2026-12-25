@@ -2,23 +2,35 @@ import type { Payload } from 'payload';
 
 import {
   collectSitemapEntries,
+  extractLexicalHeadings,
+  extractPageSectionHeadings,
+  isModuleEnabled,
   isSafeNavHref,
   legacyNavToNodes,
   pageSlugFromPath,
   siteNav,
+  type ContextPanelSide,
   type MenuDoc,
   type NavItem,
   type NavNode,
   type PageNavigationOverrides,
   type PageSlotMode,
+  type ResolvedContextPanel,
   type ResolvedSiteNavigation,
   type ResolvedSlot,
+  type SiteContextPanelSettings,
   type SiteNavigationSettings,
   type SiteSettings,
   type SitemapEntry,
 } from 'contracts';
 
 import { readToggles } from '../toggles/source';
+import {
+  articleSlugFromPath,
+  countNavNodes,
+  loadThreadArticleNodes,
+  threadSlugFromPath,
+} from './context-providers';
 import { allNavigationProviders, isProviderEnabled, resolveCollectionSource } from './providers';
 import type { NavigationContext, SiteNavigationProvider } from './types';
 
@@ -176,6 +188,218 @@ async function resolveSlot({
   return { visible: true, items: legacyNavToNodes(legacyFallback) };
 }
 
+function hiddenContextPanel(side: ContextPanelSide): ResolvedContextPanel {
+  return { visible: false, title: '', side, items: [] };
+}
+
+function isSpecializedSidebarRoute(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  const clean = pathname.split('?')[0]?.split('#')[0]?.trim().replace(/\/+$/, '') || '/';
+  return (
+    clean === '/shop' ||
+    clean.startsWith('/shop/') ||
+    clean === '/video' ||
+    clean.startsWith('/video/') ||
+    clean.startsWith('/channel/')
+  );
+}
+
+interface PageDocForNav {
+  readonly navigation?: PageNavigationOverrides;
+  readonly blocks?: readonly Record<string, unknown>[];
+}
+
+async function resolveContextPanel({
+  payload,
+  ctx,
+  providers,
+  pathname,
+  toggles,
+  slots,
+  pageDoc,
+}: {
+  readonly payload: Payload;
+  readonly ctx: NavigationContext;
+  readonly providers: readonly SiteNavigationProvider[];
+  readonly pathname: string | null | undefined;
+  readonly toggles: Readonly<Record<string, boolean>>;
+  readonly slots: SiteNavigationSettings | undefined;
+  readonly pageDoc: PageDocForNav | undefined;
+}): Promise<ResolvedContextPanel> {
+  const cfg: SiteContextPanelSettings = slots?.contextPanel ?? {};
+  const side: ContextPanelSide = cfg.side === 'right' ? 'right' : 'left';
+  const articlesMode = cfg.articles ?? 'auto';
+  const threadsMode = cfg.threads ?? 'auto';
+  const pagesMode = cfg.pages ?? 'auto';
+
+  if (isSpecializedSidebarRoute(pathname)) {
+    return hiddenContextPanel(side);
+  }
+
+  const blogEnabled = isModuleEnabled(toggles, 'blog');
+  const articleSlug = articleSlugFromPath(pathname);
+  if (articleSlug) {
+    if (!blogEnabled || articlesMode === 'off') return hiddenContextPanel(side);
+    try {
+      const found = await payload.find({
+        collection: 'articles',
+        where: {
+          and: [{ slug: { equals: articleSlug } }, { status: { equals: 'published' } }],
+        },
+        limit: 1,
+        depth: 1,
+        overrideAccess: true,
+      });
+      const article = found.docs[0] as unknown as
+        | {
+            body?: unknown;
+            thread?:
+              | { id?: string | number; slug?: string; title?: string; status?: string }
+              | string
+              | number;
+          }
+        | undefined;
+      if (!article) return hiddenContextPanel(side);
+
+      const rawHeadings = articlesMode === 'thread' ? [] : extractLexicalHeadings(article.body);
+      const headings = countNavNodes(rawHeadings) >= 2 ? rawHeadings : [];
+
+      let threadTitle = 'Серия статей';
+      let threadSlug: string | undefined;
+      let threadItems: NavNode[] = [];
+      if (articlesMode !== 'headings' && article.thread) {
+        const ref = article.thread;
+        const isUnpublishedThread =
+          typeof ref === 'object' &&
+          ref !== null &&
+          ref.status !== undefined &&
+          ref.status !== 'published';
+        if (!isUnpublishedThread) {
+          const threadId =
+            typeof ref === 'string' || typeof ref === 'number' ? ref : (ref.id ?? null);
+          if (typeof ref === 'object' && ref) {
+            if (ref.title?.trim()) threadTitle = ref.title.trim();
+            if (ref.slug?.trim()) threadSlug = ref.slug.trim();
+          }
+          if (threadId !== null) {
+            const loaded = await loadThreadArticleNodes(payload, threadId);
+            if (loaded.length >= 2) threadItems = loaded;
+          }
+        }
+      }
+
+      if (articlesMode === 'headings') {
+        return headings.length > 0
+          ? { visible: true, title: 'Содержание', side, items: headings }
+          : hiddenContextPanel(side);
+      }
+      if (articlesMode === 'thread') {
+        return threadItems.length > 0
+          ? { visible: true, title: threadTitle, side, items: threadItems }
+          : hiddenContextPanel(side);
+      }
+
+      // auto
+      if (headings.length > 0 && threadItems.length > 0) {
+        return {
+          visible: true,
+          title: 'Навигация',
+          side,
+          items: [
+            { id: 'ctx-headings', label: 'Содержание', children: headings },
+            {
+              id: 'ctx-thread',
+              label: threadTitle,
+              ...(threadSlug ? { href: `/blog/thread/${threadSlug}` } : {}),
+              children: threadItems,
+            },
+          ],
+        };
+      }
+      if (headings.length > 0) {
+        return { visible: true, title: 'Содержание', side, items: headings };
+      }
+      if (threadItems.length > 0) {
+        return { visible: true, title: threadTitle, side, items: threadItems };
+      }
+      return hiddenContextPanel(side);
+    } catch {
+      return hiddenContextPanel(side);
+    }
+  }
+
+  const threadSlug = threadSlugFromPath(pathname);
+  if (threadSlug) {
+    if (!blogEnabled || threadsMode === 'off') return hiddenContextPanel(side);
+    try {
+      const threads = await payload.find({
+        collection: 'threads',
+        where: {
+          and: [{ slug: { equals: threadSlug } }, { status: { equals: 'published' } }],
+        },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      });
+      const thread = threads.docs[0] as unknown as
+        | { id?: string | number; title?: string }
+        | undefined;
+      if (thread?.id === undefined) return hiddenContextPanel(side);
+      const items = await loadThreadArticleNodes(payload, thread.id);
+      if (items.length < 2) return hiddenContextPanel(side);
+      return {
+        visible: true,
+        title: thread.title?.trim() || 'Серия статей',
+        side,
+        items,
+      };
+    } catch {
+      return hiddenContextPanel(side);
+    }
+  }
+
+  if (pageDoc) {
+    const pageNav = pageDoc.navigation;
+    if (pageNav?.sidebarMode === 'hide') {
+      return hiddenContextPanel(side);
+    }
+    if (pageNav?.sidebarMode === 'custom') {
+      const customMenu = await loadMenu(payload, pageNav.sidebarMenu);
+      if (customMenu) {
+        const items = await resolveMenuItems(customMenu, ctx, providers);
+        return items.length > 0
+          ? { visible: true, title: customMenu.title || 'Навигация', side, items }
+          : hiddenContextPanel(side);
+      }
+    }
+    const globalSidebar = await loadMenu(payload, slots?.sidebarMenu);
+    if (globalSidebar) {
+      const items = await resolveMenuItems(globalSidebar, ctx, providers);
+      return items.length > 0
+        ? { visible: true, title: globalSidebar.title || 'Навигация', side, items }
+        : hiddenContextPanel(side);
+    }
+    if (pagesMode !== 'off') {
+      const anchors = extractPageSectionHeadings(pageDoc.blocks);
+      if (anchors.length >= 2) {
+        return { visible: true, title: 'На этой странице', side, items: anchors };
+      }
+    }
+    return hiddenContextPanel(side);
+  }
+
+  // Глобальный sidebarMenu действует и на не-страничных маршрутах (/blog, /specialists/* и др.).
+  const globalSidebar = await loadMenu(payload, slots?.sidebarMenu);
+  if (globalSidebar) {
+    const items = await resolveMenuItems(globalSidebar, ctx, providers);
+    return items.length > 0
+      ? { visible: true, title: globalSidebar.title || 'Навигация', side, items }
+      : hiddenContextPanel(side);
+  }
+
+  return hiddenContextPanel(side);
+}
+
 /**
  * Вычисляет все глобальные слоты навигации для конкретного пути страницы.
  */
@@ -200,7 +424,7 @@ export async function resolveSiteNavigation({
   ]);
 
   const slug = pageSlugFromPath(pathname);
-  let pageNav: PageNavigationOverrides | undefined;
+  let pageDoc: PageDocForNav | undefined;
   if (slug) {
     try {
       const found = await payload.find({
@@ -212,18 +436,29 @@ export async function resolveSiteNavigation({
         depth: 1,
         overrideAccess: true,
       });
-      pageNav = (found.docs[0] as { navigation?: PageNavigationOverrides } | undefined)?.navigation;
+      pageDoc = found.docs[0] as unknown as PageDocForNav | undefined;
     } catch {
-      pageNav = undefined;
+      pageDoc = undefined;
     }
   }
+  const pageNav = pageDoc?.navigation;
 
   const ctx: NavigationContext = { payload, toggles, pathname };
-  const mainLegacy = siteNav({ ...settings, toggles });
-  const footerLegacy = settings.footerNav?.length ? settings.footerNav : mainLegacy;
   const slots = settings.navigationSlots;
+  const hasAnyGlobalSlot = Boolean(
+    slots?.headerMenu || slots?.drawerMenu || slots?.footerMenu || slots?.sidebarMenu,
+  );
+  // TODO(remove-legacy-main-footer-nav): убрать legacy fallback после перевода всех 5 сайтов на Menus.
+  // Включаем фолбэк только пока ни один глобальный слот не назначен, иначе очищенный владельцем
+  // слот воскрешал бы скрытые mainNav/footerNav.
+  const mainLegacy = hasAnyGlobalSlot ? [] : siteNav({ ...settings, toggles });
+  const footerLegacy = hasAnyGlobalSlot
+    ? []
+    : settings.footerNav?.length
+      ? settings.footerNav
+      : mainLegacy;
 
-  const [header, drawer, footer] = await Promise.all([
+  const [header, drawer, footer, contextPanel] = await Promise.all([
     resolveSlot({
       payload,
       ctx,
@@ -251,9 +486,18 @@ export async function resolveSiteNavigation({
       globalMenuRef: slots?.footerMenu,
       legacyFallback: footerLegacy,
     }),
+    resolveContextPanel({
+      payload,
+      ctx,
+      providers,
+      pathname,
+      toggles,
+      slots,
+      pageDoc,
+    }),
   ]);
 
-  return { header, drawer, footer };
+  return { header, drawer, footer, contextPanel };
 }
 
 /**
@@ -292,7 +536,12 @@ export async function resolveSiteSitemap({
   }
 
   const slots = settings.navigationSlots;
-  const menuRefs = [slots?.headerMenu, slots?.drawerMenu, slots?.footerMenu].filter(Boolean);
+  const menuRefs = [
+    slots?.headerMenu,
+    slots?.drawerMenu,
+    slots?.footerMenu,
+    slots?.sidebarMenu,
+  ].filter(Boolean);
   if (menuRefs.length > 0) {
     const seenIds = new Set<string>();
     const seenObjects = new Set<object>();

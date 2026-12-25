@@ -9,6 +9,7 @@ import {
 } from 'contracts';
 
 import { site } from '../../site';
+import { contextNavigationProviders } from './context-providers';
 import { isPublicCollection } from './public-collections';
 import type { NavigationContext, SiteNavigationProvider } from './types';
 
@@ -441,11 +442,11 @@ const builtInProviders: readonly SiteNavigationProvider[] = [
   },
 ];
 
-/** Все зарегистрированные провайдеры (ядро + доменные из `site.ts`). */
+/** Все зарегистрированные провайдеры (ядро + контекст + доменные из `site.ts`). */
 export function allNavigationProviders(): readonly SiteNavigationProvider[] {
   const custom =
     (site as { navigationProviders?: SiteNavigationProvider[] }).navigationProviders ?? [];
-  return [...builtInProviders, ...custom];
+  return [...builtInProviders, ...contextNavigationProviders, ...custom];
 }
 
 /** Проверяет, активен ли провайдер при текущих флагах модулей. */

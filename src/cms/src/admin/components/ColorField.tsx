@@ -15,7 +15,11 @@ const ColorField: TextFieldClientComponent = ({ field, path }) => {
   const placeholder = (field.admin?.placeholder as string | undefined) ?? '#000000';
 
   return (
-    <div className="field-type text" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div
+      className="field-type text"
+      data-whg-custom-field="color"
+      style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+    >
       <label style={{ fontSize: 13, color: 'var(--theme-elevation-700)' }}>
         {field.label as string}
       </label>

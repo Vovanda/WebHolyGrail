@@ -46,13 +46,18 @@ export const Orders: CollectionConfig = {
     useAsTitle: 'id',
     defaultColumns: ['id', 'status', 'totalMicros', 'buyer.name', 'createdAt'],
     group: 'Магазин',
+    components: {
+      edit: {
+        beforeDocumentControls: ['/admin/components/ShopActionsField#ShopActionsField'],
+      },
+    },
   },
   access: { read: editorsOnly, create: nobody, update: editorsOnly, delete: nobody },
   fields: [
     {
-      name: 'shopActions',
+      name: 'orderSummary',
       type: 'ui',
-      admin: { components: { Field: '/admin/components/ShopActionsField#ShopActionsField' } },
+      admin: { components: { Field: '/admin/components/OrderSummaryPanel#OrderSummaryPanel' } },
     },
     {
       name: 'status',
@@ -142,11 +147,26 @@ export const Orders: CollectionConfig = {
       admin: { description: 'Покупатель её не видит.' },
     },
     {
+      name: 'buyerPreview',
+      type: 'ui',
+      admin: {
+        components: { Field: '/admin/components/OrderBuyerPreviewField#OrderBuyerPreviewField' },
+      },
+    },
+    {
       // Хэш секрета ссылки заказа: по нему покупатель видит заказ без входа.
       // Не читается и не пишется через API ни кем.
       name: 'secretHash',
       type: 'text',
       index: true,
+      access: { read: nobodyField, create: nobodyField, update: nobodyField },
+      admin: { hidden: true },
+    },
+    {
+      // Токен ссылки заказа для кнопки «Скопировать ссылку» у менеджера.
+      // Закрыт от публичного API так же, как и secretHash.
+      name: 'linkToken',
+      type: 'text',
       access: { read: nobodyField, create: nobodyField, update: nobodyField },
       admin: { hidden: true },
     },

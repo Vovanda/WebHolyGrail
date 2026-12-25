@@ -44,6 +44,13 @@ export const Articles: CollectionConfig = {
       только после публикации.
     */
     preview: (doc) => previewPath('blog', doc?.['slug']),
+    components: {
+      edit: {
+        beforeDocumentControls: [
+          '/admin/components/PreviewDefaultBreakpoint#PreviewDefaultBreakpoint',
+        ],
+      },
+    },
   },
   versions: {
     drafts: {

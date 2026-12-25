@@ -2,6 +2,8 @@ import type { CollectionConfig } from 'payload';
 
 import { adminsOnly, editorsOnly } from '../lib/access/editors';
 
+const MENU_ROW_LABEL = '/admin/components/MenuItemRowLabel#MenuItemRowLabel';
+
 /**
  * Menus — переиспользуемые меню сайта (ручные ссылки и динамические источники).
  *
@@ -29,64 +31,83 @@ export const Menus: CollectionConfig = {
   },
   fields: [
     {
-      name: 'title',
-      label: 'Название',
-      type: 'text',
-      required: true,
-    },
-    {
-      name: 'slug',
-      label: 'Код (slug)',
-      type: 'text',
-      required: true,
-      unique: true,
-      index: true,
-      admin: {
-        description: 'Уникальный идентификатор меню латиницей (например: main, footer, docs-nav).',
-      },
+      type: 'row',
+      fields: [
+        {
+          name: 'title',
+          label: 'Название',
+          type: 'text',
+          required: true,
+          admin: { width: '60%' },
+        },
+        {
+          name: 'slug',
+          label: 'Код',
+          type: 'text',
+          required: true,
+          unique: true,
+          index: true,
+          admin: {
+            width: '40%',
+            placeholder: 'main, footer, docs',
+            description: 'Короткое имя латиницей.',
+          },
+        },
+      ],
     },
     {
       name: 'items',
-      label: 'Пункты меню',
+      label: 'Пункты',
       type: 'array',
       labels: { singular: 'Пункт', plural: 'Пункты' },
+      admin: {
+        initCollapsed: true,
+        components: { RowLabel: MENU_ROW_LABEL },
+      },
       fields: [
         {
-          name: 'kind',
-          label: 'Тип пункта',
-          type: 'select',
-          required: true,
-          defaultValue: 'link',
-          options: [
-            { label: 'Ручная ссылка', value: 'link' },
-            { label: 'Динамический источник', value: 'dynamic' },
+          type: 'row',
+          fields: [
+            {
+              name: 'kind',
+              label: 'Вид пункта',
+              type: 'select',
+              required: true,
+              defaultValue: 'link',
+              admin: { width: '22%' },
+              options: [
+                { label: 'Ссылка', value: 'link' },
+                { label: 'Из раздела сайта', value: 'dynamic' },
+              ],
+            },
+            {
+              name: 'label',
+              label: 'Подпись',
+              type: 'text',
+              admin: {
+                width: '34%',
+                placeholder: 'Название пункта',
+              },
+            },
+            {
+              name: 'href',
+              label: 'Ссылка',
+              type: 'text',
+              admin: {
+                width: '32%',
+                placeholder: '/path или пусто для группы',
+              },
+            },
+            {
+              name: 'external',
+              label: 'Новая вкладка',
+              type: 'checkbox',
+              admin: {
+                width: '12%',
+                condition: (_, siblingData) => (siblingData?.['kind'] ?? 'link') === 'link',
+              },
+            },
           ],
-        },
-        {
-          name: 'label',
-          label: 'Подпись',
-          type: 'text',
-          admin: {
-            description:
-              'Для ручной ссылки — текст пункта. Для динамического источника в режиме «подпункты» — заголовок группы.',
-          },
-        },
-        {
-          name: 'href',
-          label: 'Ссылка',
-          type: 'text',
-          admin: {
-            description:
-              'Необязательно: пункт без ссылки работает как заголовок группы (dropdown в шапке, заголовок колонки в подвале).',
-          },
-        },
-        {
-          name: 'external',
-          label: 'Открывать в новой вкладке',
-          type: 'checkbox',
-          admin: {
-            condition: (_, siblingData) => (siblingData?.['kind'] ?? 'link') === 'link',
-          },
         },
         {
           name: 'children',
@@ -94,114 +115,161 @@ export const Menus: CollectionConfig = {
           type: 'array',
           labels: { singular: 'Подпункт', plural: 'Подпункты' },
           admin: {
+            initCollapsed: true,
+            components: { RowLabel: MENU_ROW_LABEL },
             condition: (_, siblingData) => (siblingData?.['kind'] ?? 'link') === 'link',
           },
           fields: [
-            { name: 'label', label: 'Подпись', type: 'text', required: true },
-            { name: 'href', label: 'Ссылка', type: 'text', required: true },
-            { name: 'external', label: 'Открывать в новой вкладке', type: 'checkbox' },
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'label',
+                  label: 'Подпись',
+                  type: 'text',
+                  required: true,
+                  admin: { width: '40%', placeholder: 'Название подпункта' },
+                },
+                {
+                  name: 'href',
+                  label: 'Ссылка',
+                  type: 'text',
+                  required: true,
+                  admin: { width: '45%', placeholder: '/path' },
+                },
+                {
+                  name: 'external',
+                  label: 'Новая вкладка',
+                  type: 'checkbox',
+                  admin: { width: '15%' },
+                },
+              ],
+            },
           ],
         },
         {
-          name: 'sourceKey',
-          label: 'Источник',
-          type: 'select',
-          admin: {
-            condition: (_, siblingData) => siblingData?.['kind'] === 'dynamic',
-          },
-          options: [
-            { label: 'Категории магазина', value: 'shop:sections' },
-            { label: 'Серии блога', value: 'blog:threads' },
-            { label: 'Теги блога', value: 'blog:tags' },
-            { label: 'Страницы по префиксу', value: 'pages:prefix' },
-            { label: 'Города специалистов', value: 'specialists:cities' },
-            { label: 'Произвольная коллекция', value: 'collection' },
-          ],
-        },
-        {
-          name: 'mode',
-          label: 'Как вставлять',
-          type: 'select',
-          defaultValue: 'children',
-          admin: {
-            condition: (_, siblingData) => siblingData?.['kind'] === 'dynamic',
-          },
-          options: [
-            { label: 'Подпунктами внутри этого пункта', value: 'children' },
-            { label: 'Развернуть прямо в верхний уровень', value: 'inline' },
+          type: 'row',
+          fields: [
+            {
+              name: 'sourceKey',
+              label: 'Откуда брать',
+              type: 'select',
+              admin: {
+                width: '45%',
+                condition: (_, siblingData) => siblingData?.['kind'] === 'dynamic',
+              },
+              options: [
+                { label: 'Категории магазина', value: 'shop:sections' },
+                { label: 'Серии блога', value: 'blog:threads' },
+                { label: 'Теги блога', value: 'blog:tags' },
+                { label: 'Страницы по пути', value: 'pages:prefix' },
+                { label: 'Города специалистов', value: 'specialists:cities' },
+                { label: 'Другая коллекция', value: 'collection' },
+              ],
+            },
+            {
+              name: 'mode',
+              label: 'Как показать',
+              type: 'select',
+              defaultValue: 'children',
+              admin: {
+                width: '35%',
+                condition: (_, siblingData) => siblingData?.['kind'] === 'dynamic',
+              },
+              options: [
+                { label: 'Внутри этого пункта', value: 'children' },
+                { label: 'В верхнем уровне', value: 'inline' },
+              ],
+            },
+            {
+              name: 'limit',
+              label: 'Максимум пунктов',
+              type: 'number',
+              min: 1,
+              max: 100,
+              defaultValue: 20,
+              admin: {
+                width: '20%',
+                condition: (_, siblingData) => siblingData?.['kind'] === 'dynamic',
+              },
+            },
           ],
         },
         {
           name: 'prefix',
-          label: 'Префикс адреса',
+          label: 'Начало адреса',
           type: 'text',
           admin: {
             placeholder: 'docs/',
-            description: 'Отбирать опубликованные страницы, чей slug начинается с этого префикса.',
+            description: 'Опубликованные страницы, адрес которых начинается с этой строки.',
             condition: (_, siblingData) =>
               siblingData?.['kind'] === 'dynamic' && siblingData?.['sourceKey'] === 'pages:prefix',
           },
         },
         {
-          name: 'limit',
-          label: 'Лимит пунктов',
-          type: 'number',
-          min: 1,
-          max: 100,
-          defaultValue: 20,
-          admin: {
-            condition: (_, siblingData) => siblingData?.['kind'] === 'dynamic',
-          },
-        },
-        {
-          name: 'collectionSlug',
-          label: 'Коллекция (slug)',
-          type: 'text',
-          admin: {
-            placeholder: 'catalog-sections',
-            condition: (_, siblingData) =>
-              siblingData?.['kind'] === 'dynamic' && siblingData?.['sourceKey'] === 'collection',
-          },
-        },
-        {
-          name: 'labelField',
-          label: 'Поле подписи',
-          type: 'text',
-          admin: {
-            placeholder: 'title',
-            condition: (_, siblingData) =>
-              siblingData?.['kind'] === 'dynamic' && siblingData?.['sourceKey'] === 'collection',
-          },
-        },
-        {
-          name: 'hrefTemplate',
-          label: 'Шаблон ссылки',
-          type: 'text',
-          admin: {
-            placeholder: '/shop/{slug}',
-            condition: (_, siblingData) =>
-              siblingData?.['kind'] === 'dynamic' && siblingData?.['sourceKey'] === 'collection',
-          },
-        },
-        {
-          name: 'parentField',
-          label: 'Поле родителя (для дерева)',
-          type: 'text',
-          admin: {
-            placeholder: 'parent',
-            condition: (_, siblingData) =>
-              siblingData?.['kind'] === 'dynamic' && siblingData?.['sourceKey'] === 'collection',
-          },
-        },
-        {
-          name: 'sort',
-          label: 'Сортировка',
-          type: 'text',
-          admin: {
-            placeholder: 'title',
-            condition: (_, siblingData) =>
-              siblingData?.['kind'] === 'dynamic' && siblingData?.['sourceKey'] === 'collection',
-          },
+          type: 'row',
+          fields: [
+            {
+              name: 'collectionSlug',
+              label: 'Коллекция',
+              type: 'text',
+              admin: {
+                width: '22%',
+                placeholder: 'catalog-sections',
+                condition: (_, siblingData) =>
+                  siblingData?.['kind'] === 'dynamic' &&
+                  siblingData?.['sourceKey'] === 'collection',
+              },
+            },
+            {
+              name: 'labelField',
+              label: 'Поле названия',
+              type: 'text',
+              admin: {
+                width: '18%',
+                placeholder: 'title',
+                condition: (_, siblingData) =>
+                  siblingData?.['kind'] === 'dynamic' &&
+                  siblingData?.['sourceKey'] === 'collection',
+              },
+            },
+            {
+              name: 'hrefTemplate',
+              label: 'Шаблон ссылки',
+              type: 'text',
+              admin: {
+                width: '24%',
+                placeholder: '/shop/{slug}',
+                condition: (_, siblingData) =>
+                  siblingData?.['kind'] === 'dynamic' &&
+                  siblingData?.['sourceKey'] === 'collection',
+              },
+            },
+            {
+              name: 'parentField',
+              label: 'Поле родителя',
+              type: 'text',
+              admin: {
+                width: '18%',
+                placeholder: 'parent',
+                condition: (_, siblingData) =>
+                  siblingData?.['kind'] === 'dynamic' &&
+                  siblingData?.['sourceKey'] === 'collection',
+              },
+            },
+            {
+              name: 'sort',
+              label: 'Сортировка',
+              type: 'text',
+              admin: {
+                width: '18%',
+                placeholder: 'title',
+                condition: (_, siblingData) =>
+                  siblingData?.['kind'] === 'dynamic' &&
+                  siblingData?.['sourceKey'] === 'collection',
+              },
+            },
+          ],
         },
       ],
     },

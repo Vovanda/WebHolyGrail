@@ -44,6 +44,7 @@ export const QuoteBlock: Block = {
           label: 'Адрес (устарело)',
           type: 'text',
           admin: {
+            hidden: true,
             description:
               'Внешний адрес картинки. Для новых страниц заполняйте «Фото»: у адреса нет вариантов по размеру.',
           },

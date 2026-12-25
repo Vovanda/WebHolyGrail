@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload';
 
-import { editorsOnly } from '../lib/access/editors';
+import { editorsOnly, nobody } from '../lib/access/editors';
 
 /**
  * Накопленные уведомления движка, пришедшие с еженедельным `instance-ping`.
@@ -21,7 +21,7 @@ export const EngineNotices: CollectionConfig = {
   },
   access: {
     read: editorsOnly,
-    create: editorsOnly,
+    create: nobody,
     update: editorsOnly,
     delete: editorsOnly,
   },

@@ -35,6 +35,7 @@ export const BannerSliderBlock: Block = {
           label: 'Адрес (устарело)',
           type: 'text',
           admin: {
+            hidden: true,
             description:
               'Внешний адрес картинки. Для новых баннеров заполняйте «Изображение»: у адреса нет вариантов по размеру.',
           },

@@ -27,80 +27,88 @@ export async function ComplianceNotice({ payload }: { payload: Payload }) {
     const key = personalData?.rknSubmissionKey?.trim();
 
     return (
-      <div
-        style={{
-          border: '1px solid var(--theme-success-500, #0284c7)',
-          background: 'var(--theme-elevation-50, #f0f9ff)',
-          color: 'var(--theme-elevation-800, #1a1515)',
-          borderRadius: '.375rem',
-          padding: '1rem 1.25rem',
-          marginBottom: '1.5rem',
-          lineHeight: 1.55,
-        }}
+      <section
+        className="whg-compliance whg-compliance--info"
+        aria-label="Статус уведомления в Роскомнадзор"
       >
-        <strong style={{ display: 'block', marginBottom: '.4rem' }}>
-          Уведомление в Роскомнадзор подано - на рассмотрении
-        </strong>
-        {(number || key) && (
-          <p style={{ margin: '0 0 .5rem' }}>
-            {number && (
-              <span>
-                Номер проверки: <strong>{number}</strong>
-              </span>
-            )}
-            {number && key && ' · '}
-            {key && (
-              <span>
-                Ключ: <strong>{key}</strong>
-              </span>
-            )}
-          </p>
-        )}
-        <p style={{ margin: '0 0 .5rem' }}>
-          Проверить статус можно на{' '}
-          <a href={RKN_LINKS.statusCheck} target="_blank" rel="noopener noreferrer">
-            сайте Роскомнадзора
-          </a>
-          . Когда придёт номер записи в реестре операторов, впишите его в{' '}
-          <a href="/admin/globals/site-settings">Настройки сайта → Данные</a> и переведите статус в
-          «В реестре (номер получен)».
-        </p>
-      </div>
+        <div className="whg-compliance__row">
+          <span className="whg-compliance__dot" aria-hidden="true" />
+          <strong className="whg-compliance__title">
+            Уведомление в Роскомнадзор подано - на рассмотрении
+          </strong>
+          {(number || key) && (
+            <span className="whg-compliance__meta">
+              {number && `№ ${number}`}
+              {number && key && ' · '}
+              {key && `ключ ${key}`}
+            </span>
+          )}
+          <span className="whg-compliance__links">
+            <a href={RKN_LINKS.statusCheck} target="_blank" rel="noopener noreferrer">
+              Проверить статус ↗
+            </a>
+            <a href="/admin/globals/site-settings">Настройки сайта → Данные</a>
+          </span>
+        </div>
+        <details className="whg-compliance__details">
+          <summary className="whg-compliance__toggle">Что делать после регистрации</summary>
+          <div className="whg-compliance__body">
+            <p>
+              Проверить статус можно на{' '}
+              <a href={RKN_LINKS.statusCheck} target="_blank" rel="noopener noreferrer">
+                сайте Роскомнадзора
+              </a>
+              . Когда придёт номер записи в реестре операторов, впишите его в{' '}
+              <a href="/admin/globals/site-settings">Настройки сайта → Данные</a> и переведите
+              статус в «В реестре (номер получен)».
+            </p>
+          </div>
+        </details>
+      </section>
     );
   }
 
   return (
-    <div
-      style={{
-        border: '1px solid var(--theme-warning-500, #d97706)',
-        background: 'var(--theme-warning-50, #fffbeb)',
-        color: 'var(--theme-elevation-800, #1a1515)',
-        borderRadius: '.375rem',
-        padding: '1rem 1.25rem',
-        marginBottom: '1.5rem',
-        lineHeight: 1.55,
-      }}
+    <section
+      className="whg-compliance whg-compliance--warning"
+      aria-label="Статус уведомления в Роскомнадзор"
     >
-      <strong style={{ display: 'block', marginBottom: '.4rem' }}>
-        Уведомление в Роскомнадзор не подано
-      </strong>
-      <p style={{ margin: '0 0 .6rem' }}>
-        На сайте есть форма, которая собирает имя и контакт, - значит владелец сайта считается
-        оператором персональных данных и обязан подать уведомление. Это бесплатно и делается через{' '}
-        <a href={RKN_LINKS.esiaForm} target="_blank" rel="noopener noreferrer">
-          Госуслуги (ЕСИА) на сайте РКН
-        </a>{' '}
-        примерно за полчаса.
-      </p>
-      <p style={{ margin: '0 0 .6rem' }}>
-        Пошаговая инструкция, какие данные собрать и готовые тексты для копирования находятся в{' '}
-        <a href="/admin/globals/site-settings">Настройки сайта → Данные</a>. Сразу после отправки
-        переведите статус в «Подано, на рассмотрении» и сохраните номер и ключ проверки.
-      </p>
-      <p style={{ margin: 0, opacity: 0.85 }}>
-        Техническая часть со стороны сайта уже сделана: согласие в форме, политика на отдельной
-        странице, данные хранятся в России, база зашифрована.
-      </p>
-    </div>
+      <div className="whg-compliance__row">
+        <span className="whg-compliance__dot" aria-hidden="true" />
+        <strong className="whg-compliance__title">Уведомление в Роскомнадзор не подано</strong>
+        <span className="whg-compliance__links">
+          <a href={RKN_LINKS.esiaForm} target="_blank" rel="noopener noreferrer">
+            Подать через ЕСИА ↗
+          </a>
+          <a href="/admin/globals/site-settings">Настройки сайта → Данные</a>
+        </span>
+      </div>
+      <details className="whg-compliance__details">
+        <summary className="whg-compliance__toggle">
+          Подробнее: почему это нужно и что уже сделано
+        </summary>
+        <div className="whg-compliance__body">
+          <p>
+            На сайте есть форма, которая собирает имя и контакт, - значит владелец сайта считается
+            оператором персональных данных и обязан подать уведомление. Это бесплатно и делается
+            через{' '}
+            <a href={RKN_LINKS.esiaForm} target="_blank" rel="noopener noreferrer">
+              Госуслуги (ЕСИА) на сайте РКН
+            </a>{' '}
+            примерно за полчаса.
+          </p>
+          <p>
+            Пошаговая инструкция, какие данные собрать и готовые тексты для копирования находятся в{' '}
+            <a href="/admin/globals/site-settings">Настройки сайта → Данные</a>. Сразу после
+            отправки переведите статус в «Подано, на рассмотрении» и сохраните номер и ключ
+            проверки.
+          </p>
+          <p>
+            Со стороны шаблона подготовлены согласие в формах и страница политики; размещение
+            сервера в РФ и шифрование базы проверьте в настройках своего хостинга и окружения.
+          </p>
+        </div>
+      </details>
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 import {
   type Actor,
   buildOrder,
+  canCompleteOrder,
   canOrder,
   type CartLine,
   checkBuyer,
@@ -26,8 +27,10 @@ import { fail, type Id, ok, type Outcome, type ShopPorts, type StoredOrder } fro
 export interface PlaceOrderInput {
   readonly cart: readonly CartLine[];
   readonly buyer: Record<string, unknown>;
-  /** Хэш секрета ссылки заказа; сам секрет отдаётся покупателю в ответе. */
+  /** Хэш ссылки заказа. */
   readonly secretHash: string;
+  /** Токен ссылки заказа, чтобы менеджер мог скопировать её из админки. */
+  readonly linkToken?: string | null;
 }
 
 /**
@@ -67,6 +70,7 @@ export async function placeOrder(
         total: built.total,
         buyer: checked.buyer,
         secretHash: input.secretHash,
+        linkToken: input.linkToken ?? null,
       });
       return ok(order);
     } catch (error) {
@@ -97,6 +101,10 @@ export async function changeOrder(
     const order = await tx.orders.get(id);
     if (!order) return fail('not_found');
     if (!canOrder(order.status, action, actor)) return fail('forbidden');
+    if (action === 'complete') {
+      const invoices = await tx.invoices.forOrder(order.id);
+      if (!canCompleteOrder(order, invoices)) return fail('forbidden');
+    }
     const cancelReason = action === 'cancel' ? reason?.trim() || CANCEL_REASON[actor] : undefined;
     if (action === 'cancel' && !cancelReason) return fail('reason_required');
 
@@ -181,14 +189,31 @@ const CANCEL_REASON: Readonly<Record<Actor, string | undefined>> = {
   manager: undefined,
 };
 
-/** Покупатель отменяет свой заказ по секретной ссылке, пока по нему нет оплат (И-7). */
+/** Перевыпуск ссылки заказа: старая сразу перестаёт работать. */
+export async function reissueOrderLink(
+  ports: ShopPorts,
+  id: Id,
+  secretHash: string,
+  linkToken: string | null = null,
+): Promise<Outcome<StoredOrder>> {
+  return ports.transaction(async (tx) => {
+    const order = await tx.orders.get(id);
+    if (!order) return fail('not_found');
+    if (!(await tx.orders.setSecret(order.id, secretHash, linkToken))) return fail('not_found');
+    return ok({ ...order, secretHash, linkToken });
+  });
+}
+
+/** Покупатель отменяет свой заказ по ссылке, пока по нему нет оплат (И-7). Причина необязательна. */
 export async function cancelBySecret(
   ports: ShopPorts,
   secretHash: string,
+  reason?: string,
 ): Promise<Outcome<StoredOrder>> {
   const order = await ports.orders.bySecretHash(secretHash);
   if (!order) return fail('not_found');
-  return changeOrder(ports, order.id, 'cancel', 'buyer');
+  const trimmed = reason?.trim().slice(0, 200);
+  return changeOrder(ports, order.id, 'cancel', 'buyer', trimmed || undefined);
 }
 
 /**

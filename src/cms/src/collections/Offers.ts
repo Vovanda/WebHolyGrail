@@ -26,7 +26,6 @@ export const Offers: CollectionConfig = {
   },
   access: { read: editorsOnly, create: editorsOnly, update: editorsOnly, delete: editorsOnly },
   fields: [
-    { name: 'title', label: 'Название', type: 'text', required: true, maxLength: 200 },
     {
       name: 'slug',
       label: 'Адрес в ссылке',
@@ -71,102 +70,128 @@ export const Offers: CollectionConfig = {
       relationTo: 'catalog-sections',
       admin: { position: 'sidebar', description: 'От раздела зависят характеристики позиции.' },
     },
-    { name: 'image', label: 'Картинка', type: 'upload', relationTo: 'media' },
     {
-      name: 'gallery',
-      label: 'Галерея',
-      type: 'upload',
-      relationTo: 'media',
-      hasMany: true,
-      admin: { description: 'Ещё картинки для страницы позиции; первой идёт «Картинка».' },
-    },
-    { name: 'summary', label: 'Короткое описание', type: 'textarea', maxLength: 500 },
-    {
-      type: 'row',
-      fields: [
+      type: 'tabs',
+      tabs: [
         {
-          name: 'keywords',
-          label: 'Другие названия',
-          type: 'text',
-          maxLength: 300,
-          admin: {
-            description:
-              'Как ещё называют товар, через запятую: роутер, маршрутизатор. Необязательно.',
-          },
+          label: 'Основное',
+          fields: [
+            { name: 'title', label: 'Название', type: 'text', required: true, maxLength: 200 },
+            { name: 'image', label: 'Картинка', type: 'upload', relationTo: 'media' },
+            {
+              name: 'gallery',
+              label: 'Галерея',
+              type: 'upload',
+              relationTo: 'media',
+              hasMany: true,
+              admin: {
+                description: 'Ещё картинки для страницы позиции; первой идёт «Картинка».',
+              },
+            },
+            { name: 'summary', label: 'Короткое описание', type: 'textarea', maxLength: 500 },
+            { name: 'description', label: 'Описание', type: 'richText' },
+          ],
         },
         {
-          name: 'tags',
-          label: 'Теги',
-          type: 'text',
-          hasMany: true,
-          maxRows: 20,
-          admin: { description: 'Метки товара для поиска магазина. Необязательно.' },
+          label: 'Цена и наличие',
+          fields: [
+            {
+              type: 'row',
+              fields: [
+                moneyField('priceMicros', 'Цена', {
+                  admin: {
+                    description: 'Пусто или 0 - «цена по запросу», в корзину не кладётся.',
+                  },
+                }),
+                moneyField('promoPriceMicros', 'Цена по акции', {
+                  admin: {
+                    description:
+                      'Ниже цены - покупатель видит её, а цену зачёркнутой. Пусто - акции нет.',
+                  },
+                }),
+                {
+                  name: 'promoUntil',
+                  label: 'Акция до',
+                  type: 'date',
+                  admin: {
+                    date: { pickerAppearance: 'dayAndTime' },
+                    description: 'Пусто - пока цену по акции не уберут.',
+                  },
+                },
+                {
+                  name: 'stock',
+                  label: 'Остаток',
+                  type: 'number',
+                  min: 0,
+                  admin: {
+                    step: 1,
+                    description:
+                      'Пусто - без ограничений. 1 - штучная позиция: после заказа уходит из продажи.',
+                  },
+                },
+              ],
+            },
+            {
+              name: 'howToBuy',
+              label: 'Как купить',
+              type: 'select',
+              required: true,
+              defaultValue: 'cart',
+              options: [
+                { value: 'cart', label: 'В корзину' },
+                { value: 'request', label: 'По заявке' },
+              ],
+              admin: {
+                description:
+                  'По заявке - остаток списывается, когда вы примете заказ; до этого позиция остаётся на витрине.',
+              },
+            },
+            moneyField('depositMicros', 'Бронь', {
+              admin: {
+                description:
+                  'Часть цены вперёд. Сначала выставляется счёт на бронь, потом основной - на цену минус бронь.',
+              },
+            }),
+          ],
+        },
+        {
+          label: 'Поиск и характеристики',
+          fields: [
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'keywords',
+                  label: 'Другие названия',
+                  type: 'text',
+                  maxLength: 300,
+                  admin: {
+                    description:
+                      'Как ещё называют товар, через запятую: роутер, маршрутизатор. Необязательно.',
+                  },
+                },
+                {
+                  name: 'tags',
+                  label: 'Теги',
+                  type: 'text',
+                  hasMany: true,
+                  maxRows: 20,
+                  admin: { description: 'Метки товара для поиска магазина. Необязательно.' },
+                },
+              ],
+            },
+            {
+              name: 'specs',
+              label: 'Характеристики',
+              type: 'json',
+              admin: {
+                description: 'Поля по характеристикам выбранного раздела.',
+                components: { Field: '/admin/components/OfferSpecsField#OfferSpecsField' },
+              },
+            },
+          ],
         },
       ],
     },
-    { name: 'description', label: 'Описание', type: 'richText' },
-    {
-      name: 'specs',
-      label: 'Характеристики',
-      type: 'json',
-      admin: {
-        description: 'Поля по характеристикам выбранного раздела.',
-        components: { Field: '/admin/components/OfferSpecsField#OfferSpecsField' },
-      },
-    },
-    {
-      type: 'row',
-      fields: [
-        moneyField('priceMicros', 'Цена', {
-          admin: { description: 'Пусто или 0 - «цена по запросу», в корзину не кладётся.' },
-        }),
-        moneyField('promoPriceMicros', 'Цена по акции', {
-          admin: {
-            description: 'Ниже цены - покупатель видит её, а цену зачёркнутой. Пусто - акции нет.',
-          },
-        }),
-        {
-          name: 'promoUntil',
-          label: 'Акция до',
-          type: 'date',
-          admin: {
-            date: { pickerAppearance: 'dayAndTime' },
-            description: 'Пусто - пока цену по акции не уберут.',
-          },
-        },
-        {
-          name: 'stock',
-          label: 'Остаток',
-          type: 'number',
-          min: 0,
-          admin: {
-            step: 1,
-            description:
-              'Пусто - без ограничений. 1 - штучная позиция: после заказа уходит из продажи.',
-          },
-        },
-      ],
-    },
-    {
-      name: 'howToBuy',
-      label: 'Как купить',
-      type: 'select',
-      required: true,
-      defaultValue: 'cart',
-      options: [
-        { value: 'cart', label: 'В корзину' },
-        { value: 'request', label: 'По заявке' },
-      ],
-      admin: {
-        description:
-          'По заявке - остаток списывается, когда вы примете заказ; до этого позиция остаётся на витрине.',
-      },
-    },
-    moneyField('depositMicros', 'Бронь', {
-      admin: {
-        description:
-          'Часть цены вперёд. Сначала выставляется счёт на бронь, потом основной - на цену минус бронь.',
-      },
-    }),
   ],
 };

@@ -54,7 +54,11 @@ const LayoutJsonField: JSONFieldClientComponent = ({ field, path }) => {
   }
 
   return (
-    <div className="field-type json" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div
+      className="field-type json"
+      data-whg-custom-field="layout-json"
+      style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+    >
       <label style={{ fontSize: 13, color: 'var(--theme-elevation-700)' }}>
         {field.label as string}
       </label>

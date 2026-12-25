@@ -41,8 +41,10 @@ export interface StoredOrder {
   readonly lines: readonly OrderLine[];
   readonly total: Micros;
   readonly buyer: Buyer;
-  /** Хэш секрета ссылки заказа; сам секрет знает только покупатель. */
+  /** Хэш секрета ссылки заказа; по нему ищется заказ покупателя. */
   readonly secretHash: string;
+  /** Токен ссылки заказа для кнопки «Скопировать ссылку» у менеджера; у старых заказов null. */
+  readonly linkToken: string | null;
   readonly createdAt: string;
   /** Почему отменён; ставится в том же переходе, что и «отменён». */
   readonly cancelReason: string | null;
@@ -184,6 +186,8 @@ export interface OrderPort {
    * вернут остаток дважды - второй получит `false`.
    */
   switchStatus(id: Id, from: OrderStatus, to: OrderStatus, cancelReason?: string): Promise<boolean>;
+  /** Меняет хэш и токен ссылки заказа (при перевыпуске ссылки менеджером). */
+  setSecret(id: Id, secretHash: string, linkToken: string | null): Promise<boolean>;
   /**
    * Помечает строку `index` снятой и пишет новый итог - только если заказ всё ещё
    * в `status`, а строка ещё не снята.

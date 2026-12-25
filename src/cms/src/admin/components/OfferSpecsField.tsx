@@ -61,7 +61,11 @@ export function OfferSpecsField({ path, field }: { path: string; field?: { label
   };
 
   return (
-    <div className="field-type" style={{ marginBottom: '1.5rem' }}>
+    <div
+      className="field-type"
+      data-whg-custom-field="offer-specs"
+      style={{ marginBottom: '0.75rem' }}
+    >
       <FieldLabel label={(field?.label as string) ?? 'Характеристики'} path={path} />
       {!sectionId ? (
         <p style={{ opacity: 0.7, margin: 0 }}>

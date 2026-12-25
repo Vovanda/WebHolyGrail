@@ -1,6 +1,42 @@
 /* Custom Payload admin styles. Дописывай свои overrides сюда. */
 
 /*
+  Плотность админки: переопределяем штатные токены Payload (--base-px, --gutter-h,
+  высоты шапок) поверх @layer payload-default. По умолчанию компактно (15px вместо 20px),
+  на сенсорных экранах остаётся 18px ради удобных тач-целей. Переключатель DensityToggle
+  ставит data-whg-density="compact" | "dense" | "comfortable" на <html>.
+*/
+:root,
+html[data-whg-density='compact'] {
+  --base-px: 15;
+  --gutter-h: calc(var(--base) * 1.75);
+  --doc-controls-height: calc(var(--base) * 2.5);
+  --app-header-height: calc(var(--base) * 2.5);
+}
+
+html[data-whg-density='dense'] {
+  --base-px: 13;
+  --gutter-h: calc(var(--base) * 1.25);
+  --doc-controls-height: calc(var(--base) * 2.3);
+  --app-header-height: calc(var(--base) * 2.3);
+}
+
+html[data-whg-density='comfortable'] {
+  --base-px: 20;
+  --gutter-h: calc(var(--base) * 3);
+  --doc-controls-height: calc(var(--base) * 2.8);
+  --app-header-height: calc(var(--base) * 2.8);
+}
+
+@media (pointer: coarse) {
+  :root,
+  html[data-whg-density='compact'],
+  html[data-whg-density='dense'] {
+    --base-px: 18;
+  }
+}
+
+/*
   Кнопка добавления в списках держится у нижнего края, пока список прокручивают.
 
   Штатно она стоит в конце и на подборке из сотни записей уезжает за экран:
@@ -16,18 +52,11 @@
   не сломается.
 */
 .array-field__add-row {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-
-  width: 100%;
-  justify-content: center;
-
-  padding-top: calc(var(--base, 1rem) * 0.5);
-  padding-bottom: calc(var(--base, 1rem) * 0.5);
-
-  background: var(--theme-elevation-0);
-  border-top: 1px solid var(--theme-elevation-100);
+  width: fit-content;
+  margin-top: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8125rem;
+  border-radius: 6px;
 }
 
 /*
@@ -434,4 +463,3406 @@ img.whg-attach-preview__thumb {
   outline: 2px solid var(--theme-text);
   outline-offset: 2px;
   border-radius: var(--style-radius-s, 3px);
+}
+
+/*
+  ============================================================================
+  Property Inspector + InspectorModal (мягкий плоский UI поверх токенов Payload).
+  Действует во всех режимах плотности, кроме "comfortable" ("Штатный Payload"),
+  где сохраняется чистый штатный вид Payload.
+  ============================================================================
+*/
+
+$whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+.whg-paged-hidden {
+  display: none !important;
+}
+
+/* Общее чистое окно поверх формы (InspectorModal). */
+.whg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 0.42);
+  backdrop-filter: blur(2px);
+}
+
+.whg-modal-backdrop[hidden] {
+  display: none;
+}
+
+.whg-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: min(86dvh, 840px);
+  border-radius: 10px;
+  border: 1px solid var(--theme-elevation-200);
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  box-shadow: 0 20px 56px rgb(0 0 0 / 0.26);
+  overflow: hidden;
+}
+
+.whg-modal--wide {
+  width: min(1080px, 100%);
+  height: min(88dvh, 880px);
+}
+
+.whg-modal__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-50);
+}
+
+.whg-modal__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.whg-modal__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.whg-modal__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.whg-modal__done {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--theme-elevation-250);
+  border-radius: 6px;
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.whg-modal__done:hover {
+  background: var(--theme-elevation-100);
+}
+
+.whg-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--theme-elevation-600);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.whg-modal__close:hover {
+  background: var(--theme-elevation-150);
+  color: var(--theme-text);
+}
+
+.whg-modal__done:focus-visible,
+.whg-modal__close:focus-visible,
+.whg-pager__btn:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 1px;
+}
+
+.whg-block-dot {
+  display: none;
+}
+
+.whg-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  container-type: inline-size;
+}
+
+.whg-modal--wide .whg-modal__body {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+}
+
+.whg-modal-code {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.whg-modal-code .code-field,
+.whg-modal-code .code-editor {
+  min-height: 62vh;
+}
+
+/* Убираем дублирующийся заголовок поля и 2-колоночную сетку внутри чистой модалки. */
+.whg-modal-upload > .field-type > .field-label,
+.whg-modal-code > .field-type > .field-label,
+.whg-modal-array
+  .array-field
+  > .array-field__header
+  > .array-field__header-wrap
+  > .array-field__header-content {
+  display: none;
+}
+
+.whg-modal-upload > .field-type,
+.whg-modal-code > .field-type {
+  display: block !important;
+  padding: 0 !important;
+  border-bottom: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.whg-modal-array .array-field > .array-field__header > .array-field__header-wrap {
+  justify-content: flex-end;
+}
+
+.whg-modal-upload .upload--has-many__draggable-rows,
+.whg-modal-upload .upload__loadingRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.whg-modal-upload .upload--has-many__dragItem .upload-field-card {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--theme-elevation-50);
+  border: 1px solid var(--theme-elevation-150);
+  transition:
+    background 150ms $whg-ease-out,
+    border-color 150ms $whg-ease-out;
+}
+
+.whg-modal-upload .upload--has-many__dragItem .upload-field-card:hover {
+  background: var(--theme-elevation-100);
+  border-color: var(--theme-elevation-250, var(--theme-elevation-200));
+}
+
+.whg-modal-upload .upload--has-many__dragItem .thumbnail {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+}
+
+.whg-modal-upload .upload--has-many__dragItem .uploadDocRelationshipContent__filename {
+  display: block;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.whg-modal__foot {
+  flex: none;
+  padding: 8px 14px;
+  border-top: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-50);
+}
+
+.whg-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--theme-elevation-600);
+}
+
+.whg-pager__info {
+  font-variant-numeric: tabular-nums;
+}
+
+.whg-pager__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.whg-pager__page {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--theme-text);
+}
+
+.whg-pager__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 5px;
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.whg-pager__btn:hover:not(:disabled) {
+  background: var(--theme-elevation-100);
+}
+
+.whg-pager__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (max-width: 639px) {
+  .whg-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .whg-modal,
+  .whg-modal--wide {
+    width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 0;
+  }
+
+  .whg-modal-upload .upload--has-many__draggable-rows,
+  .whg-modal-upload .upload__loadingRows {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (pointer: coarse) {
+  .whg-modal__done,
+  .whg-modal__close,
+  .whg-pager__btn {
+    min-width: 40px;
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+}
+
+html:not([data-whg-density='comfortable']) {
+  --whg-key-col: clamp(124px, 24%, 215px);
+
+  /* Органическая вертикальная линия Безье поверх контейнера полей. */
+  [data-whg-spine='1'] {
+    position: relative;
+  }
+
+  [data-whg-spine='1']
+    :is(.field-label, .whg-array-summary__label, .whg-upload-row__label, .whg-code-row__label) {
+    border-right-color: transparent !important;
+  }
+
+  .whg-spine-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+    overflow: visible;
+  }
+
+  /* Собранная рабочая колонка формы на ПК (листы статей с data-whg-sheet не трогаем). */
+  .document-fields__edit:not(:has([data-whg-sheet])) {
+    max-width: 1020px;
+    padding-top: 12px;
+    padding-bottom: 24px;
+  }
+
+  .document-fields--no-sidebar .document-fields__edit:not(:has([data-whg-sheet])) {
+    max-width: 960px;
+  }
+
+  /* Убираем гигантские вертикальные зазоры штатного Payload. */
+  .render-fields > .field-type,
+  .document-fields__edit .render-fields--margins-small > .field-type,
+  .document-fields__edit .render-fields--margins-none > .field-type {
+    margin-bottom: 0;
+  }
+
+  .document-fields__main :is(.group-field, .array-field, .blocks-field, .collapsible-field),
+  .whg-modal__body :is(.group-field, .array-field, .blocks-field, .collapsible-field) {
+    margin-bottom: 4px;
+  }
+
+  /* Плоские сворачиваемые секции (▸ Меню на странице, ▸ SEO, ▸ Вид блока):
+     без рамок и лишних отступов — только горизонтальный разделитель и треугольник. */
+  .document-fields__main .collapsible-field > .collapsible {
+    border: 0;
+    border-bottom: 1px solid var(--theme-elevation-150);
+    border-radius: 0;
+    background: transparent;
+    margin-bottom: 0;
+  }
+
+  .document-fields__main .collapsible-field > .collapsible > .collapsible__toggle-wrap {
+    min-height: 30px;
+    padding: 3px 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--theme-elevation-700);
+    background: transparent;
+  }
+
+  .document-fields__main .collapsible-field > .collapsible > .collapsible__toggle-wrap:hover {
+    background: var(--theme-elevation-50);
+  }
+
+  /* Убираем штатный padding: var(--base) у всех .collapsible__content
+     (Payload оборачивает контент в промежуточный div внутри .rah-static). */
+  :is(.document-fields__main, .whg-modal__body) .collapsible__content {
+    padding: 0 8px 6px 8px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .collapsible-field .collapsible__content {
+    padding: 0 0 4px 10px;
+    border-left: 2px solid var(--theme-elevation-150);
+    background: transparent;
+  }
+
+  .document-fields__main .collapsible .group-field--top-level > .group-field__wrap {
+    padding: 0;
+    border-top: 0;
+  }
+
+  .document-fields__main .blocks-field__fields .group-field__wrap {
+    border-left: 0;
+    padding: 2px 0;
+    margin-top: 0;
+  }
+
+  /* Блоки и секции: компактная плоская иерархия. */
+  .blocks-field__header,
+  .array-field__header,
+  .group-field__header {
+    margin-bottom: 4px;
+    padding: 0;
+  }
+
+  .blocks-field__header h3,
+  .array-field__header h3,
+  .group-field__header h3,
+  .blocks-field__header h4,
+  .array-field__header h4,
+  .group-field__header h4 {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+    color: var(--theme-elevation-700);
+    margin: 0;
+  }
+
+  .blocks-field__fields .group-field__header h3,
+  .blocks-field__fields .group-field__header h4,
+  .blocks-field__fields .array-field__header h3,
+  .blocks-field__fields .array-field__header h4,
+  .array-field__fields .group-field__header h3,
+  .array-field__fields .group-field__header h4,
+  .array-field__fields .array-field__header h3,
+  .array-field__fields .array-field__header h4 {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--theme-elevation-600);
+  }
+
+  .group-field--top-level > .group-field__wrap {
+    padding: 6px 0 4px;
+    border-top: 1px solid var(--theme-elevation-100);
+  }
+
+  .blocks-field__fields .group-field__wrap,
+  .array-field__fields .group-field__wrap {
+    border-left: 2px solid var(--theme-elevation-150);
+    padding: 2px 0 2px 10px;
+    margin-top: 3px;
+  }
+
+  /* Карточка блока страницы (уровень 1): плоская строка с 1px разделителем,
+     короткий пастельный градиент в начале строки (~160px) и точка категории. */
+  .blocks-field__row.collapsible {
+    --whg-block-accent: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--theme-elevation-150);
+    border-radius: 0;
+    margin-bottom: 0;
+    background: var(--theme-elevation-0);
+    transition:
+      background 150ms $whg-ease-out,
+      box-shadow 150ms $whg-ease-out;
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone='hero']) {
+    --whg-block-accent: #6366f1;
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone='content']) {
+    --whg-block-accent: #d97706;
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone='media']) {
+    --whg-block-accent: #0d9488;
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone='grid']) {
+    --whg-block-accent: #2563eb;
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone='interactive']) {
+    --whg-block-accent: #16a34a;
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone='utility']) {
+    --whg-block-accent: #6b5b4d;
+  }
+
+  .blocks-field__row.collapsible:first-child {
+    border-top: 1px solid var(--theme-elevation-150);
+  }
+
+  .blocks-field__row.collapsible:not(.collapsible--collapsed),
+  .blocks-field__row.collapsible:focus-within {
+    box-shadow: inset 2px 0 0 var(--whg-block-accent, var(--theme-elevation-500));
+  }
+
+  .blocks-field__row > .collapsible__toggle-wrap {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    min-height: 32px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone]) > .collapsible__toggle-wrap {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--whg-block-accent) 10%, transparent) 0%,
+      color-mix(in srgb, var(--whg-block-accent) 3%, transparent) 85px,
+      transparent 160px
+    );
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--whg-block-accent) 52%, transparent);
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone]) > .collapsible__toggle-wrap:hover {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--whg-block-accent) 14%, var(--theme-elevation-50)) 0%,
+      var(--theme-elevation-50) 160px
+    );
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone]) .whg-block-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex: none;
+    background: color-mix(in srgb, var(--whg-block-accent) 82%, var(--theme-elevation-400));
+  }
+
+  .blocks-field__row.collapsible:has([data-whg-block-tone]) .blocks-field__block-pill {
+    background: color-mix(in srgb, var(--whg-block-accent) 10%, var(--theme-elevation-0));
+    border: 1px solid color-mix(in srgb, var(--whg-block-accent) 24%, var(--theme-elevation-150));
+  }
+
+  .blocks-field__block-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .blocks-field__block-number {
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--theme-elevation-500);
+  }
+
+  .whg-block-preview {
+    font-size: 12.5px;
+    font-weight: 450;
+    color: var(--theme-elevation-600);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .blocks-field__row .collapsible__content {
+    padding: 0 8px 6px 8px;
+    border-top: 1px solid var(--theme-elevation-100);
+  }
+
+  .blocks-field__fields,
+  .blocks-field__fields > .render-fields {
+    padding-top: 0;
+    margin-top: 0;
+  }
+
+  /* Строки массивов верхнего уровня и сворачиваемых секций: плоско. */
+  .array-field__draggable-rows {
+    border-left: 2px solid var(--theme-elevation-150);
+    padding-left: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .array-field__row.collapsible,
+  .collapsible--nested {
+    border: 0;
+    border-bottom: 1px solid var(--theme-elevation-100);
+    border-radius: 0;
+    margin-bottom: 0;
+    background: transparent;
+  }
+
+  .array-field__row.collapsible:last-child {
+    border-bottom: 0;
+  }
+
+  .array-field__row > .collapsible__toggle-wrap {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    min-height: 32px;
+    font-size: 12.5px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .array-field__row .collapsible__content {
+    padding: 0 4px 6px 8px;
+  }
+
+  /* Единая компактная строка-триггер для массивов, множественных файлов и кода. */
+  .whg-array-wrap,
+  .whg-upload-wrap,
+  .whg-code-wrap {
+    border-bottom: 1px solid var(--theme-elevation-100);
+  }
+
+  .whg-array-summary,
+  .whg-upload-row,
+  .whg-code-row {
+    display: grid;
+    grid-template-columns: var(--whg-key-col) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    width: 100%;
+    min-height: 32px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--theme-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 150ms $whg-ease-out;
+  }
+
+  .whg-array-summary:hover,
+  .whg-upload-row:hover,
+  .whg-code-row:hover {
+    background: var(--theme-elevation-50);
+  }
+
+  .whg-array-summary:focus-visible,
+  .whg-upload-row:focus-visible,
+  .whg-code-row:focus-visible {
+    outline: 2px solid var(--theme-elevation-500);
+    outline-offset: -1px;
+  }
+
+  .whg-array-summary__label,
+  .whg-upload-row__label,
+  .whg-code-row__label {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    padding: 4px 6px 4px 0;
+    border-right: 1px solid var(--theme-elevation-150);
+    font-size: 12.5px;
+    line-height: 1.25;
+    font-weight: 450;
+    color: var(--theme-elevation-600);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .whg-array-summary__preview,
+  .whg-upload-row__preview,
+  .whg-code-row__preview {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .whg-array-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 20px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--theme-elevation-100);
+    color: var(--theme-elevation-700);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .whg-array-chip {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    min-width: 0;
+    height: 20px;
+    max-width: 180px;
+    padding: 0 7px;
+    border-radius: 999px;
+    border: 1px solid var(--theme-elevation-150);
+    background: var(--theme-elevation-50);
+    color: var(--theme-elevation-700);
+    font-size: 11.5px;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .whg-array-chip:only-of-type {
+    flex: 0 1 auto;
+  }
+
+  .whg-array-more,
+  .whg-array-empty {
+    flex: none;
+    font-size: 11.5px;
+    color: var(--theme-elevation-500);
+  }
+
+  .whg-row-action {
+    flex: none;
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--theme-elevation-150);
+    background: var(--theme-elevation-0);
+    color: var(--theme-elevation-600);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .whg-upload-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .whg-upload-thumb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 4px;
+    border: 1px solid var(--theme-elevation-150);
+    background: var(--theme-elevation-50);
+    color: var(--theme-elevation-500);
+    overflow: hidden;
+    flex: none;
+  }
+
+  .whg-upload-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .whg-code-snippet {
+    max-width: 420px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--theme-elevation-50);
+    border: 1px solid var(--theme-elevation-150);
+    color: var(--theme-elevation-700);
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Строки multi-row (`type: 'row'`) и группы внутри row (как Primary/Secondary CTA).
+     Перебиваем margin-bottom: var(--base) и margin-inline из Payload Row/index.scss. */
+  :is(.document-fields__main, .whg-modal__body) .field-type.row {
+    padding: 0 6px;
+    margin: 0;
+    border-bottom: 1px solid var(--theme-elevation-100);
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .field-type.row > .row__fields,
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.row
+    > .row__fields:has(> *:nth-child(1)),
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.row
+    > .row__fields:has(> *:nth-child(2)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    margin-inline: 0;
+    margin-bottom: 0;
+    gap: 4px 0;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .field-type.row > .row__fields > *,
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.row
+    > .row__fields:has(> *:nth-child(2))
+    > * {
+    box-sizing: border-box;
+    flex: 1 1 var(--field-width, 0);
+    margin: 0;
+    margin-inline: 0;
+    min-width: 0;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .field-type.row > .row__fields:has(> .group-field) {
+    gap: 8px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .row__fields > .group-field {
+    flex: 1 1 240px;
+    width: auto !important;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--theme-elevation-50);
+    border: 1px solid var(--theme-elevation-100);
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .row__fields > .group-field .group-field__wrap {
+    border-left: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .row__fields > .group-field .group-field__header {
+    margin-bottom: 4px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .row__fields > .group-field .group-field__header h3,
+  :is(.document-fields__main, .whg-modal__body)
+    .row__fields
+    > .group-field
+    .group-field__header
+    h4 {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--theme-elevation-700);
+  }
+
+  /* Компактный блок AppearanceField (Свой стиль CSS). */
+  .whg-appearance {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 5px 6px 6px;
+    margin: 0;
+    border-bottom: 1px solid var(--theme-elevation-100);
+    font-size: 12.5px;
+  }
+
+  .whg-appearance__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .whg-appearance__label {
+    font-size: 12.5px;
+    font-weight: 450;
+    color: var(--theme-elevation-600);
+  }
+
+  .whg-appearance__form {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-family: var(--font-mono, monospace);
+    font-size: 12.5px;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 5px;
+    padding: 6px 8px;
+    background: var(--theme-elevation-0);
+  }
+
+  .whg-appearance__form--empty {
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .whg-appearance__add-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .whg-appearance__add-input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: 12.5px;
+    color: var(--theme-elevation-700);
+    border: 1px dashed var(--theme-elevation-200);
+    border-radius: 5px;
+    background: transparent;
+  }
+
+  .whg-appearance__add-input:focus {
+    outline: none;
+    border-style: solid;
+    border-color: var(--theme-elevation-400);
+    background: var(--theme-elevation-0);
+  }
+
+  /* Скалярные инпуты: плотная высота 28px (и в форме, и внутри InspectorModal). */
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
+      [data-whg-custom-field]
+    ):not(:has([data-whg-custom-field]))
+    input:not([type='checkbox']):not([type='radio']) {
+    height: 28px;
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 13px;
+    line-height: 1.3;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--theme-elevation-50) 55%, transparent);
+    border: 1px solid var(--theme-elevation-150);
+    box-shadow: none;
+    transition:
+      background 150ms $whg-ease-out,
+      border-color 150ms $whg-ease-out,
+      box-shadow 150ms $whg-ease-out;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type:is(.select, .relationship):not([data-whg-custom-field]):not(
+      :has([data-whg-custom-field])
+    ) {
+    .rs__control {
+      width: 100%;
+      min-height: 28px;
+      padding: 0 4px;
+      font-size: 13px;
+      flex-wrap: nowrap !important;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--theme-elevation-50) 55%, transparent);
+      border: 1px solid var(--theme-elevation-150);
+      box-shadow: none;
+      transition:
+        background 150ms $whg-ease-out,
+        border-color 150ms $whg-ease-out,
+        box-shadow 150ms $whg-ease-out;
+    }
+
+    .rs__value-container {
+      padding: 0 6px;
+    }
+
+    .rs__indicators {
+      flex-wrap: nowrap;
+      flex: none;
+    }
+
+    .rs__input-container {
+      margin: 0;
+      padding: 0;
+    }
+
+    .rs__indicator {
+      padding: 2px 4px;
+    }
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .field-type.date input {
+    padding-right: 28px;
+  }
+
+  /* Авто-раскрытие textarea при фокусе (в покое 48px, чтобы читались 2 строки). */
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.textarea:not([data-whg-custom-field])
+    textarea {
+    min-height: 48px;
+    height: 48px;
+    padding: 5px 8px;
+    font-size: 13px;
+    line-height: 1.35;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--theme-elevation-50) 55%, transparent);
+    border: 1px solid var(--theme-elevation-150);
+    box-shadow: none;
+    resize: vertical;
+    transition:
+      min-height 160ms $whg-ease-out,
+      background 150ms $whg-ease-out,
+      border-color 150ms $whg-ease-out;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
+      [data-whg-custom-field]
+    ):not(:has([data-whg-custom-field]))
+    :is(input:not([type='checkbox']):not([type='radio']), textarea, .rs__control):hover {
+    background: var(--theme-elevation-50);
+    border-color: var(--theme-elevation-250, var(--theme-elevation-200));
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
+      [data-whg-custom-field]
+    ):not(:has([data-whg-custom-field]))
+    :is(input:not([type='checkbox']):not([type='radio']), textarea, .rs__control):is(
+      :focus,
+      :focus-within
+    ) {
+    background: var(--theme-elevation-0);
+    border-color: var(--theme-elevation-450, var(--theme-elevation-400));
+    box-shadow: 0 0 0 2px var(--theme-elevation-100);
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.textarea:not([data-whg-custom-field])
+    textarea:focus {
+    min-height: 92px;
+    height: auto;
+  }
+
+  /* Чистый read-only без серых коробок и уголка ресайза (высший приоритет). */
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea)
+    :is(input:read-only, input:disabled, textarea:read-only, textarea:disabled) {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--theme-text);
+    padding-inline: 2px;
+    resize: none;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.textarea.read-only
+    :is(.textarea-outer, textarea),
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.textarea
+    textarea:is(:read-only, :disabled) {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    min-height: 28px;
+    height: auto;
+    padding-inline: 2px;
+    resize: none;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .field-type.read-only .rs__control {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+
+  /* Встроенные Lexical-редакторы (НЕ лист статьи с data-whg-sheet): превью в покое, полное раскрытие в фокусе. */
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.rich-text-lexical:not(:has([data-whg-sheet])) {
+    padding: 5px 6px 7px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--theme-elevation-100);
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.rich-text-lexical:not(:has([data-whg-sheet]))
+    > .field-label {
+    font-size: 12.5px;
+    font-weight: 450;
+    color: var(--theme-elevation-600);
+    margin-bottom: 3px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.rich-text-lexical:not(:has([data-whg-sheet]))
+    .rich-text-lexical__wrap {
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--theme-elevation-0);
+    transition:
+      border-color 150ms $whg-ease-out,
+      box-shadow 150ms $whg-ease-out;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.rich-text-lexical:not(:has([data-whg-sheet])):focus-within
+    .rich-text-lexical__wrap {
+    border-color: var(--theme-elevation-450, var(--theme-elevation-400));
+    box-shadow: inset 2px 0 0 var(--theme-elevation-500);
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.rich-text-lexical:not(:has([data-whg-sheet])):not(:focus-within)
+    .fixed-toolbar {
+    display: none;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.rich-text-lexical:not(:has([data-whg-sheet])):not(:focus-within)
+    .ContentEditable__root {
+    min-height: 44px;
+    max-height: 92px;
+    overflow: hidden;
+    padding: 6px 10px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.rich-text-lexical:not(:has([data-whg-sheet])):focus-within
+    .ContentEditable__root {
+    min-height: 150px;
+    max-height: 420px;
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+
+  /* Чекбоксы в основном потоке. */
+  :is(.document-fields__main, .whg-modal__body) .field-type.checkbox {
+    padding: 4px 6px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--theme-elevation-100);
+  }
+
+  .row__fields .field-type.checkbox {
+    padding: 2px 8px 2px 0;
+    border-bottom: 0;
+  }
+
+  /* Подсказки под полями: 1 тихая строка в покое, полностью при фокусе на поле. */
+  :is(.document-fields__main, .whg-modal__body) .field-description {
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: var(--theme-elevation-500);
+    margin-top: 1px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
+      :focus-within
+    )
+    .field-description {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):focus-within
+    .field-description {
+    white-space: normal;
+    color: var(--theme-elevation-650, var(--theme-elevation-600));
+  }
+
+  /* Одиночный upload: компактный чип-миниатюра с именем. */
+  .upload:not(.upload--has-many) .upload-field-card {
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px 8px 3px 5px;
+    border-radius: 6px;
+    gap: 8px;
+    background: var(--theme-elevation-50);
+    border: 1px solid var(--theme-elevation-150);
+  }
+
+  .upload:not(.upload--has-many) .upload-field-card .thumbnail {
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    object-fit: cover;
+    flex: none;
+  }
+
+  .upload:not(.upload--has-many) .uploadDocRelationshipContent__filename {
+    max-width: 320px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .upload .dropzone {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  /* Строки чекбоксов «Видимость»: строго в одну горизонтальную строку на всех ширинах. */
+  :is(.document-fields__main, .whg-modal__body)
+    .group-field:has(.field-type.checkbox)
+    .field-type.row {
+    padding: 0;
+    margin: 0;
+    border-bottom: 0;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .group-field:has(.field-type.checkbox)
+    .field-type.row
+    > .row__fields {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px 16px !important;
+    margin: 0 !important;
+  }
+
+  .blocks-field__fields
+    .group-field:has(.field-type.checkbox)
+    .field-type.row
+    > .row__fields
+    > .field-type.checkbox {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 2px 0 !important;
+    border: 0 !important;
+    white-space: nowrap;
+  }
+
+  /* Все обычные type: 'row' (кроме чекбоксов и карточек group-field) складываем
+     в единый плоский поток "ключ │ значение" без 2-х столбцов и двойных линий.
+     Без вложенных :has() — браузеры их игнорируют целиком! */
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.row:not(:has(.field-type.checkbox)):not(:has(.row__fields > .group-field)) {
+    padding: 0 !important;
+    margin: 0 !important;
+    border-bottom: 0;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.row
+    > .row__fields:not(:has(.field-type.checkbox)):not(:has(> .group-field)) {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .field-type.row
+    > .row__fields:not(:has(.field-type.checkbox)):not(:has(> .group-field))
+    > * {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+
+  /* Единый стиль обычных group-field и верхнеуровневых array-field для всех коллекций. */
+  :is(.document-fields__main, .whg-modal__body)
+    .group-field:not(:has(.field-type.checkbox)):not(.row__fields > .group-field) {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .group-field:not(:has(.field-type.checkbox)):not(.row__fields > .group-field)
+    > .group-field__wrap {
+    padding: 8px 0 2px !important;
+    margin: 0 !important;
+    border: 0 !important;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .group-field:not(:has(.field-type.checkbox)):not(.row__fields > .group-field)
+    > .group-field__wrap
+    > .group-field__header {
+    margin: 0 0 3px !important;
+    padding: 0 6px !important;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .group-field:not(:has(.field-type.checkbox)):not(.row__fields > .group-field)
+    > .group-field__wrap
+    > .group-field__header
+    :is(h3, h4, .field-label) {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--theme-elevation-700);
+    margin: 0;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .array-field {
+    margin: 8px 0 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .array-field > .array-field__header {
+    margin-bottom: 4px;
+    padding: 0 6px;
+  }
+
+  :is(.document-fields__main, .whg-modal__body)
+    .array-field
+    > .array-field__header
+    :is(h3, h4, .field-label) {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--theme-elevation-700);
+    margin: 0;
+  }
+
+  :is(.document-fields__main, .whg-modal__body) .array-field__row > .collapsible__content,
+  :is(.document-fields__main, .whg-modal__body) .array-field__row.collapsible--style-default {
+    border-left: 0 !important;
+  }
+
+  /* Десктоп: единая компактная колонка ключа var(--whg-key-col) + непрерывный штрих │. */
+  @media (min-width: 860px) {
+    :is(.document-fields__main, .whg-modal__body)
+      .field-type.row
+      > .row__fields:not(:has(.field-type.checkbox)):not(:has(> .group-field))
+      > * {
+      padding-left: 6px !important;
+      padding-right: 6px !important;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .field-type.row:not(:has(.field-type.checkbox)):not(:has(.row__fields > .group-field))
+      > .row__fields {
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+    }
+
+    :where(
+      :is(.document-fields__main, .whg-modal__body)
+        .field-type:is(
+          .text,
+          .number,
+          .email,
+          .select,
+          .date,
+          .relationship,
+          .textarea,
+          .upload
+        ):not([data-whg-custom-field]):not(:has([data-whg-custom-field]))
+    ) {
+      display: grid;
+      grid-template-columns: var(--whg-key-col) minmax(0, 1fr);
+      column-gap: 10px;
+      row-gap: 1px;
+      align-items: center;
+      padding: 0 6px;
+      margin-bottom: 0;
+      border-bottom: 1px solid var(--theme-elevation-100);
+      border-radius: 0;
+      transition:
+        background 150ms $whg-ease-out,
+        box-shadow 150ms $whg-ease-out;
+    }
+
+    :where(
+      :is(.document-fields__main, .whg-modal__body)
+        .field-type:is(.textarea, .upload):not([data-whg-custom-field]):not(
+          :has([data-whg-custom-field])
+        )
+    ) {
+      align-items: start;
+    }
+
+    :where(
+      :is(.document-fields__main, .whg-modal__body)
+        .field-type:is(
+          .text,
+          .number,
+          .email,
+          .select,
+          .date,
+          .relationship,
+          .textarea,
+          .upload
+        ):not([data-whg-custom-field]):not(:has([data-whg-custom-field])):focus-within
+    ) {
+      background: var(--theme-elevation-50);
+      box-shadow: inset 2px 0 0 var(--theme-elevation-500);
+    }
+
+    :where(
+      :is(.document-fields__main, .whg-modal__body)
+        .field-type:is(
+          .text,
+          .number,
+          .email,
+          .select,
+          .date,
+          .relationship,
+          .textarea,
+          .upload
+        ):not([data-whg-custom-field]):not(:has([data-whg-custom-field]))
+        > .field-label
+    ) {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+      margin: 0;
+      padding: 4px 6px 4px 0;
+      border-right: 1px solid var(--theme-elevation-150);
+      font-size: 12.5px;
+      line-height: 1.25;
+      font-weight: 450;
+      color: var(--theme-elevation-600);
+    }
+
+    :where(
+      :is(.document-fields__main, .whg-modal__body)
+        .field-type:is(.textarea, .upload):not([data-whg-custom-field]):not(
+          :has([data-whg-custom-field])
+        )
+        > .field-label
+    ) {
+      align-items: flex-start;
+      padding-top: 6px;
+    }
+
+    /* Любой дочерний элемент кроме .field-label (в т.ч. upload и date) идёт во 2-ю колонку. */
+    :where(
+      :is(.document-fields__main, .whg-modal__body)
+        .field-type:is(
+          .text,
+          .number,
+          .email,
+          .select,
+          .date,
+          .relationship,
+          .textarea,
+          .upload
+        ):not([data-whg-custom-field]):not(:has([data-whg-custom-field]))
+        > :not(.field-label)
+    ) {
+      grid-column: 2;
+      min-width: 0;
+      padding-block: 2px;
+    }
+
+    /* Пустой контейнер ошибок .upload__wrap в Payload 3 занимал первую строку сетки
+       и сдвигал дропзону OG-image вниз с пустой щелью над ней. */
+    :where(:is(.document-fields__main, .whg-modal__body) .field-type.upload > .upload__wrap:empty) {
+      display: none;
+    }
+
+    :where(:is(.document-fields__main, .whg-modal__body) .field-type.upload > .field-label) {
+      grid-row: 1 / span 4;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .row__fields
+      .field-type
+      :is(.field-type__wrap, .react-select) {
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* Чистая 1-строчная «Видимость» внутри «Вида блока»: header и render-fields
+       живут внутри .group-field__wrap, поэтому grid вешаем прямо на него. */
+    :is(.document-fields__main, .whg-modal__body) .group-field:has(.field-type.checkbox) {
+      display: block;
+      padding: 0 6px;
+      margin: 0;
+      border-bottom: 1px solid var(--theme-elevation-100);
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .group-field:has(.field-type.checkbox)
+      > .group-field__wrap {
+      display: grid;
+      grid-template-columns: var(--whg-key-col) minmax(0, 1fr);
+      column-gap: 10px;
+      align-items: center;
+      padding: 0;
+      margin: 0;
+      border: 0;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .group-field:has(.field-type.checkbox)
+      > .group-field__wrap
+      > .group-field__header {
+      grid-column: 1;
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+      margin: 0;
+      padding: 4px 6px 4px 0;
+      border-right: 1px solid var(--theme-elevation-150);
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .group-field:has(.field-type.checkbox)
+      > .group-field__wrap
+      > .group-field__header
+      :is(h3, h4) {
+      font-size: 12.5px;
+      font-weight: 450;
+      color: var(--theme-elevation-600);
+      margin: 0;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .group-field:has(.field-type.checkbox)
+      > .group-field__wrap
+      > .render-fields {
+      grid-column: 2;
+      min-width: 0;
+      margin: 0;
+      padding: 2px 0;
+    }
+
+    /* Внутри карточек group-field в row (Primary CTA / Secondary CTA): ровная колонка меток. */
+    :is(.document-fields__main, .whg-modal__body)
+      .row__fields
+      > .group-field
+      .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea, .upload):not(
+        [data-whg-custom-field]
+      ):not(:has([data-whg-custom-field])) {
+      grid-template-columns: minmax(48px, 64px) minmax(0, 1fr);
+      column-gap: 6px;
+      padding: 0;
+      border-bottom: 0;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .row__fields
+      > .group-field
+      .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea, .upload):not(
+        [data-whg-custom-field]
+      ):not(:has([data-whg-custom-field]))
+      > .field-label {
+      border-right: 0;
+      padding: 2px 0;
+      font-size: 12px;
+    }
+  }
+
+  /* Узкая форма рядом с Live Preview: «Видимость» тоже остаётся в 1 строку. */
+  @container (max-width: 760px) {
+    :is(.document-fields__main, .whg-modal__body)
+      .group-field:has(.field-type.checkbox)
+      > .group-field__wrap {
+      grid-template-columns: 1fr;
+      row-gap: 2px;
+      padding: 4px 0;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .group-field:has(.field-type.checkbox)
+      > .group-field__wrap
+      > .group-field__header {
+      border-right: 0;
+      padding: 0;
+    }
+  }
+
+  /* Мобилка (< 860px): вертикальный стек, видимые подложки полей, ноль горизонтального скролла. */
+  @media (max-width: 859px) {
+    :is(.document-fields__main, .whg-modal__body)
+      .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea, .upload):not(
+        [data-whg-custom-field]
+      ):not(:has([data-whg-custom-field])) {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--theme-elevation-100);
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
+        [data-whg-custom-field]
+      ):not(:has([data-whg-custom-field]))
+      :is(input:not([type='checkbox']):not([type='radio']), textarea, .rs__control) {
+      background: var(--theme-elevation-50);
+      border-color: var(--theme-elevation-150);
+      min-height: 40px;
+    }
+
+    .whg-array-summary,
+    .whg-upload-row,
+    .whg-code-row {
+      grid-template-columns: 1fr;
+      row-gap: 4px;
+      min-height: 40px;
+    }
+
+    .whg-array-summary__label,
+    .whg-upload-row__label,
+    .whg-code-row__label {
+      border-right: 0;
+      padding: 2px 0 0;
+    }
+
+    .whg-code-snippet {
+      max-width: 210px;
+    }
+
+    .whg-block-preview {
+      max-width: 150px;
+    }
+
+    .document-fields__main .field-type.row > .row__fields {
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .document-fields__main .field-type.row > .row__fields > * {
+      width: 100% !important;
+      max-width: 100% !important;
+      margin-left: 0 !important;
+    }
+  }
+
+  /* Сенсорные экраны: удобные тач-цели 44px как в SAM. */
+  @media (pointer: coarse) {
+    .whg-array-summary,
+    .whg-upload-row,
+    .whg-code-row,
+    .array-field__add-row,
+    .blocks-field__row > .collapsible__toggle-wrap,
+    .array-field__row > .collapsible__toggle-wrap {
+      min-height: 44px;
+      touch-action: manipulation;
+    }
+
+    .document-fields__main
+      .field-type:is(.text, .number, .email, .select, .date, .relationship)
+      :is(input:not([type='checkbox']):not([type='radio']), .rs__control) {
+      min-height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blocks-field__row.collapsible,
+    .whg-array-summary,
+    .whg-upload-row,
+    .whg-code-row,
+    .dashboard .collections__card-list .card,
+    .document-fields__main .field-type,
+    .document-fields__main .field-type input,
+    .document-fields__main .field-type textarea,
+    .document-fields__main .field-type .rs__control,
+    .document-fields__main .field-type .rich-text-lexical__wrap {
+      transition: none;
+    }
+  }
+
+  /* Компактный дашборд /admin: 3 колонки групп с плоскими строками и тихим акцентом. */
+  .dashboard {
+    padding-top: 10px;
+    padding-bottom: 18px;
+  }
+
+  .dashboard .modular-dashboard:not(.editing) .widget {
+    padding: 0;
+  }
+
+  .dashboard .modular-dashboard.editing .widget {
+    padding: 6px;
+  }
+
+  .dashboard .collections__wrap {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+  }
+
+  @media (max-width: 1079px) {
+    .dashboard .collections__wrap {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 679px) {
+    .dashboard .collections__wrap {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+  }
+
+  .dashboard .collections__group {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 7px;
+    background: var(--theme-elevation-0);
+    overflow: hidden;
+  }
+
+  .dashboard .collections__group:nth-child(5n + 1) {
+    --whg-group-accent: #6366f1;
+  }
+
+  .dashboard .collections__group:nth-child(5n + 2) {
+    --whg-group-accent: #d97706;
+  }
+
+  .dashboard .collections__group:nth-child(5n + 3) {
+    --whg-group-accent: #0d9488;
+  }
+
+  .dashboard .collections__group:nth-child(5n + 4) {
+    --whg-group-accent: #2563eb;
+  }
+
+  .dashboard .collections__group:nth-child(5n + 5) {
+    --whg-group-accent: #16a34a;
+  }
+
+  .dashboard .collections__label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    line-height: 1.25;
+    color: var(--theme-elevation-650);
+    border-bottom: 1px solid var(--theme-elevation-100);
+    background: linear-gradient(
+      90deg,
+      color-mix(
+          in srgb,
+          var(--whg-group-accent, var(--theme-elevation-400)) 10%,
+          var(--theme-elevation-50)
+        )
+        0%,
+      var(--theme-elevation-50) 140px,
+      var(--theme-elevation-0) 100%
+    );
+  }
+
+  .dashboard .collections__label::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--whg-group-accent, var(--theme-elevation-400));
+    flex: none;
+  }
+
+  .dashboard .collections__card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .dashboard .collections__card-list > li + li {
+    border-top: 1px solid var(--theme-elevation-100);
+  }
+
+  .dashboard .collections__card-list .card {
+    min-height: 34px;
+    height: auto;
+    padding: 5px 8px 5px 10px;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transition: background 120ms $whg-ease-out;
+  }
+
+  .dashboard .collections__card-list .card--has-onclick:hover {
+    background: var(--theme-elevation-50);
+    border: 0;
+    box-shadow: none;
+  }
+
+  .dashboard .collections__card-list .card:has(.card__click:focus-visible) {
+    outline: 2px solid var(--theme-elevation-500);
+    outline-offset: -2px;
+    background: var(--theme-elevation-50);
+  }
+
+  .dashboard .collections__card-list .card__click:focus-visible {
+    outline: none;
+  }
+
+  .dashboard .collections__card-list .card__title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--theme-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dashboard .collections__card-list .card__actions .btn__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: 5px;
+    border: 1px solid var(--theme-elevation-150);
+    background: transparent;
+    color: var(--theme-elevation-550);
+    box-shadow: none;
+  }
+
+  .dashboard .collections__card-list .card__actions .btn__icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dashboard .collections__card-list .card:hover .card__actions .btn__icon {
+    border-color: var(--theme-elevation-250);
+    background: var(--theme-elevation-0);
+    color: var(--theme-text);
+  }
+
+  .dashboard .collections__card-list .card__actions .btn__icon:hover {
+    border-color: var(--theme-elevation-500);
+    background: var(--theme-elevation-100);
+    box-shadow: none;
+  }
+
+  @media (max-width: 679px) {
+    .dashboard .collections__card-list .card {
+      min-height: 42px;
+    }
+
+    .dashboard .collections__card-list .card__actions .btn__icon {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      min-height: 34px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .dashboard .collections__card-list .card {
+      min-height: 44px;
+    }
+
+    .dashboard .collections__card-list .card__actions .btn__icon {
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
+}
+
+html[data-whg-density='dense'] {
+  .dashboard .collections__wrap {
+    gap: 8px;
+  }
+
+  .dashboard .collections__label {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  .dashboard .collections__card-list .card {
+    min-height: 29px;
+    padding: 3px 8px 3px 9px;
+  }
+
+  .dashboard .collections__card-list .card__title {
+    font-size: 12.5px;
+  }
+}
+
+/* Компактный баннер статуса уведомления в Роскомнадзор (работает во всех режимах и темах). */
+.whg-compliance {
+  --whg-compliance-accent: var(--theme-warning-500);
+  border: 1px solid color-mix(in srgb, var(--whg-compliance-accent) 35%, var(--theme-elevation-150));
+  border-left: 3px solid var(--whg-compliance-accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--whg-compliance-accent) 8%, var(--theme-elevation-0));
+  color: var(--theme-text);
+  padding: 7px 12px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.whg-compliance--warning {
+  --whg-compliance-accent: var(--theme-warning-500);
+}
+
+.whg-compliance--info {
+  --whg-compliance-accent: var(--theme-success-500);
+}
+
+.whg-compliance__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.whg-compliance__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--whg-compliance-accent);
+  flex: none;
+}
+
+.whg-compliance__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.whg-compliance__meta {
+  font-size: 11.5px;
+  color: var(--theme-elevation-650);
+  font-family: var(--font-mono, monospace);
+}
+
+.whg-compliance__links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.whg-compliance__links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--theme-elevation-200);
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.whg-compliance__links a:hover {
+  border-color: var(--theme-elevation-400);
+  background: var(--theme-elevation-50);
+}
+
+.whg-compliance__links a:focus-visible,
+.whg-compliance__toggle:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 1px;
+}
+
+.whg-compliance__details {
+  margin-top: 3px;
+}
+
+.whg-compliance__toggle {
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--theme-elevation-600);
+  user-select: none;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.whg-compliance__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.whg-compliance__toggle::before {
+  content: '▸';
+  display: inline-block;
+  font-size: 10px;
+  transition: transform 120ms ease;
+}
+
+.whg-compliance__details[open] > .whg-compliance__toggle::before {
+  transform: rotate(90deg);
+}
+
+.whg-compliance__body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--theme-elevation-150);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--theme-elevation-750);
+}
+
+.whg-compliance__body p {
+  margin: 0;
+}
+
+.whg-compliance__body a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 679px) {
+  .whg-compliance__links {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .whg-compliance__links a,
+  .whg-compliance__toggle {
+    min-height: 40px;
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whg-compliance__toggle::before {
+    transition: none;
+  }
+}
+
+/* Посадка кнопки ? (FieldHelpDescription) в строках Property Inspector без лишней высоты. */
+html:not([data-whg-density='comfortable']) {
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea, .upload):not(
+      [data-whg-custom-field]
+    )
+    > .field-type__wrap:has(> .whg-field-help) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 6px;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea, .upload):not(
+      [data-whg-custom-field]
+    )
+    > .field-type__wrap:has(> .whg-field-help)
+    > .field-error {
+    grid-column: 1 / -1;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type.select:has(> .whg-field-help) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 6px;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type.select:has(> .whg-field-help)
+    > .field-label {
+    grid-column: 1 / -1;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type.select:has(> .whg-field-help)
+    > .field-type__wrap {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type.select:has(> .whg-field-help)
+    > .whg-field-help {
+    grid-column: 2;
+    align-self: center;
+  }
+
+  @media (min-width: 860px) {
+    :is(.document-fields__main, .whg-modal__body) .field-type.select:has(> .whg-field-help) {
+      grid-template-columns: var(--whg-key-col) minmax(0, 1fr) auto;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .field-type.select:has(> .whg-field-help)
+      > .field-label {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .field-type.select:has(> .whg-field-help)
+      > .field-type__wrap {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    :is(.document-fields__main, .whg-modal__body)
+      .field-type.select:has(> .whg-field-help)
+      > .whg-field-help {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type.checkbox:has(> .whg-field-help) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type.checkbox:has(> .whg-field-help)
+    > .checkbox-input {
+    min-width: 0;
+  }
+
+  .date-time-picker:has(input:disabled) .date-time-picker__clear-button,
+  .date-time-picker--read-only .date-time-picker__clear-button,
+  .field-type.date-time.read-only .date-time-picker__clear-button,
+  .field-type.date:has(input:disabled) .date-time-picker__clear-button,
+  .field-type.date.read-only .date-time-picker__clear-button {
+    display: none !important;
+  }
+
+  .date-time-picker:has(input:disabled) .icon--calendar,
+  .date-time-picker--read-only .icon--calendar,
+  .field-type.date-time.read-only .icon--calendar,
+  .field-type.date:has(input:disabled) .icon--calendar,
+  .field-type.date.read-only .icon--calendar {
+    opacity: 0.35 !important;
+    pointer-events: none;
+  }
+
+  .whg-array-wrap:has(> .whg-field-help),
+  .whg-upload-wrap:has(> .whg-field-help),
+  .whg-code-wrap:has(> .whg-field-help) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 6px;
+  }
+
+  .whg-array-wrap:has(> .whg-field-help) > .whg-array-summary,
+  .whg-upload-wrap:has(> .whg-field-help) > .whg-upload-row,
+  .whg-code-wrap:has(> .whg-field-help) > .whg-code-row {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :is(.blocks-field__header, .array-field__header, .group-field__header) {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .blocks-field__header > .blocks-field__header-wrap,
+  .array-field__header > .array-field__header-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .whg-modal-upload > .field-type.upload:has(> .whg-field-help) {
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .whg-modal-upload > .field-type.upload > .whg-field-help {
+    align-self: flex-end;
+  }
+
+  .collapsible-field {
+    position: relative;
+  }
+
+  .collapsible-field > .whg-field-help {
+    position: absolute;
+    top: 6px;
+    right: 30px;
+    z-index: 2;
+  }
+
+  .collapsible-field > .collapsible {
+    position: relative;
+  }
+
+  .collapsible-field .group-field > .group-field__wrap {
+    padding-top: 0 !important;
+  }
+
+  .group-field__header > header {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .group-field__title:empty {
+    display: none;
+  }
+
+  .checkbox-input:has(.whg-field-help) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+/* Единая кнопка ? и всплывающий поповер подсказки (светлая и тёмная темы). */
+.whg-help-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  vertical-align: middle;
+}
+
+.whg-help-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--theme-elevation-200);
+  background: var(--theme-elevation-0);
+  color: var(--theme-elevation-500);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.whg-help-btn:hover,
+.whg-help-btn[aria-expanded='true'] {
+  border-color: var(--theme-elevation-450, var(--theme-elevation-400));
+  background: var(--theme-elevation-50);
+  color: var(--theme-text);
+}
+
+.whg-help-btn:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .whg-help-btn::after {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
+}
+
+.whg-help-popover {
+  position: fixed;
+  z-index: 45;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--theme-elevation-200);
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  pointer-events: auto;
+}
+
+/* Обобщённая памятка РКН внутри SiteSettings -> Данные (на токенах Payload). */
+.whg-rkn-guide {
+  margin-top: 8px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: var(--theme-elevation-50);
+  color: var(--theme-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.whg-rkn-guide__summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  user-select: none;
+}
+
+.whg-rkn-guide__summary:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.whg-rkn-guide__body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--theme-elevation-150);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.whg-rkn-guide__section ul {
+  margin: 4px 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.whg-rkn-guide__section a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/*
+  Live Preview: сплиттер ширины (дефолт 50%), сторона (слева/справа),
+  горизонтальный и вертикальный скролл в режиме брейкпоинта и нормальная ширина SizeInput.
+*/
+.collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing) {
+  --whg-preview-width: 50%;
+}
+
+.collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing)
+  > .collection-edit__main {
+  width: calc(100% - var(--whg-preview-width, 50%));
+  flex: 1 1 auto;
+  min-width: 0;
+  order: 1;
+}
+
+.collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing)
+  > .live-preview-window--is-live-previewing {
+  width: var(--whg-preview-width, 50%);
+  flex: 0 0 var(--whg-preview-width, 50%);
+  height: var(--whg-preview-height, calc(100vh - var(--doc-controls-height)));
+  min-width: 0;
+  order: 3;
+}
+
+.whg-preview-splitter {
+  order: 2;
+  flex: 0 0 8px;
+  width: 8px;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  z-index: 6;
+}
+
+html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone='utility']) {
+  --whg-block-accent: #a8998a;
+}
+
+.whg-preview-splitter::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--theme-elevation-300);
+  transition:
+    width 120ms ease,
+    background 120ms ease;
+}
+
+.whg-preview-splitter:hover::after,
+.whg-preview-splitter:focus-visible::after,
+[data-whg-resizing='true'] > .whg-preview-splitter::after {
+  width: 3px;
+  background: var(--theme-elevation-500);
+}
+
+.whg-preview-splitter:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: -2px;
+}
+
+.collection-edit__main-wrapper[data-whg-preview-side='left'] {
+  flex-direction: row-reverse;
+}
+
+.collection-edit__main-wrapper[data-whg-preview-side='left']
+  > .collection-edit__main--is-live-previewing::after {
+  display: none;
+}
+
+.collection-edit__main-wrapper[data-whg-resizing='true'] {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.collection-edit__main-wrapper[data-whg-resizing='true'] .live-preview-window iframe {
+  pointer-events: none !important;
+}
+
+@media (max-width: 1024px) {
+  .whg-preview-splitter {
+    display: none;
+  }
+
+  .collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing)
+    > .collection-edit__main--is-live-previewing,
+  .collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing)
+    > .live-preview-window--is-live-previewing {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+}
+
+/* Убираем height: 100%, чтобы нижний край (и горизонтальный скроллбар)
+   не уезжал под overflow: hidden родителя ниже тулбара. */
+.live-preview-window__main {
+  height: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* В режиме брейкпоинта (включая «Монитор») оставляем только горизонтальный скролл -
+   вертикальный скролл есть у самого iframe, третий скроллбар здесь лишний. */
+.live-preview-window--has-breakpoint .live-preview-window__main {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 12px;
+}
+
+.live-preview-window--has-breakpoint .live-preview-window__main::-webkit-scrollbar {
+  height: 10px;
+}
+
+.live-preview-window--has-breakpoint .live-preview-window__main::-webkit-scrollbar-track {
+  background: var(--theme-elevation-100);
+  border-top: 1px solid var(--theme-elevation-150);
+}
+
+.live-preview-window--has-breakpoint .live-preview-window__main::-webkit-scrollbar-thumb {
+  background: var(--theme-elevation-450, var(--theme-elevation-400));
+  border-radius: 5px;
+  border: 2px solid var(--theme-elevation-100);
+}
+
+.live-preview-window--has-breakpoint .live-preview-window__main::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-elevation-600);
+}
+
+/* Честное масштабирование устройства: реальный viewport = size.width (1440px),
+   визуальная ширина = size.width * zoom (720px при 50%), без пересчёта width / zoom. */
+.live-preview-window--has-breakpoint .live-preview-window__main > div {
+  height: 100% !important;
+  width: max(100%, var(--whg-device-visual-w, 100%)) !important;
+  display: flex;
+  justify-content: center;
+}
+
+.live-preview-window--has-breakpoint .live-preview-window__main > div > div {
+  width: var(--whg-device-visual-w, 100%) !important;
+  height: 100% !important;
+  margin: 0 !important;
+  transform: none !important;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.live-preview-window--has-breakpoint .iframe-loader__container {
+  width: var(--whg-device-w, 100%);
+  height: calc(100% / var(--whg-device-zoom, 1));
+}
+
+/* Дробные размеры вроде 944,5 × 885,5 не обрезаются. */
+.live-preview-toolbar .toolbar-input {
+  width: 68px;
+  min-width: 68px;
+  padding: 0 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.whg-preview-side-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: var(--base);
+  padding: 0 6px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 3px;
+  background: var(--theme-elevation-100);
+  color: var(--theme-elevation-800);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.whg-preview-side-btn:hover,
+.whg-preview-side-btn[aria-pressed='true'] {
+  background: var(--theme-elevation-150);
+  border-color: var(--theme-elevation-350, var(--theme-elevation-300));
+}
+
+.whg-preview-side-btn:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .whg-preview-side-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* Мягкая заглушка миниатюры вместо штатного чёрного квадрата Payload (#333333). */
+.thumbnail > svg[viewBox='0 0 150 150'] {
+  background-color: var(--theme-elevation-100) !important;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: inherit;
+  box-sizing: border-box;
+}
+
+.thumbnail > svg[viewBox='0 0 150 150'] path:first-of-type {
+  fill: var(--theme-elevation-350, var(--theme-elevation-300)) !important;
+}
+
+.thumbnail > svg[viewBox='0 0 150 150'] path:last-of-type {
+  fill: var(--theme-elevation-500) !important;
+}
+
+/* Панель действий магазина рядом с «Сохранить» в шапке документа. */
+.whg-shop-bar {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.whg-shop-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.whg-shop-bar__error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--theme-error-500);
+  text-align: right;
+}
+
+.btn.whg-shop-btn--danger {
+  background: transparent;
+  color: var(--theme-error-500);
+  border: 1px solid var(--theme-error-400, var(--theme-error-500));
+  box-shadow: none;
+}
+
+.btn.whg-shop-btn--danger:hover:not(:disabled) {
+  background: var(--theme-error-500);
+  border-color: var(--theme-error-500);
+  color: #fff;
+}
+
+.btn.whg-shop-btn--danger:focus-visible {
+  outline: 2px solid var(--theme-error-500);
+  outline-offset: 2px;
+}
+
+/* Сводная панель заказа (номер, ссылка покупателю, счета, снятие строк, превью). */
+.whg-order-panel {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 8px;
+  background: var(--theme-elevation-50);
+}
+
+.whg-order-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.whg-order-panel__id {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.whg-order-panel__status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--theme-elevation-200);
+  background: var(--theme-elevation-0);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--theme-elevation-700);
+}
+
+.whg-order-link-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 6px;
+  background: var(--theme-elevation-0);
+}
+
+.whg-order-link-box__input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 5px;
+  background: var(--theme-elevation-50);
+  color: var(--theme-text);
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+
+.whg-order-link-box__note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--theme-elevation-600);
+}
+
+.whg-order-invoices {
+  display: grid;
+  gap: 6px;
+}
+
+.whg-order-section-title {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--theme-elevation-550, var(--theme-elevation-600));
+}
+
+.whg-order-invoices__list {
+  display: grid;
+  gap: 6px;
+}
+
+.whg-order-invoice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 6px;
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  text-decoration: none;
+  font-size: 12.5px;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.whg-order-invoice-row:hover {
+  border-color: var(--theme-elevation-300);
+  background: var(--theme-elevation-50);
+}
+
+.whg-order-invoice-row:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 2px;
+}
+
+.whg-order-invoice-row__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.whg-order-invoice-row__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--theme-elevation-100);
+  color: var(--theme-elevation-700);
+}
+
+.whg-order-invoice-row__badge--overdue {
+  background: var(--theme-error-100, rgba(220, 38, 38, 0.12));
+  color: var(--theme-error-500);
+}
+
+.whg-order-invoice-row__total {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.whg-order-removable {
+  display: grid;
+  gap: 6px;
+}
+
+.whg-order-removable__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.whg-buyer-preview {
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 6px;
+  background: var(--theme-elevation-0);
+}
+
+.whg-buyer-preview__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--theme-text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.whg-buyer-preview__summary::before {
+  content: '▸';
+  flex: none;
+  font-size: 11px;
+  color: var(--theme-elevation-500);
+  transition: transform 140ms ease;
+}
+
+.whg-buyer-preview[open] > .whg-buyer-preview__summary::before {
+  transform: rotate(90deg);
+}
+
+.whg-buyer-preview__summary > :last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.whg-buyer-preview__summary::-webkit-details-marker {
+  display: none;
+}
+
+.whg-buyer-preview__summary:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.whg-buyer-preview__body {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--theme-elevation-150);
+  font-size: 12.5px;
+}
+
+.whg-buyer-preview__step {
+  margin: 0;
+  color: var(--theme-elevation-750, var(--theme-text));
+}
+
+.whg-buyer-preview__lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whg-buyer-preview__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.whg-buyer-preview__line--removed {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.whg-buyer-preview__reason {
+  margin: 0;
+  font-size: 12px;
+  color: var(--theme-error-500);
+}
+
+.whg-order-panel__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 5px;
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.whg-order-panel__btn:hover:not(:disabled) {
+  background: var(--theme-elevation-100);
+  border-color: var(--theme-elevation-300);
+}
+
+.whg-order-panel__btn:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 2px;
+}
+
+.whg-order-panel__btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.whg-order-panel__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--theme-error-500);
+}
+
+@media (max-width: 640px) {
+  .doc-controls.gutter {
+    top: 0;
+  }
+
+  .doc-controls__content {
+    overflow: visible;
+    padding-inline: 12px;
+  }
+
+  .doc-controls__meta {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    column-gap: 10px;
+    font-size: 11.5px;
+  }
+
+  .doc-controls__meta::after {
+    display: none;
+  }
+
+  .doc-controls__controls-wrapper {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .tabs-field__tabs-wrap {
+    overflow-x: visible;
+  }
+
+  .tabs-field__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-inline: 12px;
+  }
+
+  .tabs-field__tabs::before,
+  .tabs-field__tabs::after {
+    display: none;
+  }
+
+  .whg-shop-bar {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .whg-shop-bar__actions {
+    justify-content: flex-start;
+  }
+
+  .whg-shop-bar__error {
+    text-align: left;
+  }
+
+  .whg-order-panel {
+    padding: 10px;
+  }
+}
+
+@media (pointer: coarse) {
+  .whg-shop-bar .btn,
+  .doc-controls__controls .btn,
+  .whg-order-panel__btn,
+  .whg-shop-dialog__submit,
+  .whg-order-invoice-row,
+  .whg-buyer-sheet-wrap__summary {
+    min-height: 40px;
+  }
+}
+
+.whg-order-panel__head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.whg-order-panel__btn--primary {
+  background: var(--theme-elevation-900);
+  border-color: var(--theme-elevation-900);
+  color: var(--theme-elevation-0);
+}
+
+.whg-order-panel__btn--primary:hover:not(:disabled) {
+  background: var(--theme-elevation-800);
+  border-color: var(--theme-elevation-800);
+}
+
+/* Стилизованный диалог действий магазина (вместо window.confirm / window.prompt). */
+.whg-shop-dialog__body {
+  display: grid;
+  gap: 10px;
+}
+
+.whg-shop-dialog__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--theme-elevation-700);
+}
+
+.whg-shop-dialog__field {
+  display: grid;
+  gap: 5px;
+}
+
+.whg-shop-dialog__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.whg-shop-dialog__input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--theme-elevation-250, var(--theme-elevation-200));
+  border-radius: 6px;
+  background: var(--theme-input-bg, var(--theme-elevation-0));
+  color: var(--theme-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.whg-shop-dialog__input:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 1px;
+}
+
+.whg-shop-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.whg-shop-dialog__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 1px solid var(--theme-elevation-900);
+  border-radius: 6px;
+  background: var(--theme-elevation-900);
+  color: var(--theme-elevation-0);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.whg-shop-dialog__submit--danger {
+  border-color: var(--theme-error-500);
+  background: var(--theme-error-500);
+  color: #fff;
+}
+
+.whg-shop-dialog__submit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.whg-shop-dialog__submit:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 2px;
+}
+
+/* Полноценное нижнее превью заказа «Глазами покупателя» (1-в-1 со страницей /order/<token>). */
+.whg-buyer-sheet-wrap {
+  margin-top: 18px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 10px;
+  background: var(--theme-elevation-50);
+  overflow: hidden;
+}
+
+.whg-buyer-sheet-wrap__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--theme-text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.whg-buyer-sheet-wrap__summary::-webkit-details-marker {
+  display: none;
+}
+
+.whg-buyer-sheet-wrap__summary::before {
+  content: '▸';
+  font-size: 11px;
+  color: var(--theme-elevation-500);
+  transition: transform 140ms ease;
+}
+
+.whg-buyer-sheet-wrap[open] > .whg-buyer-sheet-wrap__summary::before {
+  transform: rotate(90deg);
+}
+
+.whg-buyer-sheet-wrap__badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--theme-elevation-200);
+  background: var(--theme-elevation-0);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--theme-elevation-600);
+}
+
+.whg-buyer-sheet {
+  padding: 20px 22px 24px;
+  border-top: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+}
+
+.whg-buyer-sheet__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.whg-buyer-sheet__status {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--theme-elevation-600);
+}
+
+.whg-buyer-sheet__step {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.whg-buyer-sheet__cancel {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--theme-error-500);
+}
+
+.whg-buyer-sheet__keep-link {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.whg-buyer-sheet__keep-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--theme-elevation-700);
+}
+
+.whg-buyer-sheet__mock-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  opacity: 0.72;
+}
+
+.whg-buyer-sheet__mock-muted {
+  color: var(--theme-elevation-600);
+}
+
+.whg-buyer-sheet__mock-accent {
+  color: #2563eb;
+}
+
+.whg-buyer-sheet__lines {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--theme-elevation-150);
+  border-bottom: 1px solid var(--theme-elevation-150);
+}
+
+.whg-buyer-sheet__line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 0;
+  font-size: 14px;
+}
+
+.whg-buyer-sheet__line + .whg-buyer-sheet__line {
+  border-top: 1px solid var(--theme-elevation-150);
+}
+
+.whg-buyer-sheet__line-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.whg-buyer-sheet__line-note {
+  font-size: 12.5px;
+  color: var(--theme-elevation-600);
+}
+
+.whg-buyer-sheet__removed {
+  color: var(--theme-elevation-500);
+  text-decoration: line-through;
+}
+
+.whg-buyer-sheet__sum {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.whg-buyer-sheet__total {
+  margin: 12px 0 0;
+  text-align: right;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.whg-buyer-sheet__actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.whg-buyer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  user-select: none;
+  opacity: 0.88;
+}
+
+.whg-buyer-btn--primary {
+  background: #2563eb;
+  color: #fff;
+  border: 1px solid #2563eb;
+}
+
+.whg-buyer-btn--outline {
+  background: transparent;
+  color: #2563eb;
+  border: 1px solid #60a5fa;
+}
+
+.whg-buyer-invoice {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 12px;
+  background: var(--theme-elevation-50);
+}
+
+.whg-buyer-invoice__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.whg-buyer-invoice__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.whg-buyer-invoice__status {
+  font-size: 13px;
+  color: var(--theme-elevation-600);
+}
+
+.whg-buyer-invoice__status--overdue {
+  color: var(--theme-error-500);
+  font-weight: 600;
+}
+
+.whg-buyer-invoice__lines {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whg-buyer-invoice__line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  font-size: 13.5px;
+}
+
+.whg-buyer-invoice__line + .whg-buyer-invoice__line {
+  border-top: 1px solid var(--theme-elevation-150);
+}
+
+.whg-buyer-invoice__total {
+  margin: 10px 0 0;
+  text-align: right;
+  font-size: 14.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.whg-buyer-invoice__pay {
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.whg-buyer-payment {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--theme-elevation-200);
+  background: var(--theme-elevation-0);
+  font-size: 13px;
+}
+
+.whg-buyer-payment__note {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.whg-buyer-payment__payee {
+  margin: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.whg-buyer-payment__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.whg-buyer-payment__row dt {
+  min-width: 115px;
+  color: var(--theme-elevation-600);
+}
+
+.whg-buyer-payment__row dd {
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.whg-buyer-payment__line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.whg-buyer-payment__muted {
+  color: var(--theme-elevation-600);
+}
+
+.whg-buyer-copy-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--theme-elevation-250, var(--theme-elevation-200));
+  background: var(--theme-elevation-50);
+  font-size: 11px;
+  color: var(--theme-elevation-700);
+}
+
+.whg-buyer-payment-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--theme-warning-500, #d97706);
+  background: var(--theme-elevation-0);
+  font-size: 12.5px;
+  color: var(--theme-elevation-750, var(--theme-text));
+}
+
+.whg-buyer-sheet__muted-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--theme-elevation-600);
+}
+
+@media (max-width: 640px) {
+  .whg-buyer-sheet {
+    padding: 14px 12px 16px;
+  }
+
+  .whg-buyer-sheet__title {
+    font-size: 20px;
+  }
+
+  .whg-buyer-invoice {
+    padding: 12px;
+  }
 }

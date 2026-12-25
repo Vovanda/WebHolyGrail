@@ -28,6 +28,13 @@ export const Pages: CollectionConfig = {
     group: 'Контент',
     // Предпросмотр открывает страницу такой, какой её увидит посетитель.
     preview: (doc) => previewPath('', doc?.['slug']),
+    components: {
+      edit: {
+        beforeDocumentControls: [
+          '/admin/components/PreviewDefaultBreakpoint#PreviewDefaultBreakpoint',
+        ],
+      },
+    },
   },
   versions: {
     drafts: {
@@ -37,29 +44,164 @@ export const Pages: CollectionConfig = {
   },
   fields: [
     {
-      name: 'title',
-      label: 'Заголовок',
-      type: 'text',
-      required: true,
+      type: 'row',
+      fields: [
+        {
+          name: 'title',
+          label: 'Заголовок',
+          type: 'text',
+          required: true,
+          admin: { width: '55%' },
+        },
+        {
+          name: 'slug',
+          label: 'URL (slug)',
+          type: 'text',
+          required: true,
+          unique: true,
+          index: true,
+          // Адрес модуля перекрыл бы страницу: она отвечала бы 404.
+          // Своя проверка заменяет штатную: required проверяет штатный text, затем резерв.
+          validate: (value: string | null | undefined, options: Parameters<typeof text>[1]) => {
+            const base = text(value, options);
+            if (base !== true) return base;
+            const taken = typeof value === 'string' ? reservedRoute(value) : null;
+            return taken === null || `Адрес «${taken}/…» занят разделом сайта - выберите другой.`;
+          },
+          admin: {
+            width: '45%',
+            description: 'Часть URL после домена. Главная — пустая строка. Без ведущего слэша.',
+          },
+        },
+      ],
     },
     {
-      name: 'slug',
-      label: 'URL (slug)',
-      type: 'text',
-      required: true,
-      unique: true,
-      index: true,
-      // Адрес модуля перекрыл бы страницу: она отвечала бы 404.
-      // Своя проверка заменяет штатную: required проверяет штатный text, затем резерв.
-      validate: (value: string | null | undefined, options: Parameters<typeof text>[1]) => {
-        const base = text(value, options);
-        if (base !== true) return base;
-        const taken = typeof value === 'string' ? reservedRoute(value) : null;
-        return taken === null || `Адрес «${taken}/…» занят разделом сайта - выберите другой.`;
-      },
+      type: 'collapsible',
+      label: 'Меню на странице',
       admin: {
-        description: 'Часть URL после домена. Главная — пустая строка. Без ведущего слэша.',
+        initCollapsed: true,
+        description: 'Заменить или скрыть меню сайта только на этой странице.',
       },
+      fields: [
+        {
+          name: 'navigation',
+          label: false,
+          type: 'group',
+          admin: {
+            hideGutter: true,
+          },
+          fields: [
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'headerMode',
+                  label: 'Шапка',
+                  type: 'select',
+                  defaultValue: 'inherit',
+                  admin: { width: '40%' },
+                  options: [
+                    { label: 'Как на сайте', value: 'inherit' },
+                    { label: 'Другое меню', value: 'custom' },
+                    { label: 'Скрыть', value: 'hide' },
+                  ],
+                },
+                {
+                  name: 'headerMenu',
+                  label: 'Меню в шапке',
+                  type: 'relationship',
+                  relationTo: 'menus',
+                  admin: {
+                    width: '60%',
+                    condition: (_, siblingData) => siblingData?.['headerMode'] === 'custom',
+                  },
+                },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'drawerMode',
+                  label: 'Выдвижное меню',
+                  type: 'select',
+                  defaultValue: 'inherit',
+                  admin: { width: '40%' },
+                  options: [
+                    { label: 'Как на сайте', value: 'inherit' },
+                    { label: 'Другое меню', value: 'custom' },
+                    { label: 'Скрыть', value: 'hide' },
+                  ],
+                },
+                {
+                  name: 'drawerMenu',
+                  label: 'Выдвижное меню',
+                  type: 'relationship',
+                  relationTo: 'menus',
+                  admin: {
+                    width: '60%',
+                    condition: (_, siblingData) => siblingData?.['drawerMode'] === 'custom',
+                  },
+                },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'footerMode',
+                  label: 'Подвал',
+                  type: 'select',
+                  defaultValue: 'inherit',
+                  admin: { width: '40%' },
+                  options: [
+                    { label: 'Как на сайте', value: 'inherit' },
+                    { label: 'Другое меню', value: 'custom' },
+                    { label: 'Скрыть', value: 'hide' },
+                  ],
+                },
+                {
+                  name: 'footerMenu',
+                  label: 'Меню в подвале',
+                  type: 'relationship',
+                  relationTo: 'menus',
+                  admin: {
+                    width: '60%',
+                    condition: (_, siblingData) => siblingData?.['footerMode'] === 'custom',
+                  },
+                },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'sidebarMode',
+                  label: 'Боковая панель',
+                  type: 'select',
+                  defaultValue: 'inherit',
+                  admin: { width: '40%' },
+                  options: [
+                    { label: 'Как на сайте', value: 'inherit' },
+                    { label: 'Другое меню', value: 'custom' },
+                    { label: 'Скрыть', value: 'hide' },
+                  ],
+                },
+                {
+                  name: 'sidebarMenu',
+                  label: 'Меню в боковой панели',
+                  type: 'relationship',
+                  relationTo: 'menus',
+                  admin: {
+                    width: '60%',
+                    condition: (_, siblingData) => siblingData?.['sidebarMode'] === 'custom',
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
     },
     {
       name: 'blocks',
@@ -74,94 +216,31 @@ export const Pages: CollectionConfig = {
       },
     },
     {
-      name: 'seo',
+      type: 'collapsible',
       label: 'SEO',
-      type: 'group',
-      fields: [
-        { name: 'title', label: 'Title (переопределить)', type: 'text' },
-        { name: 'description', label: 'Description', type: 'textarea' },
-        {
-          name: 'ogImage',
-          label: 'OG-image (для соцсетей)',
-          type: 'upload',
-          relationTo: 'media',
-        },
-        { name: 'canonical', label: 'Canonical URL', type: 'text' },
-        {
-          name: 'noindex',
-          label: 'Скрыть от поисковиков (noindex, nofollow)',
-          type: 'checkbox',
-        },
-      ],
-    },
-    {
-      name: 'navigation',
-      label: 'Меню на странице',
-      type: 'group',
-      admin: {
-        description:
-          'Переопределение глобальных слотов меню только для этой страницы (или скрытие слота на лендинге).',
-      },
+      admin: { initCollapsed: true },
       fields: [
         {
-          name: 'headerMode',
-          label: 'Шапка',
-          type: 'select',
-          defaultValue: 'inherit',
-          options: [
-            { label: 'Как на сайте', value: 'inherit' },
-            { label: 'Своё меню', value: 'custom' },
-            { label: 'Скрыть', value: 'hide' },
+          name: 'seo',
+          label: false,
+          type: 'group',
+          admin: { hideGutter: true },
+          fields: [
+            { name: 'title', label: 'Title (переопределить)', type: 'text' },
+            { name: 'description', label: 'Description', type: 'textarea' },
+            {
+              name: 'ogImage',
+              label: 'OG-image (для соцсетей)',
+              type: 'upload',
+              relationTo: 'media',
+            },
+            { name: 'canonical', label: 'Canonical URL', type: 'text' },
+            {
+              name: 'noindex',
+              label: 'Скрыть от поисковиков (noindex, nofollow)',
+              type: 'checkbox',
+            },
           ],
-        },
-        {
-          name: 'headerMenu',
-          label: 'Меню шапки для страницы',
-          type: 'relationship',
-          relationTo: 'menus',
-          admin: {
-            condition: (_, siblingData) => siblingData?.['headerMode'] === 'custom',
-          },
-        },
-        {
-          name: 'drawerMode',
-          label: 'Боковое меню',
-          type: 'select',
-          defaultValue: 'inherit',
-          options: [
-            { label: 'Как на сайте', value: 'inherit' },
-            { label: 'Своё меню', value: 'custom' },
-            { label: 'Скрыть', value: 'hide' },
-          ],
-        },
-        {
-          name: 'drawerMenu',
-          label: 'Боковое меню для страницы',
-          type: 'relationship',
-          relationTo: 'menus',
-          admin: {
-            condition: (_, siblingData) => siblingData?.['drawerMode'] === 'custom',
-          },
-        },
-        {
-          name: 'footerMode',
-          label: 'Подвал',
-          type: 'select',
-          defaultValue: 'inherit',
-          options: [
-            { label: 'Как на сайте', value: 'inherit' },
-            { label: 'Своё меню', value: 'custom' },
-            { label: 'Скрыть', value: 'hide' },
-          ],
-        },
-        {
-          name: 'footerMenu',
-          label: 'Меню подвала для страницы',
-          type: 'relationship',
-          relationTo: 'menus',
-          admin: {
-            condition: (_, siblingData) => siblingData?.['footerMode'] === 'custom',
-          },
         },
       ],
     },

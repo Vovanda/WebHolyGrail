@@ -237,14 +237,10 @@ export async function changeInvoice(
     const invoice = await tx.invoices.get(id);
     if (!invoice) return fail('not_found');
     if (!canInvoice(invoice.status, action, actor, invoice.kind)) return fail('forbidden');
-    // Аннулирование - с причиной (И-9): у менеджера своя, отказ покупателя известен заранее.
+    // Аннулирование и отказ покупателя - с обязательной причиной (И-9).
     const voidReason =
-      action === 'decline'
-        ? DECLINED
-        : action === 'void'
-          ? reason?.trim().slice(0, 200)
-          : undefined;
-    if (action === 'void' && !voidReason) return fail('reason_required');
+      action === 'void' || action === 'decline' ? reason?.trim().slice(0, 200) : undefined;
+    if ((action === 'void' || action === 'decline') && !voidReason) return fail('reason_required');
 
     const to = INVOICE_TRANSITIONS[action].to;
     const patch: { status: typeof to; voidReason?: string; dueAt?: string } = { status: to };
@@ -260,19 +256,18 @@ export async function changeInvoice(
   });
 }
 
-const DECLINED = 'Покупатель отказался';
-
-/** Действие покупателя со счётом своего заказа по секретной ссылке (И-7). */
+/** Действие покупателя со счётом своего заказа по ссылке (И-7). */
 async function bySecret(
   ports: ShopPorts,
   secretHash: string,
   invoiceId: Id,
   action: 'report' | 'decline',
+  reason?: string,
 ): Promise<Outcome<StoredInvoice>> {
   const order = await ports.orders.bySecretHash(secretHash);
   const invoice = order ? await ports.invoices.get(invoiceId) : null;
   if (!order || !invoice || String(invoice.order) !== String(order.id)) return fail('not_found');
-  return changeInvoice(ports, invoiceId, action, 'buyer');
+  return changeInvoice(ports, invoiceId, action, 'buyer', reason);
 }
 
 /** «Я оплатил» от покупателя. */
@@ -282,9 +277,10 @@ export const reportBySecret = (
   invoiceId: Id,
 ): Promise<Outcome<StoredInvoice>> => bySecret(ports, secretHash, invoiceId, 'report');
 
-/** Покупатель отказался от выставленного счёта: счёт аннулируется с причиной. */
+/** Покупатель отказался от выставленного счёта: нужна обязательная причина. */
 export const declineBySecret = (
   ports: ShopPorts,
   secretHash: string,
   invoiceId: Id,
-): Promise<Outcome<StoredInvoice>> => bySecret(ports, secretHash, invoiceId, 'decline');
+  reason?: string,
+): Promise<Outcome<StoredInvoice>> => bySecret(ports, secretHash, invoiceId, 'decline', reason);

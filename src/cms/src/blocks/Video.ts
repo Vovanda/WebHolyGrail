@@ -58,6 +58,7 @@ export const VideoBlock: Block = {
       label: 'Подпись (устарело)',
       type: 'text',
       admin: {
+        hidden: true,
         description:
           'Название теперь берётся у самой записи. Заполненное здесь пока показывается вместо него - перенесите текст в карточку видео и очистите поле.',
       },
@@ -68,6 +69,7 @@ export const VideoBlock: Block = {
       label: 'Описание (устарело)',
       type: 'textarea',
       admin: {
+        hidden: true,
         description: 'Описание теперь берётся у самой записи. Заполненное здесь пока показывается.',
       },
     },

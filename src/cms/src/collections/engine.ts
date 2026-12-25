@@ -51,8 +51,8 @@ import { Users } from './Users';
  */
 export const engineCollections = [
   // Содержимое - то, из чего состоит сайт.
-  Pages,
   Menus,
+  Pages,
   ReusableBlocks,
   FaqGroups,
   // Медиа: сами файлы и наборы видео.
@@ -60,13 +60,13 @@ export const engineCollections = [
   Playlists,
   // Заявки с форм - то, ради чего сайт обычно и заводят.
   FormSubmissions,
-  // Магазин в порядке работы: что продаём, заказы на это, счета по заказам
-  // (docs/whg/43-shop.md).
+  // Магазин в порядке ежедневной работы: сначала живые заказы и счета, затем
+  // каталог и запросы поиска (docs/whg/43-shop.md).
+  Orders,
+  Invoices,
   Offers,
   CatalogSections,
   SearchMisses,
-  Orders,
-  Invoices,
   // Записи и всё вокруг них.
   Articles,
   Threads,

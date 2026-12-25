@@ -109,13 +109,132 @@ export const SiteSettings: GlobalConfig = {
         },
         {
           label: 'Меню',
-          description: 'Ссылки в шапке, подвале и на страницы в соцсетях.',
+          description: 'Где какое меню показывать на сайте и ссылки на соцсети.',
           fields: [
+            {
+              name: 'navigationSlots',
+              label: 'Расположение меню',
+              type: 'group',
+              admin: {
+                description: 'Каждую область можно заменить или скрыть на отдельной странице.',
+              },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'headerMenu',
+                      label: 'Шапка',
+                      type: 'relationship',
+                      relationTo: 'menus',
+                      admin: { width: '50%' },
+                    },
+                    {
+                      name: 'drawerMenu',
+                      label: 'Выдвижное меню',
+                      type: 'relationship',
+                      relationTo: 'menus',
+                      admin: {
+                        width: '50%',
+                        description: 'Открывается по кнопке меню вместе с контактами и соцсетями.',
+                      },
+                    },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'footerMenu',
+                      label: 'Подвал',
+                      type: 'relationship',
+                      relationTo: 'menus',
+                      admin: { width: '50%' },
+                    },
+                    {
+                      name: 'sidebarMenu',
+                      label: 'Боковая панель',
+                      type: 'relationship',
+                      relationTo: 'menus',
+                      admin: {
+                        width: '50%',
+                        description:
+                          'Постоянное меню рядом со страницей. Если пусто — панель собирается сама по настройкам ниже.',
+                      },
+                    },
+                  ],
+                },
+                {
+                  name: 'contextPanel',
+                  label: 'Оглавление и навигация в боковой панели',
+                  type: 'group',
+                  admin: {
+                    description:
+                      'Что показывать в боковой панели, когда для страницы не выбрано своё меню.',
+                  },
+                  fields: [
+                    {
+                      type: 'row',
+                      fields: [
+                        {
+                          name: 'side',
+                          label: 'Сторона',
+                          type: 'select',
+                          defaultValue: 'left',
+                          admin: { width: '25%' },
+                          options: [
+                            { label: 'Слева', value: 'left' },
+                            { label: 'Справа', value: 'right' },
+                          ],
+                        },
+                        {
+                          name: 'articles',
+                          label: 'Статьи',
+                          type: 'select',
+                          defaultValue: 'auto',
+                          admin: { width: '25%' },
+                          options: [
+                            { label: 'Оглавление и серия', value: 'auto' },
+                            { label: 'Только оглавление', value: 'headings' },
+                            { label: 'Только серия', value: 'thread' },
+                            { label: 'Не показывать', value: 'off' },
+                          ],
+                        },
+                        {
+                          name: 'threads',
+                          label: 'Серии',
+                          type: 'select',
+                          defaultValue: 'auto',
+                          admin: { width: '25%' },
+                          options: [
+                            { label: 'Список статей', value: 'auto' },
+                            { label: 'Не показывать', value: 'off' },
+                          ],
+                        },
+                        {
+                          name: 'pages',
+                          label: 'Страницы',
+                          type: 'select',
+                          defaultValue: 'auto',
+                          admin: { width: '25%' },
+                          options: [
+                            { label: 'Якоря секций', value: 'auto' },
+                            { label: 'Не показывать', value: 'off' },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            // @deprecated TODO(remove-legacy-main-footer-nav): удалить после обновления всех 5 сайтов на 0.8.0+ и Menus.
             {
               name: 'mainNav',
               label: 'Основное меню (header)',
               type: 'array',
               labels: { singular: 'Пункт', plural: 'Пункты' },
+              admin: { hidden: true },
               fields: [
                 { name: 'href', label: 'Ссылка', type: 'text', required: true },
                 { name: 'label', label: 'Подпись', type: 'text', required: true },
@@ -137,45 +256,17 @@ export const SiteSettings: GlobalConfig = {
                 },
               ],
             },
+            // @deprecated TODO(remove-legacy-main-footer-nav): удалить после обновления всех 5 сайтов на 0.8.0+ и Menus.
             {
               name: 'footerNav',
               label: 'Меню footer (если отличается)',
               type: 'array',
               labels: { singular: 'Пункт', plural: 'Пункты' },
-              admin: { description: 'Если пусто — в footer показывается mainNav.' },
+              admin: { hidden: true },
               fields: [
                 { name: 'href', label: 'Ссылка', type: 'text', required: true },
                 { name: 'label', label: 'Подпись', type: 'text', required: true },
                 { name: 'external', label: 'Открывать в новой вкладке', type: 'checkbox' },
-              ],
-            },
-            {
-              name: 'navigationSlots',
-              label: 'Назначение меню по слотам',
-              type: 'group',
-              admin: {
-                description:
-                  'Новые меню из коллекции «Меню». Если слот не задан — используется legacy mainNav / footerNav выше.',
-              },
-              fields: [
-                {
-                  name: 'headerMenu',
-                  label: 'Меню в шапке',
-                  type: 'relationship',
-                  relationTo: 'menus',
-                },
-                {
-                  name: 'drawerMenu',
-                  label: 'Меню в боковой панели',
-                  type: 'relationship',
-                  relationTo: 'menus',
-                },
-                {
-                  name: 'footerMenu',
-                  label: 'Меню в подвале',
-                  type: 'relationship',
-                  relationTo: 'menus',
-                },
               ],
             },
             {
@@ -914,44 +1005,134 @@ export const SiteSettings: GlobalConfig = {
               type: 'group',
               fields: [
                 {
-                  name: 'payee',
-                  label: 'Получатель',
-                  type: 'group',
-                  admin: { description: 'Покупатель видит это у выставленного счёта.' },
+                  type: 'collapsible',
+                  label: 'Реквизиты получателя',
+                  admin: { initCollapsed: true },
                   fields: [
-                    { name: 'name', label: 'Название или ФИО', type: 'text' },
                     {
-                      type: 'row',
+                      name: 'payee',
+                      label: false,
+                      type: 'group',
+                      admin: { description: 'Покупатель видит это у выставленного счёта.' },
                       fields: [
-                        { name: 'inn', label: 'ИНН', type: 'text', maxLength: 12 },
-                        { name: 'bik', label: 'БИК', type: 'text', maxLength: 9 },
+                        { name: 'name', label: 'Название или ФИО', type: 'text' },
+                        {
+                          type: 'row',
+                          fields: [
+                            { name: 'inn', label: 'ИНН', type: 'text', maxLength: 12 },
+                            { name: 'bik', label: 'БИК', type: 'text', maxLength: 9 },
+                          ],
+                        },
+                        {
+                          type: 'row',
+                          fields: [
+                            {
+                              name: 'account',
+                              label: 'Расчётный счёт',
+                              type: 'text',
+                              maxLength: 20,
+                            },
+                            {
+                              name: 'corrAccount',
+                              label: 'Корр. счёт',
+                              type: 'text',
+                              maxLength: 20,
+                            },
+                          ],
+                        },
+                        { name: 'bank', label: 'Банк', type: 'text' },
                       ],
                     },
-                    {
-                      type: 'row',
-                      fields: [
-                        { name: 'account', label: 'Расчётный счёт', type: 'text', maxLength: 20 },
-                        { name: 'corrAccount', label: 'Корр. счёт', type: 'text', maxLength: 20 },
-                      ],
-                    },
-                    { name: 'bank', label: 'Банк', type: 'text' },
                   ],
                 },
                 {
-                  name: 'sbp',
-                  label: 'СБП',
-                  type: 'group',
+                  type: 'collapsible',
+                  label: 'СБП и карта',
+                  admin: { initCollapsed: true },
                   fields: [
+                    {
+                      name: 'sbp',
+                      label: 'СБП',
+                      type: 'group',
+                      fields: [
+                        {
+                          type: 'row',
+                          fields: [
+                            { name: 'phone', label: 'Телефон для перевода', type: 'text' },
+                            { name: 'bank', label: 'Банк получателя', type: 'text' },
+                          ],
+                        },
+                        {
+                          name: 'recipient',
+                          label: 'Получатель (имя и инициал)',
+                          type: 'text',
+                          maxLength: 80,
+                          validate: (
+                            value: unknown,
+                            {
+                              siblingData,
+                              data,
+                            }: {
+                              siblingData?: Record<string, unknown>;
+                              data?: Record<string, unknown>;
+                            },
+                          ) => {
+                            const phone = String(siblingData?.['phone'] ?? '').trim();
+                            if (!phone) return true;
+                            const self = String(value ?? '').trim();
+                            const shop = (data?.['shop'] ?? {}) as { payee?: { name?: string } };
+                            if (self || String(shop.payee?.name ?? '').trim()) return true;
+                            return 'Укажите имя и инициал получателя (например «Иван И.»), чтобы покупатель мог проверить перевод.';
+                          },
+                          admin: {
+                            placeholder: 'Иван И.',
+                            description:
+                              'Покупатель сверит имя в банке перед переводом по номеру телефона.',
+                          },
+                        },
+                      ],
+                    },
                     {
                       type: 'row',
                       fields: [
-                        { name: 'phone', label: 'Телефон для перевода', type: 'text' },
-                        { name: 'bank', label: 'Банк получателя', type: 'text' },
+                        {
+                          name: 'card',
+                          label: 'Номер карты для перевода',
+                          type: 'text',
+                          maxLength: 32,
+                        },
+                        {
+                          name: 'cardRecipient',
+                          label: 'Получатель на карту',
+                          type: 'text',
+                          maxLength: 80,
+                          validate: (
+                            value: unknown,
+                            { siblingData }: { siblingData?: Record<string, unknown> },
+                          ) => {
+                            const card = String(siblingData?.['card'] ?? '').trim();
+                            if (!card) return true;
+                            const self = String(value ?? '').trim();
+                            const sbp = (siblingData?.['sbp'] ?? {}) as { recipient?: string };
+                            const payee = (siblingData?.['payee'] ?? {}) as { name?: string };
+                            if (
+                              self ||
+                              String(sbp.recipient ?? '').trim() ||
+                              String(payee.name ?? '').trim()
+                            ) {
+                              return true;
+                            }
+                            return 'Укажите имя и инициал держателя карты (например «Иван И.»), чтобы покупатель мог проверить перевод.';
+                          },
+                          admin: {
+                            placeholder: 'Иван И.',
+                            description: 'Покупатель сверит имя держателя карты перед переводом.',
+                          },
+                        },
                       ],
                     },
                   ],
                 },
-                { name: 'card', label: 'Номер карты для перевода', type: 'text', maxLength: 32 },
                 {
                   type: 'row',
                   fields: [
@@ -977,7 +1158,7 @@ export const SiteSettings: GlobalConfig = {
                 },
                 {
                   name: 'menuTitle',
-                  label: 'Название в меню',
+                  label: 'Название витрины',
                   type: 'text',
                   defaultValue: 'Магазин',
                   maxLength: 40,
@@ -1139,6 +1320,7 @@ export const SiteSettings: GlobalConfig = {
                   type: 'checkbox',
                   defaultValue: false,
                   admin: {
+                    hidden: true,
                     description:
                       'Сохранено для совместимости. Рекомендуется использовать статус «Статус уведомления в Роскомнадзор» выше.',
                   },

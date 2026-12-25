@@ -109,6 +109,7 @@ export const CatalogSections: CollectionConfig = {
       admin: {
         description:
           'По ним позиции раздела фильтруются и сравниваются. Порядок здесь - порядок в карточке и в фильтре.',
+        components: { RowLabel: '/admin/components/SmartRowLabel#SmartRowLabel' },
       },
       fields: [
         {

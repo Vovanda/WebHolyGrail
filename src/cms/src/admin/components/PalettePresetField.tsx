@@ -48,7 +48,11 @@ const PalettePresetField: SelectFieldClientComponent = ({ field, path }) => {
   };
 
   return (
-    <div className="field-type select" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div
+      className="field-type select"
+      data-whg-custom-field="palette-preset"
+      style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+    >
       <label style={{ fontSize: 13, color: 'var(--theme-elevation-700)' }}>
         {field.label as string}
       </label>

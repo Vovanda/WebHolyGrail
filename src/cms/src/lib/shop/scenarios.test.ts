@@ -11,7 +11,14 @@ import {
   updateDraft,
 } from './invoices';
 import { memoryPorts, memoryState, type MemoryState } from './memory-store';
-import { cancelBySecret, cancelStaleOrders, changeOrder, placeOrder, removeLine } from './orders';
+import {
+  cancelBySecret,
+  cancelStaleOrders,
+  changeOrder,
+  placeOrder,
+  reissueOrderLink,
+  removeLine,
+} from './orders';
 import type { ShopPorts, StoredOrder } from './ports';
 
 /**
@@ -195,11 +202,52 @@ describe('отмена заказа', () => {
     expect(await cancelBySecret(ports, 'чужая')).toEqual({ ok: false, error: 'not_found' });
   });
 
-  it('выполненный покупатель не отменяет', async () => {
+  it('выполненный доступен только после оплаты основного счёта или при сумме 0, и покупатель его не отменяет', async () => {
     const o = await order();
     await changeOrder(ports, o.id, 'accept', 'manager');
-    await changeOrder(ports, o.id, 'complete', 'manager');
+    // Без оплаченного основного счёта завершить нельзя.
+    expect(await changeOrder(ports, o.id, 'complete', 'manager')).toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+    const inv = await createInvoice(ports, o.id);
+    if (!inv.ok) throw new Error(inv.error);
+    await changeInvoice(ports, inv.value.id, 'issue', 'manager');
+    expect(await changeOrder(ports, o.id, 'complete', 'manager')).toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+    await changeInvoice(ports, inv.value.id, 'confirm', 'manager');
+    expect((await changeOrder(ports, o.id, 'complete', 'manager')).ok).toBe(true);
     expect(await cancelBySecret(ports, 'h1')).toEqual({ ok: false, error: 'forbidden' });
+  });
+
+  it('оплаченной брони недостаточно для выполнения: нужен оплаченный основной счёт', async () => {
+    const o = await order([{ offer: 5, quantity: 1 }], 'dep1');
+    await changeOrder(ports, o.id, 'accept', 'manager');
+    const dep = await createInvoice(ports, o.id, { purpose: 'deposit' });
+    if (!dep.ok) throw new Error(dep.error);
+    await changeInvoice(ports, dep.value.id, 'issue', 'manager');
+    await changeInvoice(ports, dep.value.id, 'confirm', 'manager');
+    expect(await changeOrder(ports, o.id, 'complete', 'manager')).toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+  });
+
+  it('перевыпуск ссылки заказа меняет secretHash и linkToken и отзывает старую ссылку', async () => {
+    const o = await order([{ offer: 2, quantity: 1 }], 'old-hash');
+    expect((await reissueOrderLink(ports, o.id, 'new-hash', 'new-token')).ok).toBe(true);
+    expect(await ports.orders.bySecretHash('old-hash')).toBeNull();
+    const updated = await ports.orders.bySecretHash('new-hash');
+    expect(updated?.id).toBe(o.id);
+    expect(updated?.linkToken).toBe('new-token');
+  });
+
+  it('отмена покупателем принимает необязательную причину', async () => {
+    await order([{ offer: 2, quantity: 1 }], 'h-custom-cancel');
+    const cancelled = await cancelBySecret(ports, 'h-custom-cancel', '  Нашёл дешевле  ');
+    expect(cancelled.ok && cancelled.value.cancelReason).toBe('Нашёл дешевле');
   });
 
   it('система отменяет новые старше 72 часов и не трогает принятые', async () => {
@@ -338,12 +386,16 @@ describe('счёт', () => {
       ok: false,
       error: 'reason_required',
     });
-    const declined = await declineBySecret(ports, 'h-void', inv.value.id);
+    expect(await declineBySecret(ports, 'h-void', inv.value.id, '   ')).toEqual({
+      ok: false,
+      error: 'reason_required',
+    });
+    const declined = await declineBySecret(ports, 'h-void', inv.value.id, 'Доставка вышла дороже');
     expect(declined.ok && [declined.value.status, declined.value.voidReason]).toEqual([
       'voided',
-      'Покупатель отказался',
+      'Доставка вышла дороже',
     ]);
-    expect(await declineBySecret(ports, 'чужой', inv.value.id)).toEqual({
+    expect(await declineBySecret(ports, 'чужой', inv.value.id, 'причина')).toEqual({
       ok: false,
       error: 'not_found',
     });

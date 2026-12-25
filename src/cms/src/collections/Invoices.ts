@@ -24,7 +24,7 @@ const locked = { create: nobodyField, update: nobodyField };
 const EXTRA_ERRORS: Record<string, string> = {
   deposit_extra: 'У счёта на бронь добавленных строк нет: доставку и скидку - в основной счёт.',
   invalid:
-    'Добавленная строка заполнена неверно: у своей строки и скидки - название и сумма, у позиции - позиция каталога с ценой.',
+    'Добавленная строка заполнена неверно: у своей строки и скидки - название и сумма больше нуля, у позиции - позиция каталога с ценой.',
   discount_too_large: 'Скидка больше суммы строки или заказа, на которую она дана.',
 };
 
@@ -54,8 +54,22 @@ export const Invoices: CollectionConfig = {
     useAsTitle: 'id',
     defaultColumns: ['id', 'kind', 'status', 'totalMicros', 'order', 'dueAt'],
     group: 'Магазин',
+    components: {
+      edit: {
+        beforeDocumentControls: ['/admin/components/ShopActionsField#ShopActionsField'],
+      },
+    },
   },
-  access: { read: editorsOnly, create: nobody, update: editorsOnly, delete: nobody },
+  access: {
+    read: editorsOnly,
+    create: nobody,
+    // Кнопка «Сохранить» и правка счёта доступны только у черновика счёта на оплату.
+    update: ({ req: { user } }) =>
+      isEditor(user)
+        ? { and: [{ status: { equals: 'draft' } }, { kind: { equals: 'invoice' } }] }
+        : false,
+    delete: nobody,
+  },
   hooks: {
     beforeChange: [
       async ({ data, originalDoc, operation, req }) => {
@@ -90,11 +104,6 @@ export const Invoices: CollectionConfig = {
     ],
   },
   fields: [
-    {
-      name: 'shopActions',
-      type: 'ui',
-      admin: { components: { Field: '/admin/components/ShopActionsField#ShopActionsField' } },
-    },
     {
       name: 'kind',
       label: 'Вид',
@@ -158,6 +167,11 @@ export const Invoices: CollectionConfig = {
       name: 'dueAt',
       label: 'Оплатить до',
       type: 'date',
+      access: {
+        create: nobodyField,
+        update: ({ req: { user }, doc }) =>
+          isEditor(user) && isDraft(doc as Record<string, unknown>) && doc?.['kind'] === 'invoice',
+      },
       admin: {
         position: 'sidebar',
         readOnly: false,
@@ -247,7 +261,8 @@ export const Invoices: CollectionConfig = {
             moneyField('priceMicros', 'Цена или скидка', {
               admin: {
                 condition: (_, row) => row?.['kind'] !== 'offer',
-                description: 'У позиции каталога цена берётся из каталога.',
+                description:
+                  'Сумма в рублях, больше нуля. У позиции каталога цена берётся из каталога.',
               },
             }),
             moneyField('sumMicros', 'Сумма', { admin: ro }),

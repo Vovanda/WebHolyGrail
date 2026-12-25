@@ -26,7 +26,13 @@ const MoneyField: NumberFieldClientComponent = (props) => {
   const { field, path, readOnly } = props;
   const currency = ((props as { currency?: Currency }).currency ?? 'RUB') as Currency;
   const fieldPath = path ?? field.name;
-  const { value, setValue, showError, disabled } = useField<number | null>({ path: fieldPath });
+  const {
+    value,
+    setValue,
+    showError,
+    disabled,
+    customComponents: { Description } = {},
+  } = useField<number | null>({ path: fieldPath });
   const shown = typeof value === 'number' ? asText(value) : '';
   const [text, setText] = useState(shown);
 
@@ -53,6 +59,7 @@ const MoneyField: NumberFieldClientComponent = (props) => {
       {...(label === undefined ? {} : { label })}
       {...(field.required === undefined ? {} : { required: field.required })}
       {...(field.admin?.description === undefined ? {} : { description: field.admin.description })}
+      {...(Description === undefined ? {} : { Description })}
       readOnly={locked}
       showError={showError}
       value={locked && typeof value === 'number' ? formatMoney(toMoney(value, currency)) : text}

@@ -1,37 +1,27 @@
 'use client';
 
-import { Button, useConfig, useDocumentInfo } from '@payloadcms/ui';
+import { Button, useConfig, useDocumentInfo, useForm, useFormModified } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { formatMoney, type Money, toMoney, unitsToMicros } from 'contracts';
 
+import {
+  buildInvoiceActionItems,
+  buildOrderActionItems,
+  type ShopActionItem,
+} from './shop-actions';
+import { ShopActionDialog, type ShopDialogInput } from './ShopActionDialog';
+
 /**
- * Кнопки переходов заказа и счёта в админке.
+ * Кнопки переходов заказа и счёта рядом с «Сохранить» в шапке документа
+ * (`admin.components.edit.beforeDocumentControls`).
  *
  * @remarks
- * Какие кнопки показать, решает сервер по той же таблице, по которой идёт
- * переход (`/api/shop/admin/...`). Своей логики у админки нет: иначе кнопка
- * обещала бы переход, который сценарий отклонит. Статус и строки в форме
- * только читаются - переход идёт здесь (docs/whg/43-shop.md).
+ * Перед переходом, зависящим от формы (`Выставить`, `Принять`, `Выполнен` и др.),
+ * несохранённые правки автоматически сохраняются через `useForm().submit()`.
+ * Подтверждения и ввод причины идут через `ShopActionDialog` без браузерных алертов.
  */
-const LABELS: Record<string, string> = {
-  accept: 'Принять',
-  complete: 'Выполнен',
-  cancel: 'Отменить заказ',
-  invoice: 'Выставить счёт',
-  deposit: 'Счёт на бронь',
-  issue: 'Выставить',
-  confirm: 'Оплата получена',
-  reject: 'Денег нет',
-  void: 'Аннулировать',
-  refund: 'Вернуть деньги',
-  delete: 'Удалить черновик',
-};
-
-/** Необратимые действия - красной кнопкой, чтобы их не нажимали походя. */
-const DANGER = new Set(['cancel', 'void', 'delete', 'reject']);
-
 const ERRORS: Record<string, string> = {
   money_held: 'По заказу получены деньги: сначала верните их счётом-возвратом.',
   quantity_locked: 'Количество позиции берётся из заказа.',
@@ -40,41 +30,8 @@ const ERRORS: Record<string, string> = {
   shortage: 'Не хватило остатка: позицию уже купили по другому заказу.',
   last_line: 'Это последняя строка заказа - отмените заказ целиком.',
   invoice_exists: 'По заказу есть счёт: сначала аннулируйте его или удалите черновик.',
+  payment_required: 'Сначала подтвердите оплату по основному счёту заказа.',
 };
-
-const REASON_PROMPT =
-  'Причина для покупателя - он увидит её на странице заказа. Для себя пишите в заметку менеджера.';
-
-/**
- * Что спросить у менеджера перед действием.
- *
- * @returns тело запроса; `null` - менеджер передумал; строка - ошибка ввода.
- */
-function askBody(
-  action: string,
-  refundable: Money | undefined,
-): Record<string, unknown> | null | string {
-  if (action === 'delete' && !window.confirm(`${LABELS[action]}? Отменить это нельзя.`))
-    return null;
-  if (action === 'cancel' || action === 'void') {
-    const reason = window.prompt(REASON_PROMPT, '');
-    if (reason === null) return null;
-    return reason.trim() ? { reason: reason.trim() } : ERRORS['reason_required']!;
-  }
-  if (action === 'refund') {
-    if (!refundable) return null;
-    const raw = window.prompt(
-      `Сколько вернуть? Пусто - всё, что осталось: ${formatMoney(refundable)}.`,
-      '',
-    );
-    if (raw === null) return null;
-    if (!raw.trim()) return {};
-    const units = Number(raw.replace(/\s/g, '').replace(',', '.'));
-    if (!Number.isFinite(units) || units <= 0) return 'Сумма - число больше нуля.';
-    return { amount: toMoney(unitsToMicros(units), refundable.currency) };
-  }
-  return {};
-}
 
 interface State {
   actions: string[];
@@ -82,51 +39,83 @@ interface State {
   canDeposit?: boolean;
   canDelete?: boolean;
   canRefund?: boolean;
-  /** Сколько ещё можно вернуть по счёту. */
   refundable?: Money;
-  /** Строки заказа, которые можно снять сейчас. */
-  removable?: { index: number; title: string }[];
+}
+
+interface PendingDialog {
+  readonly item: ShopActionItem;
+  readonly title: string;
+  readonly description: string;
+  readonly confirmLabel: string;
+  readonly tone: 'primary' | 'danger';
+  readonly input?: ShopDialogInput;
+}
+
+function parseRefundUnits(raw: string): number | null {
+  const cleaned = raw.replace(/\s/g, '').replace(',', '.');
+  if (!cleaned) return null;
+  const units = Number(cleaned);
+  return Number.isFinite(units) && units > 0 ? units : Number.NaN;
 }
 
 export function ShopActionsField() {
   const { id, collectionSlug } = useDocumentInfo();
   const { config } = useConfig();
+  const { submit } = useForm();
+  const modified = useFormModified();
   const [state, setState] = useState<State | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Пути через formatAdminURL: под путём сайта (/shop/admin) голый /api ушёл бы мимо CMS.
+  const [dialog, setDialog] = useState<PendingDialog | null>(null);
+
   const base = formatAdminURL({
     apiRoute: config.routes.api,
     path: `/shop/admin/${collectionSlug}/${id}`,
   });
-  // Переход через window.location идёт мимо Next, поэтому путь сайта добавляем сами.
   const adminURL = (path: `/${string}`) =>
     formatAdminURL({ adminRoute: config.routes.admin, path, includeBasePath: true });
 
-  useEffect(() => {
-    if (!id) return;
-    void fetch(base, { credentials: 'include' })
+  const loadState = useCallback(() => {
+    if (!id || (collectionSlug !== 'orders' && collectionSlug !== 'invoices')) return;
+    void fetch(base, { credentials: 'include', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((s: State | null) => setState(s))
       .catch(() => undefined);
-  }, [base, id]);
+  }, [base, collectionSlug, id]);
+
+  useEffect(() => {
+    loadState();
+    const onPageShow = () => loadState();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') loadState();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [loadState]);
 
   if (!id || !state) return null;
-  const buttons = [
-    ...state.actions,
-    ...(state.canDeposit ? ['deposit'] : []),
-    ...(state.canInvoice ? ['invoice'] : []),
-    ...(state.canRefund ? ['refund'] : []),
-    ...(state.canDelete ? ['delete'] : []),
-  ];
-  const removable = state.removable ?? [];
-  if (buttons.length === 0 && removable.length === 0) return null;
 
-  const send = async (action: string, body: Record<string, unknown>) => {
+  const items: ShopActionItem[] =
+    collectionSlug === 'orders' ? buildOrderActionItems(state) : buildInvoiceActionItems(state);
+
+  if (items.length === 0) return null;
+
+  const send = async (item: ShopActionItem, body: Record<string, unknown>) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(`${base}/${action}`, {
+      if (item.requiresSave && modified) {
+        const saved = await submit({ disableSuccessStatus: true });
+        if (!saved?.res?.ok) {
+          setError('Не удалось сохранить правки формы - проверьте поля и попробуйте снова.');
+          return;
+        }
+      }
+      const r = await fetch(`${base}/${item.action}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -137,77 +126,134 @@ export function ShopActionsField() {
         id?: string | number;
         order?: string | number | null;
       };
-      if (!r.ok)
-        return setError(
+      if (!r.ok) {
+        setError(
           ERRORS[data.error ?? ''] ?? 'Не получилось. Обновите страницу и попробуйте снова.',
         );
-      // Новый счёт или возврат открываем сразу: дальше менеджер правит черновик.
-      if (data.id !== undefined)
+        return;
+      }
+      setDialog(null);
+      if (data.id !== undefined) {
         window.location.assign(adminURL(`/collections/invoices/${data.id}`));
-      // Удалённый черновик открыть нельзя - возвращаемся к его заказу.
-      else if (action === 'delete')
+      } else if (item.action === 'delete') {
         window.location.assign(
           adminURL(data.order ? `/collections/orders/${data.order}` : '/collections/invoices'),
         );
-      else window.location.reload();
+      } else {
+        window.location.reload();
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  const run = (action: string) => {
-    const body = askBody(action, state.refundable);
-    if (typeof body === 'string') return setError(body);
-    if (body) void send(action, body);
+  const run = (item: ShopActionItem) => {
+    setError(null);
+    if (item.action === 'delete') {
+      setDialog({
+        item,
+        title: 'Удалить черновик счёта?',
+        description:
+          'Черновик будет удалён безвозвратно. После этого можно завести новый счёт из заказа.',
+        confirmLabel: 'Удалить черновик',
+        tone: 'danger',
+      });
+      return;
+    }
+    if (item.action === 'cancel' || item.action === 'void') {
+      setDialog({
+        item,
+        title: item.action === 'cancel' ? 'Отменить заказ?' : 'Аннулировать счёт?',
+        description:
+          'Причина для покупателя — он увидит её на странице заказа. Для себя пишите в заметку менеджера.',
+        confirmLabel: item.label,
+        tone: 'danger',
+        input: {
+          label: 'Причина для покупателя *',
+          placeholder: 'Например: нет в наличии, ошибка в счёте',
+          required: true,
+          multiline: true,
+          maxLength: 200,
+        },
+      });
+      return;
+    }
+    if (item.action === 'refund') {
+      const refundable = state.refundable;
+      if (!refundable) return;
+      setDialog({
+        item,
+        title: 'Создать счёт-возврат',
+        description: `Оставьте поле пустым, чтобы вернуть всё, что осталось: ${formatMoney(refundable)}.`,
+        confirmLabel: 'Создать возврат',
+        tone: 'primary',
+        input: {
+          label: 'Сумма возврата, ₽ (необязательно)',
+          placeholder: formatMoney(refundable),
+          required: false,
+          validate: (raw) => {
+            const parsed = parseRefundUnits(raw);
+            return Number.isNaN(parsed) ? 'Укажите число больше нуля.' : null;
+          },
+        },
+      });
+      return;
+    }
+    void send(item, {});
   };
 
-  const removeLine = (line: number, title: string) => {
-    const reason = window.prompt(`Снять «${title}»? ${REASON_PROMPT}`, 'Нет в наличии');
-    if (reason === null) return;
-    if (!reason.trim()) return setError(ERRORS['reason_required']!);
-    void send('remove-line', { line, reason: reason.trim() });
+  const confirmDialog = (value: string) => {
+    if (!dialog) return;
+    const { item } = dialog;
+    if (item.action === 'cancel' || item.action === 'void') {
+      void send(item, { reason: value });
+      return;
+    }
+    if (item.action === 'refund' && state.refundable) {
+      const parsed = parseRefundUnits(value);
+      const body =
+        parsed !== null && !Number.isNaN(parsed)
+          ? { amount: toMoney(unitsToMicros(parsed), state.refundable.currency) }
+          : {};
+      void send(item, body);
+      return;
+    }
+    void send(item, {});
   };
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-      {buttons.map((action) => (
-        <Button
-          key={action}
-          buttonStyle={
-            DANGER.has(action) ? 'error' : action === buttons[0] ? 'primary' : 'secondary'
-          }
-          size="small"
-          margin={false}
-          disabled={busy}
-          onClick={() => run(action)}
-        >
-          {LABELS[action] ?? action}
-        </Button>
-      ))}
-      {removable.length > 0 && (
-        <div style={{ flexBasis: '100%', display: 'grid', gap: 4 }}>
-          <span style={{ fontSize: 13, opacity: 0.8 }}>
-            Снять строку - остаток вернётся, покупатель увидит причину:
-          </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {removable.map((l) => (
-              <Button
-                key={l.index}
-                buttonStyle="secondary"
-                size="small"
-                margin={false}
-                disabled={busy}
-                onClick={() => removeLine(l.index, l.title)}
-              >
-                {`Снять: ${l.title}`}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
+    <div className="whg-shop-bar" role="group" aria-label="Действия с документом">
+      <div className="whg-shop-bar__actions">
+        {items.map((item) => (
+          <Button
+            key={item.action}
+            {...(item.tone === 'danger' ? { className: 'whg-shop-btn--danger' } : {})}
+            buttonStyle={item.tone === 'primary' ? 'primary' : 'secondary'}
+            size="small"
+            margin={false}
+            disabled={busy}
+            onClick={() => run(item)}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </div>
       {error && (
-        <p style={{ flexBasis: '100%', margin: 0, color: 'var(--theme-error-500)' }}>{error}</p>
+        <p className="whg-shop-bar__error" role="alert">
+          {error}
+        </p>
       )}
+      <ShopActionDialog
+        open={dialog !== null}
+        title={dialog?.title ?? ''}
+        description={dialog?.description}
+        confirmLabel={dialog?.confirmLabel ?? 'Подтвердить'}
+        tone={dialog?.tone ?? 'primary'}
+        busy={busy}
+        input={dialog?.input}
+        onConfirm={confirmDialog}
+        onCancel={() => setDialog(null)}
+      />
     </div>
   );
 }

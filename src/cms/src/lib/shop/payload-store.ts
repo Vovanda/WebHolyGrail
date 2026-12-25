@@ -186,6 +186,7 @@ export function orderFromDoc(doc: Record<string, unknown>): StoredOrder {
       comment: str(buyer['comment']),
     },
     secretHash: str(doc['secretHash']),
+    linkToken: str(doc['linkToken']) || null,
     createdAt: str(doc['createdAt']),
     cancelReason: str(doc['cancelReason']) || null,
   };
@@ -272,7 +273,10 @@ const execute =
     const client = (
       payload.db as unknown as {
         client: {
-          execute(q: { sql: string; args: (number | string)[] }): Promise<{ rowsAffected: number }>;
+          execute(q: {
+            sql: string;
+            args: (number | string | null)[];
+          }): Promise<{ rowsAffected: number }>;
         };
       }
     ).client;
@@ -583,6 +587,14 @@ export function payloadPorts(payload: Payload, req?: PayloadRequest): ShopPorts 
                 'UPDATE orders SET status = ?, cancel_reason = ?, updated_at = ? WHERE id = ? AND status = ?',
                 [to, cancelReason, at, Number(id), from],
               );
+        return changed === 1;
+      },
+      setSecret: async (id, secretHash, linkToken) => {
+        const at = new Date().toISOString();
+        const changed = await execute(payload)(
+          'UPDATE orders SET secret_hash = ?, link_token = ?, updated_at = ? WHERE id = ?',
+          [secretHash, linkToken, at, Number(id)],
+        );
         return changed === 1;
       },
       removeLine: async (id, index, status, reason, total) => {

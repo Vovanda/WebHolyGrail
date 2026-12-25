@@ -1,10 +1,12 @@
 import type { Endpoint, PayloadRequest } from 'payload';
 
 import {
+  canCompleteOrder,
   canInvoice,
   canOrder,
   cleanCart,
   depositLines,
+  isOverdue,
   isSlug,
   LINE_REMOVE_FROM,
   liveLines,
@@ -14,10 +16,12 @@ import {
   INVOICE_TRANSITIONS,
   ORDER_TRANSITIONS,
   refundable,
+  shopSettings,
 } from 'contracts';
 import type { CatalogResultView, InvoiceAction, OrderAction } from 'contracts';
 
 import { isEditor } from '../lib/access/editors';
+import { siteUrl } from '../lib/preview';
 import { checkRequestOrigin } from '../lib/video/request-origin';
 import {
   changeInvoice,
@@ -27,7 +31,13 @@ import {
   deleteDraft,
   reportBySecret,
 } from '../lib/shop/invoices';
-import { cancelBySecret, changeOrder, placeOrder, removeLine } from '../lib/shop/orders';
+import {
+  cancelBySecret,
+  changeOrder,
+  placeOrder,
+  reissueOrderLink,
+  removeLine,
+} from '../lib/shop/orders';
 import { catalogFor } from '../lib/shop/catalog-shared';
 import { queryCatalog, searchEntries } from '../lib/shop/catalog-query';
 import { payloadPorts } from '../lib/shop/payload-store';
@@ -304,6 +314,7 @@ const placeOrderEndpoint: Endpoint = {
       cart: cleanCart(Array.isArray(data['cart']) ? data['cart'] : []),
       buyer: (data['buyer'] ?? {}) as Record<string, unknown>,
       secretHash: secret.hash,
+      linkToken: secret.token,
     });
     return answer(result, (order) => ({
       order: toBuyerView(order, [], new Date(), p.money),
@@ -352,14 +363,21 @@ const buyerCancelEndpoint: Endpoint = {
     if (refused) return refused;
     const hash = secretOf(req);
     if (!hash) return json({ error: 'not_found' }, 404);
-    return answer(await cancelBySecret(ports(req), hash), (o) => ({ status: o.status }));
+    const data = await body(req);
+    const reason = typeof data['reason'] === 'string' ? data['reason'] : undefined;
+    return answer(await cancelBySecret(ports(req), hash, reason), (o) => ({ status: o.status }));
   },
 };
 
 /** Действие покупателя со счётом своего заказа: «я оплатил» или отказ. */
 const buyerInvoiceEndpoint = (
   action: 'report' | 'decline',
-  run: typeof reportBySecret,
+  run: (
+    ports: ShopPorts,
+    secretHash: string,
+    invoiceId: string,
+    reason?: string,
+  ) => Promise<Outcome<unknown>>,
 ): Endpoint => ({
   path: `/shop/invoices/:id/${action}`,
   method: 'post',
@@ -370,7 +388,17 @@ const buyerInvoiceEndpoint = (
     const id = req.routeParams?.['id'];
     if (!hash || typeof id !== 'string' || !/^\d+$/.test(id))
       return json({ error: 'not_found' }, 404);
-    return answer(await run(ports(req), hash, id), (i) => ({ status: i.status }));
+    const reason =
+      action === 'decline'
+        ? (() => {
+            return body(req).then((d) =>
+              typeof d['reason'] === 'string' ? d['reason'] : undefined,
+            );
+          })()
+        : Promise.resolve(undefined);
+    return answer(await run(ports(req), hash, id, await reason), (i) => ({
+      status: (i as { status: string }).status,
+    }));
   },
 });
 
@@ -393,13 +421,20 @@ const adminActionsEndpoint: Endpoint = {
     if (kind === 'orders') {
       const order = await p.orders.get(id);
       if (!order) return json({ error: 'not_found' }, 404);
-      const actions = (Object.keys(ORDER_TRANSITIONS) as OrderAction[]).filter((a) =>
-        canOrder(order.status, a, 'manager'),
+      const allInvoices = await p.invoices.forOrder(order.id);
+      const settingsDoc = (await req.payload
+        .findGlobal({ slug: 'site-settings', depth: 0, overrideAccess: true })
+        .catch(() => null)) as { paymentNote?: string | null; shop?: unknown } | null;
+      const now = new Date();
+      const docDate = new Date(order.createdAt);
+      const actions = (Object.keys(ORDER_TRANSITIONS) as OrderAction[]).filter(
+        (a) =>
+          canOrder(order.status, a, 'manager') &&
+          (a !== 'complete' || canCompleteOrder(order, allInvoices)),
       );
-      const live = (await p.invoices.forOrder(order.id)).filter(
-        (i) => i.kind === 'invoice' && i.status !== 'voided',
-      );
+      const live = allInvoices.filter((i) => i.kind === 'invoice' && i.status !== 'voided');
       const hasInvoice = live.length > 0;
+      const base = siteUrl().replace(/\/$/, '');
       return json({
         status: order.status,
         actions,
@@ -416,6 +451,21 @@ const adminActionsEndpoint: Endpoint = {
           order.status === 'accepted' &&
           depositLines(liveLines(order.lines)).length > 0 &&
           !live.some((i) => i.purpose === 'deposit'),
+        buyerUrl: order.linkToken ? `${base}/order/${order.linkToken}` : null,
+        payment: {
+          note: settingsDoc?.paymentNote ?? null,
+          shop: shopSettings((settingsDoc?.shop ?? null) as Record<string, unknown> | null),
+        },
+        invoices: allInvoices.map((i) => ({
+          id: String(i.id),
+          kind: i.kind,
+          purpose: i.purpose,
+          status: i.status,
+          overdue: isOverdue(i, now),
+          dueAt: i.dueAt,
+          total: p.money.at(i.total, docDate),
+        })),
+        buyerView: toBuyerView(order, allInvoices, now, p.money),
       });
     }
     if (kind === 'invoices') {
@@ -459,6 +509,14 @@ const adminActionEndpoint: Endpoint = {
     }
     if (kind === 'orders' && action === 'invoice') {
       return answer(await createInvoice(p, id), (i) => ({ id: i.id }));
+    }
+    if (kind === 'orders' && action === 'reissue-link') {
+      const secret = newOrderSecret();
+      const base = siteUrl().replace(/\/$/, '');
+      return answer(await reissueOrderLink(p, id, secret.hash, secret.token), () => ({
+        path: `/order/${secret.token}`,
+        url: `${base}/order/${secret.token}`,
+      }));
     }
     if (kind === 'orders' && action === 'remove-line') {
       const data = await body(req);

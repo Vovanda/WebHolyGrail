@@ -29,6 +29,7 @@ export function moneyField(
       components: {
         Field: '/admin/components/MoneyField',
         Cell: '/admin/components/MoneyCell',
+        Description: '/admin/components/FieldHelpDescription#FieldHelpDescription',
         ...rest.admin?.components,
       },
     },

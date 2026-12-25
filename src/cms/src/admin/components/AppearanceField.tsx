@@ -321,6 +321,8 @@ const AppearanceField: TextFieldClientComponent = ({ field, path }) => {
   const [parts, setParts] = useState<readonly { tag: string; name: string; depth: number }[]>([]);
   const [partsState, setPartsState] = useState<'нет' | 'идёт' | 'готово' | 'ошибка'>('нет');
   const [copied, setCopied] = useState('');
+  const [showHelp, setShowHelp] = useState(false);
+  const [showParts, setShowParts] = useState(false);
   /*
     Что лежит в сохранённой странице. К нему и возвращает откат: правка стиля -
     дело на пробу, и путь назад ведёт к последнему опубликованному виду,
@@ -443,58 +445,78 @@ const AppearanceField: TextFieldClientComponent = ({ field, path }) => {
   ).slice(0, 10);
 
   return (
-    <div
-      className="field-type textarea"
-      style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-    >
-      <label style={{ fontSize: 13, color: 'var(--theme-elevation-700)' }}>
-        {field.label as string}
-      </label>
+    <div className="field-type textarea whg-appearance" data-whg-custom-field="appearance">
+      <div className="whg-appearance__toolbar">
+        <label className="whg-appearance__label">{field.label as string}</label>
 
-      <>
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--theme-elevation-600)' }}>
-          {field.admin?.description as string}
-        </p>
+        <button
+          type="button"
+          onClick={() => setShowHelp((prev) => !prev)}
+          title={field.admin?.description as string}
+          aria-expanded={showHelp}
+          aria-label="Справка по своим стилям"
+          style={{ ...smallButton, padding: '1px 6px', fontSize: 11 }}
+        >
+          ?
+        </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-            <input type="checkbox" checked={asForm} onChange={(e) => setAsForm(e.target.checked)} />
-            Показать полями вместо кода
-          </label>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            fontSize: 12,
+            color: 'var(--theme-elevation-600)',
+            cursor: 'pointer',
+          }}
+          title="Показать полями вместо кода"
+        >
+          <input type="checkbox" checked={asForm} onChange={(e) => setAsForm(e.target.checked)} />
+          Полями
+        </label>
 
+        {css !== saved && (
           <button
             type="button"
             onClick={() => setValue(saved)}
-            disabled={css === saved}
             style={smallButton}
             title="Вернуть стиль к последнему сохранённому"
           >
-            Отменить правки
+            Отменить
           </button>
+        )}
 
+        {Boolean(css) && (
           <button
             type="button"
             onClick={() => setValue('')}
-            disabled={!css}
             style={smallButton}
             title="Стереть стиль - блок вернётся к тому, как выглядит по умолчанию"
           >
             Очистить
           </button>
-        </div>
+        )}
 
-        {/*
-          Схема блока - из чего он собран. Читается из кода компонентов по кнопке,
-          поэтому отвечает тому, что на странице действительно есть. Глубину
-          задаёт владелец: на нуле видно устройство самого блока, глубже -
-          начинку вложенных компонентов.
-        */}
-        <details style={{ fontSize: 12 }}>
-          <summary style={{ cursor: 'pointer', color: 'var(--theme-elevation-700)' }}>
-            Схема блока
-          </summary>
+        <button
+          type="button"
+          onClick={() => setShowParts((prev) => !prev)}
+          aria-expanded={showParts}
+          style={smallButton}
+          title="Схема именованных частей блока"
+        >
+          {showParts ? '▴ Схема' : '▸ Схема'}
+        </button>
+      </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+      {showHelp && (
+        <p style={{ margin: 0, fontSize: 11.5, color: 'var(--theme-elevation-600)' }}>
+          {field.admin?.description as string}
+        </p>
+      )}
+
+      {showParts && (
+        <div style={{ fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button type="button" onClick={() => void loadParts()} style={smallButton}>
               {partsState === 'идёт' ? 'Читаю…' : 'Показать схему'}
             </button>
@@ -523,11 +545,6 @@ const AppearanceField: TextFieldClientComponent = ({ field, path }) => {
           )}
 
           {parts.length > 0 && (
-            /*
-              Окно с кодом: номера строк, тёмный фон, подсветка под курсором -
-              так сразу видно, что строку можно взять. Нажатие копирует селектор
-              и показывает это на самой строке.
-            */
             <div
               style={{
                 marginTop: 6,
@@ -593,8 +610,10 @@ const AppearanceField: TextFieldClientComponent = ({ field, path }) => {
               ))}
             </div>
           )}
-        </details>
+        </div>
+      )}
 
+      <>
         {asForm ? (
           /*
             Вид как в средствах разработчика браузера: список строк
@@ -603,16 +622,7 @@ const AppearanceField: TextFieldClientComponent = ({ field, path }) => {
             этим видом пользуются каждый день, и он уже привычен.
           */
           <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
-              fontFamily: 'var(--font-mono, monospace)',
-              fontSize: 13,
-              border: '1px solid var(--theme-elevation-150)',
-              borderRadius: 4,
-              padding: 8,
-            }}
+            className={`whg-appearance__form${rows.length === 0 ? ' whg-appearance__form--empty' : ''}`}
           >
             {rows.map((row, index) => (
               <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -736,8 +746,8 @@ const AppearanceField: TextFieldClientComponent = ({ field, path }) => {
                 </div>
               ))}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 13 }} />
+            <div className="whg-appearance__add-row">
+              {rows.length > 0 && <span style={{ width: 13 }} />}
               <input
                 type="text"
                 list="appearance-props"
@@ -749,8 +759,8 @@ const AppearanceField: TextFieldClientComponent = ({ field, path }) => {
                     add(adding || (canAdd[0] ?? ''));
                   }
                 }}
-                placeholder="добавить свойство"
-                style={{ ...cellStyle, flex: 1 }}
+                placeholder="+ добавить свойство"
+                className="whg-appearance__add-input"
               />
             </div>
 

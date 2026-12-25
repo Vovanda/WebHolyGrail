@@ -13,6 +13,7 @@ import { SQLITE_BUSY_TIMEOUT_MS } from './lib/db/sqlite-options';
 
 import { adoptEnvToggles } from './lib/toggles/adopt';
 import { adoptSystemToggles } from './lib/toggles/system';
+import { adoptLegacyNavigation } from './lib/navigation/adopt';
 import { CaretReadyFeature } from './editor/caret-ready';
 import { SiteSettings } from './globals/SiteSettings';
 import { Users } from './collections/Users';
@@ -23,6 +24,8 @@ import { engineTasks } from './jobs/engine';
 import { previewPath, siteUrl } from './lib/preview';
 import { warmCatalog } from './lib/shop/catalog-shared';
 import { withAutoSlug } from './lib/slug';
+import { withInitCollapsed, withInitCollapsedGlobal } from './lib/admin/init-collapsed';
+import { withAdminPolish, withAdminPolishGlobal } from './lib/admin/admin-polish';
 import { withModule } from './lib/modules/collection';
 import { watchModules } from './lib/modules/enabled';
 import { engineEndpoints } from './endpoints/engine';
@@ -130,8 +133,13 @@ export default buildConfig({
       // Напоминание об уведомлении Роскомнадзора — висит, пока владелец не
       // отметит, что подал его. Убирается только галочкой в настройках.
       beforeDashboard: ['/admin/components/ComplianceNotice#ComplianceNotice'],
-      // Страница в панели предпросмотра идёт за прокруткой формы.
-      providers: ['/admin/components/PreviewScrollSync#PreviewScrollSync'],
+      // Страница в панели предпросмотра идёт за прокруткой формы,
+      // а оверлей Безье выравнивает ось ключей Property Inspector по группам.
+      providers: [
+        '/admin/components/PreviewScrollSync#PreviewScrollSync',
+        '/admin/components/PreviewPaneControls#PreviewPaneControls',
+        '/admin/components/InspectorSpineOverlay#InspectorSpineOverlay',
+      ],
       // Своё меню: порядок групп у пользователя, модули без ожидания сервера,
       // смена темы внизу, как на сайте (#182).
       Nav: '/admin/components/AdminNav#AdminNav',
@@ -158,8 +166,12 @@ export default buildConfig({
 
     Порядок разделов админки задаёт сам набор движка; своё дописывается следом.
   */
-  collections: [...engineCollections, ...site.collections].map(withAutoSlug).map(withModule),
-  globals: [SiteSettings, ...site.globals],
+  collections: [...engineCollections, ...site.collections]
+    .map(withAutoSlug)
+    .map(withModule)
+    .map(withInitCollapsed)
+    .map(withAdminPolish),
+  globals: [SiteSettings, ...site.globals].map(withInitCollapsedGlobal).map(withAdminPolishGlobal),
   /*
     Ручки движка приходят набором целиком, своё дописывается следом. Тот же
     порядок, что у коллекций: приехавшая обновлением ручка попадает в сборку
@@ -185,6 +197,15 @@ export default buildConfig({
     */
     const own = await adoptSystemToggles(payload).catch(() => 0);
     if (own > 0) payload.logger.info(`Заведено переключателей движка: ${own}`);
+
+    // Однократный перенос legacy mainNav/footerNav в Menus и слоты (без удаления колонок, R10).
+    const adoptedNav = await adoptLegacyNavigation(payload).catch(() => ({
+      migrated: false,
+      menusCreated: 0,
+    }));
+    if (adoptedNav.migrated) {
+      payload.logger.info(`Перенесено legacy-меню в коллекцию Menus: ${adoptedNav.menusCreated}`);
+    }
 
     // Снимок модулей - после заведения переключателей, чтобы первый же снимок
     // видел записи модулей.
@@ -275,7 +296,7 @@ export default buildConfig({
       коллекции свои, а слова под галкой одни и те же везде.
     */
     translations: {
-      ru: { general: { true: 'Да', false: 'Нет' } },
+      ru: { general: { true: 'Да', false: 'Нет', searchBy: 'Поиск ({{label}})...' } },
     },
   },
   // Payload типизирует sharp как SharpDependency, реальный экспорт типа `typeof sharp` —

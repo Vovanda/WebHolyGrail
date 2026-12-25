@@ -154,6 +154,12 @@ export function memoryPorts(state: MemoryState): ShopPorts {
         });
         return true;
       },
+      setSecret: async (id: Id, secretHash: string, linkToken: string | null) => {
+        const o = state.orders.get(String(id));
+        if (!o) return false;
+        state.orders.set(String(id), { ...o, secretHash, linkToken });
+        return true;
+      },
       newBefore: async (before) =>
         [...state.orders.values()]
           .filter((o) => o.status === 'new' && new Date(o.createdAt) < before)

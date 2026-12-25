@@ -21,7 +21,6 @@ export const VISIBILITY_FIELDS: Field[] = [
     name: 'visibility',
     type: 'group',
     label: 'Видимость',
-    admin: { description: 'Где показывать блок.' },
     fields: [
       {
         type: 'row',
