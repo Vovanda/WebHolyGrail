@@ -1267,6 +1267,39 @@
     backdrop-filter: blur(12px);
   }
 
+  /*
+    Симметричный отступ в шапке под плавающую кнопку контекстной панели:
+    когда кнопка закрытой панели видна слева от логотипа, логотип уступает ей
+    ровно столько же места, сколько справа отдано бургеру NavDrawer.
+    Когда панель открыта (кнопка скрыта) или отсутствует на странице, логотип
+    стоит на обычном месте.
+  */
+  [data-site-shell]:has([data-part='context-nav-toggle'][data-side='left'])
+    [data-slot='top']
+    .header-center {
+    padding-left: 4rem;
+  }
+
+  [data-site-shell]:has([data-part='context-nav-toggle'][data-side='right'])
+    [data-slot='top']
+    .header-center {
+    padding-right: 7rem;
+  }
+
+  @media (min-width: 768px) {
+    [data-site-shell]:has([data-part='context-nav-toggle'][data-side='left'])
+      [data-slot='top']
+      .header-center {
+      padding-left: 5rem;
+    }
+
+    [data-site-shell]:has([data-part='context-nav-toggle'][data-side='right'])
+      [data-slot='top']
+      .header-center {
+      padding-right: 8rem;
+    }
+  }
+
   .header-side {
     position: relative;
     z-index: 20;

@@ -164,14 +164,19 @@ export function Footer({
         <div
           aria-hidden="true"
           data-wing="left"
-          className="footer-side flex-1 min-w-0 overflow-hidden border-t border-border"
+          className="footer-side order-1 flex-1 min-w-0 overflow-hidden border-t border-border"
+        />
+        <div
+          aria-hidden="true"
+          data-wing="right"
+          className="footer-side order-3 flex-1 min-w-0 overflow-hidden border-t border-border"
         />
         <div
           className={[
             // mobile = 2 cols (wordmark занимает full-width через col-span-2 ниже);
             // sm+ = 2 cols (wordmark тоже full-width на узких sm-tablets);
             // md+ = равные 1/2/3 cols
-            'footer-center mx-auto w-full max-w-wide shrink-0 border-t border-border px-4 md:px-6 py-10 md:py-14 grid gap-6 md:gap-12 grid-cols-2',
+            'footer-center order-2 mx-auto w-full max-w-wide shrink-0 border-t border-border px-4 md:px-6 py-10 md:py-14 grid gap-6 md:gap-12 grid-cols-2',
             gridColsClass,
           ].join(' ')}
         >
@@ -257,11 +262,6 @@ export function Footer({
             </nav>
           )}
         </div>
-        <div
-          aria-hidden="true"
-          data-wing="right"
-          className="footer-side flex-1 min-w-0 overflow-hidden border-t border-border"
-        />
       </div>
 
       {/* Bottom bar — цельная полоса копирайта (z-19) над утопленной панелью */}

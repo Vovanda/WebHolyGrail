@@ -63,3 +63,43 @@ describe('отбор панелей по адресу', () => {
     expect(panelsOn(null, ['/video'])).toContain('только-видео');
   });
 });
+
+describe('порядок крыльев при SSR-стриминге', () => {
+  it('выводит оба крыла до центра в SiteLayout, Header и Footer, чтобы контент не прижимался вправо', () => {
+    const html = renderToStaticMarkup(
+      <SiteLayout config={layoutWith()} settings={settings} pathname="/">
+        <main>содержимое</main>
+      </SiteLayout>,
+    );
+
+    const centerLeft = html.indexOf('data-wing="left" class="center-side');
+    const centerRight = html.indexOf('data-wing="right" class="center-side');
+    const centerSlot = html.indexOf('data-slot="center"');
+    expect(centerLeft).toBeGreaterThan(-1);
+    expect(centerRight).toBeGreaterThan(centerLeft);
+    expect(centerSlot).toBeGreaterThan(centerRight);
+    expect(html).toContain('center-side order-1');
+    expect(html).toContain('center-side order-3');
+    expect(html).toContain('data-slot="center" class="order-2');
+
+    const headerLeft = html.indexOf('data-wing="left" class="header-side');
+    const headerRight = html.indexOf('data-wing="right" class="header-side');
+    const headerCenter = html.indexOf('class="header-center');
+    expect(headerLeft).toBeGreaterThan(-1);
+    expect(headerRight).toBeGreaterThan(headerLeft);
+    expect(headerCenter).toBeGreaterThan(headerRight);
+    expect(html).toContain('header-side order-1');
+    expect(html).toContain('header-side order-3');
+    expect(html).toContain('header-center order-2');
+
+    const footerLeft = html.indexOf('data-wing="left" class="footer-side');
+    const footerRight = html.indexOf('data-wing="right" class="footer-side');
+    const footerCenter = html.indexOf('class="footer-center');
+    expect(footerLeft).toBeGreaterThan(-1);
+    expect(footerRight).toBeGreaterThan(footerLeft);
+    expect(footerCenter).toBeGreaterThan(footerRight);
+    expect(html).toContain('footer-side order-1');
+    expect(html).toContain('footer-side order-3');
+    expect(html).toContain('footer-center order-2');
+  });
+});

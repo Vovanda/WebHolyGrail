@@ -96,12 +96,23 @@ export function SiteLayout({
       {isClassicSite ? (
         <div data-slot-row="center" className="relative flex flex-1 w-full">
           <RowSlitGlow outerColor="var(--color-page-bg)" innerColor="var(--color-bg)" />
+          {/*
+            Оба пустых крыла выводятся в HTML ДО [data-slot="center"] и расставляются
+            через CSS `order`: при SSR-стриминге длинной страницы правое крыло иначе
+            приходит в самом конце потока, и до его прихода левое `flex-1` прижимает
+            весь контент к правому краю экрана.
+          */}
           <div
             aria-hidden="true"
             data-wing="left"
-            className="center-side flex-1 min-w-0 overflow-hidden"
+            className="center-side order-1 flex-1 min-w-0 overflow-hidden"
           />
-          <div data-slot="center" className={centerContentClass}>
+          <div
+            aria-hidden="true"
+            data-wing="right"
+            className="center-side order-3 flex-1 min-w-0 overflow-hidden"
+          />
+          <div data-slot="center" className={`order-2 ${centerContentClass}`}>
             {grouped.center.length > 0
               ? grouped.center.map((panel) => (
                   <PanelHost
@@ -113,11 +124,6 @@ export function SiteLayout({
                 ))
               : children}
           </div>
-          <div
-            aria-hidden="true"
-            data-wing="right"
-            className="center-side flex-1 min-w-0 overflow-hidden"
-          />
         </div>
       ) : (
         <div data-slot="center" className={centerContentClass}>
@@ -148,12 +154,16 @@ export function SiteLayout({
       {grouped.right.map((panel) => (
         <PanelHost key={panel.id} panel={panel} settings={settings} />
       ))}
-      {settings.navigation?.contextPanel?.visible ? (
-        <ContextNavPanel
-          panel={settings.navigation.contextPanel}
-          activeHref={pathname ?? undefined}
-        />
-      ) : null}
+      {/*
+        Всегда держим ContextNavPanel смонтированным: RootLayout в App Router не
+        перерендеривается при клиентских переходах по <Link>, поэтому панель сама
+        отслеживает usePathname() и обновляется даже если на стартовом маршруте
+        (например /shop) она была скрыта.
+      */}
+      <ContextNavPanel
+        panel={settings.navigation?.contextPanel ?? null}
+        activeHref={pathname ?? undefined}
+      />
 
       {/*
         Лента картинок на весь экран. Стоит здесь одна на весь сайт: блоки в неё

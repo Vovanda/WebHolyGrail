@@ -74,10 +74,15 @@ export function Header({
       <span
         aria-hidden="true"
         data-wing="left"
-        className="header-side flex-1 min-w-0 overflow-hidden border-b border-border"
+        className="header-side order-1 flex-1 min-w-0 overflow-hidden border-b border-border"
+      />
+      <span
+        aria-hidden="true"
+        data-wing="right"
+        className="header-side order-3 flex-1 min-w-0 overflow-hidden border-b border-border"
       />
 
-      <div className="header-center mx-auto flex h-[var(--header-height)] w-full max-w-wide shrink-0 items-center gap-3 border-b border-border pl-4 pr-16 md:gap-4 md:pl-6 md:pr-20">
+      <div className="header-center order-2 mx-auto flex h-[var(--header-height)] w-full max-w-wide shrink-0 items-center gap-3 border-b border-border pl-4 pr-16 md:gap-4 md:pl-6 md:pr-20">
         {/* Wordmark — inline SVG mark + siteName */}
         <Link
           href="/"
@@ -132,12 +137,6 @@ export function Header({
           )}
         </div>
       </div>
-
-      <span
-        aria-hidden="true"
-        data-wing="right"
-        className="header-side flex-1 min-w-0 overflow-hidden border-b border-border"
-      />
     </header>
   );
 }

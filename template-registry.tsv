@@ -197,6 +197,7 @@ mirror	src/client/src/app/(site)/shop/layout.tsx
 mirror	src/client/src/app/(site)/shop/page.tsx
 mirror	src/client/src/app/api/health/route.ts
 mirror	src/client/src/app/internal/geo/route.ts
+mirror	src/client/src/app/internal/navigation/slots/route.ts
 mirror	src/client/src/app/internal/preview/draft/route.ts
 mirror	src/client/src/app/internal/shop/[...path]/route.ts
 mirror	src/client/src/app/internal/video/key/[id]/route.ts
@@ -483,6 +484,8 @@ overlay	src/client/src/lib/carousel.ts
 overlay	src/client/src/lib/catalog-path.ts
 overlay	src/client/src/lib/cms-url.test.ts
 overlay	src/client/src/lib/cms-url.ts
+overlay	src/client/src/lib/context-nav.test.ts
+overlay	src/client/src/lib/context-nav.ts
 overlay	src/client/src/lib/contrast.test.ts
 overlay	src/client/src/lib/contrast.ts
 overlay	src/client/src/lib/cookie-consent.test.ts

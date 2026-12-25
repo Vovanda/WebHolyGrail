@@ -58,7 +58,20 @@ describe('ContextNavPanel', () => {
       return;
     }
     expect(html).toContain('data-part="context-nav-toggle"');
+    expect(html).toContain(`data-side="${panel.side}"`);
     expect(html).toContain(`aria-label="${panel.title}"`);
+    expect(html).not.toContain('top-[calc(var(--header-height');
     if (expectedClassPart) expect(html).toContain(expectedClassPart);
+  });
+
+  it('скрыт при null-панели и на специализированных маршрутах (/shop)', () => {
+    expect(renderToStaticMarkup(<ContextNavPanel panel={null} activeHref="/" />)).toBe('');
+    const homePanel: ResolvedContextPanel = {
+      visible: true,
+      title: 'На этой странице',
+      side: 'left',
+      items: sampleItems,
+    };
+    expect(renderToStaticMarkup(<ContextNavPanel panel={homePanel} activeHref="/shop" />)).toBe('');
   });
 });
