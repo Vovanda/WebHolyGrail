@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
   // BlockNode.data (index signature). Тех-долг. Временно ignore чтобы пройти
   // prod-build.
   typescript: { ignoreBuildErrors: true },
+  // Отключаем devtoolSegmentExplorer в Next 15.5 dev: он инжектит лишние узлы
+  // SegmentViewNode на клиенте и даёт ложные hydration mismatch в админке Payload.
+  experimental: {
+    devtoolSegmentExplorer: false,
+  },
   // We do not need eslint in cms build step — separate `pnpm lint` task.
   eslint: { ignoreDuringBuilds: true },
 };

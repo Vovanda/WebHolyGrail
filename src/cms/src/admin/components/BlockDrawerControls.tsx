@@ -146,7 +146,29 @@ export function BlockDrawerControls({ children }: { readonly children?: ReactNod
       writeUsage(recordBlockUsage(readUsage(), label));
     };
 
-    const observer = new MutationObserver(schedule);
+    const observer = new MutationObserver((records) => {
+      const relevant = records.some((r) => {
+        if (
+          r.target instanceof Element &&
+          (r.target.closest('.blocks-drawer, .payload__modal-container') !== null ||
+            r.target.classList.contains('payload__modal-container'))
+        ) {
+          return true;
+        }
+        for (const node of r.addedNodes) {
+          if (
+            node instanceof Element &&
+            (node.classList.contains('blocks-drawer') ||
+              node.classList.contains('payload__modal-container') ||
+              node.querySelector('.blocks-drawer__blocks-wrapper') !== null)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      });
+      if (relevant) schedule();
+    });
     observer.observe(document.body, { childList: true, subtree: true });
     document.addEventListener('click', onClickCapture, true);
     enhance();

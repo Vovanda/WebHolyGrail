@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { formatMoney, type Money, toMoney, unitsToMicros } from 'contracts';
 
+import { fetchJsonDedup } from './admin-fetch-dedup';
 import {
   buildInvoiceActionItems,
   buildOrderActionItems,
@@ -77,10 +78,13 @@ export function ShopActionsField() {
 
   const loadState = useCallback(() => {
     if (!id || (collectionSlug !== 'orders' && collectionSlug !== 'invoices')) return;
-    void fetch(base, { credentials: 'include', cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((s: State | null) => setState(s))
-      .catch(() => undefined);
+    void fetchJsonDedup<State>(base, () =>
+      fetch(base, { credentials: 'include', cache: 'no-store' }).then((r) =>
+        r.ok ? (r.json() as Promise<State>) : null,
+      ),
+    ).then((s) => {
+      if (s !== null) setState(s);
+    });
   }, [base, collectionSlug, id]);
 
   useEffect(() => {

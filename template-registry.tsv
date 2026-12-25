@@ -778,6 +778,8 @@ mirror	src/cms/scripts/seed-showcase-page.ts
 mirror	src/cms/scripts/write-snapshot.ts
 mirror	src/cms/src/admin/components/admin-density.test.ts
 mirror	src/cms/src/admin/components/admin-density.ts
+mirror	src/cms/src/admin/components/admin-fetch-dedup.test.ts
+mirror	src/cms/src/admin/components/admin-fetch-dedup.ts
 mirror	src/cms/src/admin/components/AdminDashboardCards.tsx
 mirror	src/cms/src/admin/components/AdminDashboardCardsClient.tsx
 mirror	src/cms/src/admin/components/AdminNav.tsx
@@ -989,6 +991,7 @@ mirror	src/cms/src/lib/access/from-admin.test.ts
 mirror	src/cms/src/lib/access/from-admin.ts
 mirror	src/cms/src/lib/admin-nav/arrange.test.ts
 mirror	src/cms/src/lib/admin-nav/arrange.ts
+mirror	src/cms/src/lib/admin/admin-perf-invariants.test.ts
 mirror	src/cms/src/lib/admin/admin-polish.test.ts
 mirror	src/cms/src/lib/admin/admin-polish.ts
 mirror	src/cms/src/lib/admin/init-collapsed.test.ts

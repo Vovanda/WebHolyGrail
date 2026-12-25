@@ -7,6 +7,7 @@ import {
   MIN_KEY_COL,
   buildSpineSvgPath,
   computeSpineLayout,
+  isRelevantSpineMutation,
   resolveKeyColCeiling,
 } from './inspector-spine';
 
@@ -135,5 +136,73 @@ describe('inspector-spine', () => {
     [900, MAX_KEY_COL],
   ])('resolveKeyColCeiling(%s) -> %i', (width, expected) => {
     expect(resolveKeyColCeiling(width)).toBe(expected);
+  });
+
+  it.each([
+    [
+      {
+        type: 'childList',
+        insideIgnoredSubtree: true,
+        isCollapsibleOrModal: false,
+        hasChildDelta: true,
+      },
+      false,
+    ],
+    [
+      {
+        type: 'attributes',
+        insideIgnoredSubtree: true,
+        isCollapsibleOrModal: true,
+        hasChildDelta: false,
+      },
+      false,
+    ],
+    [
+      {
+        type: 'attributes',
+        insideIgnoredSubtree: false,
+        isCollapsibleOrModal: false,
+        hasChildDelta: false,
+      },
+      false,
+    ],
+    [
+      {
+        type: 'attributes',
+        insideIgnoredSubtree: false,
+        isCollapsibleOrModal: true,
+        hasChildDelta: false,
+      },
+      true,
+    ],
+    [
+      {
+        type: 'childList',
+        insideIgnoredSubtree: false,
+        isCollapsibleOrModal: false,
+        hasChildDelta: true,
+      },
+      true,
+    ],
+    [
+      {
+        type: 'childList',
+        insideIgnoredSubtree: false,
+        isCollapsibleOrModal: false,
+        hasChildDelta: false,
+      },
+      false,
+    ],
+    [
+      {
+        type: 'characterData',
+        insideIgnoredSubtree: false,
+        isCollapsibleOrModal: false,
+        hasChildDelta: false,
+      },
+      false,
+    ],
+  ] as const)('isRelevantSpineMutation(%o) -> %s', (input, expected) => {
+    expect(isRelevantSpineMutation(input)).toBe(expected);
   });
 });

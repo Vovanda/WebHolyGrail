@@ -219,6 +219,25 @@ export function buildSpineSvgPath(groups: readonly SpineGroup[], offsetX = 0): s
   return commands.join(' ');
 }
 
+export interface SpineMutationCheck {
+  readonly type: 'attributes' | 'childList' | 'characterData';
+  readonly insideIgnoredSubtree: boolean;
+  readonly isCollapsibleOrModal: boolean;
+  readonly hasChildDelta: boolean;
+}
+
+/**
+ * Чистый фильтр мутаций DOM для `InspectorSpineOverlay`: отсеивает шум
+ * (таблицы, медиапикер, поповеры, Live Preview, собственные SVG) и пропускает
+ * только реальные изменения структуры формы и раскрытие секций/модалок.
+ */
+export function isRelevantSpineMutation(check: SpineMutationCheck): boolean {
+  if (check.insideIgnoredSubtree) return false;
+  if (check.type === 'attributes') return check.isCollapsibleOrModal;
+  if (check.type === 'childList') return check.hasChildDelta;
+  return false;
+}
+
 /** Полный расчёт группировки, ширин для каждой строки и SVG-кривой. */
 export function computeSpineLayout(
   rows: readonly SpineRowInput[],

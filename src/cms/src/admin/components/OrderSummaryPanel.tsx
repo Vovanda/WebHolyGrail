@@ -15,6 +15,7 @@ import {
   type OrderStatus,
 } from 'contracts';
 
+import { fetchJsonDedup, invalidateFetchDedup } from './admin-fetch-dedup';
 import { ShopActionDialog } from './ShopActionDialog';
 
 interface OrderInvoiceRow {
@@ -68,16 +69,22 @@ export function OrderSummaryPanel() {
   const adminURL = (path: `/${string}`) =>
     formatAdminURL({ adminRoute: config.routes.admin, path, includeBasePath: true });
 
-  const loadState = useCallback(() => {
-    if (!id || collectionSlug !== 'orders') return;
-    void fetch(base, { credentials: 'include', cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((s: OrderAdminState | null) => {
+  const loadState = useCallback(
+    (force = false) => {
+      if (!id || collectionSlug !== 'orders') return;
+      if (force) invalidateFetchDedup(base);
+      void fetchJsonDedup<OrderAdminState>(base, () =>
+        fetch(base, { credentials: 'include', cache: 'no-store' }).then((r) =>
+          r.ok ? (r.json() as Promise<OrderAdminState>) : null,
+        ),
+      ).then((s) => {
+        if (!s) return;
         setState(s);
-        if (s && typeof s.buyerUrl === 'string') setBuyerUrl(s.buyerUrl);
-      })
-      .catch(() => undefined);
-  }, [base, collectionSlug, id]);
+        if (typeof s.buyerUrl === 'string') setBuyerUrl(s.buyerUrl);
+      });
+    },
+    [base, collectionSlug, id],
+  );
 
   useEffect(() => {
     loadState();

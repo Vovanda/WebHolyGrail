@@ -102,7 +102,19 @@ export function PreviewPaneControls({ children }: { readonly children?: ReactNod
     };
 
     locate();
-    const observer = new MutationObserver(schedule);
+    const observer = new MutationObserver((records) => {
+      const relevant = records.some((r) => {
+        if (r.type === 'attributes') {
+          return (
+            r.target instanceof Element &&
+            (r.target.classList.contains('live-preview-window') ||
+              r.target.classList.contains('collection-edit__main-wrapper'))
+          );
+        }
+        return r.addedNodes.length > 0 || r.removedNodes.length > 0;
+      });
+      if (relevant) schedule();
+    });
     observer.observe(document.body, {
       childList: true,
       subtree: true,

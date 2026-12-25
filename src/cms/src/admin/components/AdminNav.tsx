@@ -76,7 +76,11 @@ export async function AdminNav(props: ServerProps & { req?: PayloadRequest }) {
   // заведено, получает штатное меню целиком, а не наше без его пунктов.
   if (Array.isArray(settingsMenu) && settingsMenu.length > 0) return <DefaultNav {...props} />;
 
-  const toggles = await readToggles(payload, { fresh: true });
+  const [toggles, navPreferences, order] = await Promise.all([
+    readToggles(payload, { fresh: true }),
+    readPreference<NavPreferences>(req, PREFERENCE_KEYS.NAV),
+    readPreference<string[]>(req, NAV_ORDER_PREFERENCE),
+  ]);
   const dormant = collections
     .map((collection) => collection.slug)
     .filter((slug) => {
@@ -105,11 +109,6 @@ export async function AdminNav(props: ServerProps & { req?: PayloadRequest }) {
     readable,
     i18n,
   );
-
-  const [navPreferences, order] = await Promise.all([
-    readPreference<NavPreferences>(req, PREFERENCE_KEYS.NAV),
-    readPreference<string[]>(req, NAV_ORDER_PREFERENCE),
-  ]);
 
   const modules = Object.fromEntries(
     MODULES.map((module) => [moduleToggleKey(module.key), isModuleEnabled(toggles, module.key)]),

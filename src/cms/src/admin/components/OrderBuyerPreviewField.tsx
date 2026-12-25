@@ -16,6 +16,8 @@ import {
   type ShopSettings,
 } from 'contracts';
 
+import { fetchJsonDedup } from './admin-fetch-dedup';
+
 interface OrderPreviewPayload {
   readonly buyerView?: BuyerOrderView;
   readonly payment?: {
@@ -46,10 +48,13 @@ export function OrderBuyerPreviewField() {
 
   const load = useCallback(() => {
     if (!id || collectionSlug !== 'orders') return;
-    void fetch(base, { credentials: 'include', cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((payload: OrderPreviewPayload | null) => setData(payload))
-      .catch(() => undefined);
+    void fetchJsonDedup<OrderPreviewPayload>(base, () =>
+      fetch(base, { credentials: 'include', cache: 'no-store' }).then((r) =>
+        r.ok ? (r.json() as Promise<OrderPreviewPayload>) : null,
+      ),
+    ).then((payload) => {
+      if (payload !== null) setData(payload);
+    });
   }, [base, collectionSlug, id]);
 
   useEffect(() => {
