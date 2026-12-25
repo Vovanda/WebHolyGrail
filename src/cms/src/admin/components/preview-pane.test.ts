@@ -5,11 +5,15 @@ import {
   DEFAULT_PREVIEW_WIDTH_PCT,
   MAX_PREVIEW_WIDTH_PCT,
   MIN_PREVIEW_WIDTH_PCT,
+  PREVIEW_MODAL_MAX_WIDTH,
   clampPreviewWidth,
   computeVisiblePaneHeight,
   computeWidthPctFromPointer,
+  isNarrowPreviewViewport,
   parsePreviewPaneState,
   serializePreviewPaneState,
+  shouldAutoCloseNarrowPreview,
+  shouldClosePreviewOnEscape,
   stepPreviewWidth,
 } from './preview-pane';
 
@@ -73,5 +77,39 @@ describe('preview-pane', () => {
     [Number.NaN, 100, 240, 240],
   ])('computeVisiblePaneHeight(%s, %s, %s) -> %s', (vh, top, minH, expected) => {
     expect(computeVisiblePaneHeight(vh, top, minH)).toBe(expected);
+  });
+
+  it.each([
+    [390, true],
+    [768, true],
+    [PREVIEW_MODAL_MAX_WIDTH, true],
+    [PREVIEW_MODAL_MAX_WIDTH + 1, false],
+    [1440, false],
+    [0, false],
+    [-100, false],
+    [Number.NaN, false],
+  ])('isNarrowPreviewViewport(%s) -> %s', (width, expected) => {
+    expect(isNarrowPreviewViewport(width)).toBe(expected);
+  });
+
+  it.each([
+    [390, true, false, true],
+    [768, true, false, true],
+    [390, true, true, false],
+    [390, false, false, false],
+    [1440, true, false, false],
+  ])('shouldAutoCloseNarrowPreview(%s, %s, %s) -> %s', (width, isPreviewing, handled, expected) => {
+    expect(shouldAutoCloseNarrowPreview(width, isPreviewing, handled)).toBe(expected);
+  });
+
+  it.each([
+    [{ key: 'Escape', viewportWidth: 390, isPreviewOpen: true, hasNestedOverlay: false }, true],
+    [{ key: 'Escape', viewportWidth: 1024, isPreviewOpen: true, hasNestedOverlay: false }, true],
+    [{ key: 'Escape', viewportWidth: 1440, isPreviewOpen: true, hasNestedOverlay: false }, false],
+    [{ key: 'Escape', viewportWidth: 390, isPreviewOpen: false, hasNestedOverlay: false }, false],
+    [{ key: 'Escape', viewportWidth: 390, isPreviewOpen: true, hasNestedOverlay: true }, false],
+    [{ key: 'Enter', viewportWidth: 390, isPreviewOpen: true, hasNestedOverlay: false }, false],
+  ])('shouldClosePreviewOnEscape(%o) -> %s', (opts, expected) => {
+    expect(shouldClosePreviewOnEscape(opts)).toBe(expected);
   });
 });

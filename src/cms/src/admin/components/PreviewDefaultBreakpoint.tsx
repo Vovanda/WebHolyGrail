@@ -8,22 +8,48 @@ import {
   computePreviewDeviceVars,
   defaultZoomForBreakpoint,
 } from './preview-breakpoint';
+import { PREVIEW_CLOSE_EVENT, shouldAutoCloseNarrowPreview } from './preview-pane';
 
 const ACTIVE_WINDOW_SELECTOR = '.live-preview-window--is-live-previewing';
 
 /**
  * Ставит телефон (100%) по умолчанию при открытии Live Preview, 50% при переходе
- * на монитор и синхронизирует CSS-переменные реального масштабирования устройства.
+ * на монитор, синхронизирует CSS-переменные устройства и на узких экранах
+ * (`<= 1024px`) закрывает авто-восстановленный предпросмотр при первом заходе,
+ * чтобы форма не оказалась накрыта модалкой без клика пользователя.
  *
  * @remarks
  * Работает через публичный `useLivePreviewContext()`. Ручную смену масштаба
  * не перебивает: зум сбрасывается только в момент переключения брейкпоинта.
  */
 export function PreviewDefaultBreakpoint() {
-  const { breakpoint, isLivePreviewing, setBreakpoint, setZoom, size, zoom } =
+  const { breakpoint, isLivePreviewing, setBreakpoint, setIsLivePreviewing, setZoom, size, zoom } =
     useLivePreviewContext();
   const initializedRef = useRef(false);
+  const narrowInitHandledRef = useRef(false);
   const prevBreakpointRef = useRef<string | undefined>(undefined);
+
+  // На узком экране при открытии документа не накрываем форму сохранённым с ПК предпросмотром.
+  useEffect(() => {
+    if (narrowInitHandledRef.current) return;
+    if (shouldAutoCloseNarrowPreview(window.innerWidth, isLivePreviewing, false)) {
+      narrowInitHandledRef.current = true;
+      setIsLivePreviewing(false);
+      return;
+    }
+    narrowInitHandledRef.current = true;
+  }, [isLivePreviewing, setIsLivePreviewing]);
+
+  // Слушаем запрос на закрытие от кнопки «Закрыть» и Esc в модальном режиме превью.
+  useEffect(() => {
+    const onClose = () => {
+      setIsLivePreviewing(false);
+    };
+    window.addEventListener(PREVIEW_CLOSE_EVENT, onClose);
+    return () => {
+      window.removeEventListener(PREVIEW_CLOSE_EVENT, onClose);
+    };
+  }, [setIsLivePreviewing]);
 
   useEffect(() => {
     if (!isLivePreviewing) {

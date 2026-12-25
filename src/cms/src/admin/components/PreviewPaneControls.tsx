@@ -7,11 +7,14 @@ import {
   DEFAULT_PREVIEW_WIDTH_PCT,
   MAX_PREVIEW_WIDTH_PCT,
   MIN_PREVIEW_WIDTH_PCT,
+  PREVIEW_CLOSE_EVENT,
   PREVIEW_PANE_STORAGE_KEY,
   computeVisiblePaneHeight,
   computeWidthPctFromPointer,
+  isNarrowPreviewViewport,
   parsePreviewPaneState,
   serializePreviewPaneState,
+  shouldClosePreviewOnEscape,
   stepPreviewWidth,
   type PreviewPaneState,
 } from './preview-pane';
@@ -19,6 +22,20 @@ import {
 const WRAPPER_SELECTOR = '.collection-edit__main-wrapper';
 const ACTIVE_WINDOW_SELECTOR = '.live-preview-window--is-live-previewing';
 const TOOLBAR_CONTROLS_SELECTOR = '.live-preview-toolbar .live-preview-toolbar-controls';
+const TOGGLER_SELECTOR = '#live-preview-toggler';
+const NESTED_OVERLAY_SELECTOR =
+  '.popup__content, .payload__modal-item, .drawer--isOpen, .whg-modal-backdrop:not([hidden])';
+
+function requestCloseLivePreview(): void {
+  window.dispatchEvent(new CustomEvent(PREVIEW_CLOSE_EVENT));
+  window.setTimeout(() => {
+    const stillOpen = document.querySelector(ACTIVE_WINDOW_SELECTOR);
+    if (stillOpen) {
+      document.querySelector<HTMLButtonElement>(TOGGLER_SELECTOR)?.click();
+    }
+    document.querySelector<HTMLButtonElement>(TOGGLER_SELECTOR)?.focus?.();
+  }, 0);
+}
 
 function readStoredState(): PreviewPaneState {
   try {
@@ -236,9 +253,20 @@ export function PreviewPaneControls({ children }: { readonly children?: ReactNod
     btn.addEventListener('click', onClick);
     toolbarControls.appendChild(btn);
 
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'whg-preview-close-btn';
+    closeBtn.textContent = 'Закрыть';
+    closeBtn.setAttribute('aria-label', 'Закрыть предпросмотр');
+    closeBtn.title = 'Закрыть предпросмотр (Esc)';
+    closeBtn.addEventListener('click', requestCloseLivePreview);
+    toolbarControls.appendChild(closeBtn);
+
     return () => {
       btn.removeEventListener('click', onClick);
       btn.remove();
+      closeBtn.removeEventListener('click', requestCloseLivePreview);
+      closeBtn.remove();
     };
   }, [toolbarControls]);
 
@@ -287,6 +315,49 @@ export function PreviewPaneControls({ children }: { readonly children?: ReactNod
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
       previewWin.style.removeProperty('--whg-preview-height');
+    };
+  }, [wrapper]);
+
+  // В модальном режиме (<= 1024px) закрываем предпросмотр по Esc и блокируем скролл фона.
+  useEffect(() => {
+    if (!wrapper) return;
+
+    const syncBodyLock = () => {
+      if (isNarrowPreviewViewport(window.innerWidth)) {
+        document.body.dataset['whgPreviewModalLock'] = 'true';
+        document.body.style.overflow = 'hidden';
+      } else if (document.body.dataset['whgPreviewModalLock']) {
+        delete document.body.dataset['whgPreviewModalLock'];
+        document.body.style.overflow = '';
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        !shouldClosePreviewOnEscape({
+          key: event.key,
+          viewportWidth: window.innerWidth,
+          isPreviewOpen: Boolean(wrapper.querySelector(`:scope > ${ACTIVE_WINDOW_SELECTOR}`)),
+          hasNestedOverlay: Boolean(document.querySelector(NESTED_OVERLAY_SELECTOR)),
+        })
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      requestCloseLivePreview();
+    };
+
+    syncBodyLock();
+    window.addEventListener('resize', syncBodyLock, { passive: true });
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('resize', syncBodyLock);
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (document.body.dataset['whgPreviewModalLock']) {
+        delete document.body.dataset['whgPreviewModalLock'];
+        document.body.style.overflow = '';
+      }
     };
   }, [wrapper]);
 
