@@ -153,8 +153,8 @@ export default async function CatchallPage({ params }: { params: Promise<Params>
           </p>
         </section>
       ) : (
-        page.blocks.map((block) => (
-          <div key={block.id}>
+        page.blocks.map((block, index) => (
+          <div key={block.id} data-block-index={index} data-block-id={block.id}>
             {renderBlockNode(
               {
                 blockType: block.blockType,
