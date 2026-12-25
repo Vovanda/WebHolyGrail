@@ -49,6 +49,31 @@ export interface NavNode {
 /** Имена глобальных слотов навигации. */
 export type NavigationSlotName = 'header' | 'drawer' | 'footer';
 
+/** Сторона расположения контекстной боковой панели. */
+export type ContextPanelSide = 'left' | 'right';
+
+/** Режим контекстной панели на странице статьи блога. */
+export type ArticleContextMode = 'auto' | 'headings' | 'thread' | 'off';
+
+/** Режим контекстной панели на странице серии или обычной странице. */
+export type SimpleContextMode = 'auto' | 'off';
+
+/** Настройки контекстной панели по типам страниц в `SiteSettings.navigationSlots`. */
+export interface SiteContextPanelSettings {
+  readonly side?: ContextPanelSide | null | undefined;
+  readonly articles?: ArticleContextMode | null | undefined;
+  readonly threads?: SimpleContextMode | null | undefined;
+  readonly pages?: SimpleContextMode | null | undefined;
+}
+
+/** Вычисленная контекстная боковая панель (`SideTreePanel`) для текущего маршрута. */
+export interface ResolvedContextPanel {
+  readonly visible: boolean;
+  readonly title: string;
+  readonly side: ContextPanelSide;
+  readonly items: readonly NavNode[];
+}
+
 /** Режим переопределения слота на конкретной странице. */
 export type PageSlotMode = 'inherit' | 'custom' | 'hide';
 
@@ -63,6 +88,7 @@ export interface ResolvedSiteNavigation {
   readonly header: ResolvedSlot;
   readonly drawer: ResolvedSlot;
   readonly footer: ResolvedSlot;
+  readonly contextPanel?: ResolvedContextPanel | undefined;
 }
 
 /** Одна каноническая запись для `sitemap.xml`. */
@@ -130,6 +156,8 @@ export interface SiteNavigationSettings {
   readonly headerMenu?: MenuDoc | string | number | null | undefined;
   readonly drawerMenu?: MenuDoc | string | number | null | undefined;
   readonly footerMenu?: MenuDoc | string | number | null | undefined;
+  readonly sidebarMenu?: MenuDoc | string | number | null | undefined;
+  readonly contextPanel?: SiteContextPanelSettings | null | undefined;
 }
 
 /** Переопределение слотов меню на уровне страницы (`Page.navigation`). */
@@ -140,6 +168,8 @@ export interface PageNavigationOverrides {
   readonly drawerMenu?: MenuDoc | string | number | null | undefined;
   readonly footerMode?: PageSlotMode | null | undefined;
   readonly footerMenu?: MenuDoc | string | number | null | undefined;
+  readonly sidebarMode?: PageSlotMode | null | undefined;
+  readonly sidebarMenu?: MenuDoc | string | number | null | undefined;
 }
 
 /**
@@ -188,26 +218,39 @@ function normalizePath(raw: string): string {
   return trimmed.replace(/\/+$/, '') || '/';
 }
 
-/** Конвертирует legacy `NavItem[]` (`mainNav` / `footerNav`) в единые узлы `NavNode[]`. */
+/**
+ * Конвертирует legacy `NavItem[]` (`mainNav` / `footerNav`) в единые узлы `NavNode[]`.
+ * Отбрасывает пустые подписи, пустые и небезопасные адреса (`isSafeNavHref`).
+ */
 export function legacyNavToNodes(items: readonly NavItem[]): NavNode[] {
-  return items.map((item, idx) => {
-    const children =
-      item.children && item.children.length > 0
-        ? item.children.map((child, childIdx) => ({
-            id: `legacy-${idx}-${childIdx}-${child.href}`,
-            label: child.label,
-            href: child.href,
-            ...(child.external ? { external: true } : {}),
-          }))
-        : undefined;
-    return {
-      id: `legacy-${idx}-${item.href}`,
-      label: item.label,
-      href: item.href,
+  const out: NavNode[] = [];
+  items.forEach((item, idx) => {
+    const label = item?.label?.trim() ?? '';
+    const href = item?.href?.trim() ?? '';
+    if (!label || !href || !isSafeNavHref(href)) return;
+
+    const children: NavNode[] = [];
+    (item.children ?? []).forEach((child, childIdx) => {
+      const cLabel = child?.label?.trim() ?? '';
+      const cHref = child?.href?.trim() ?? '';
+      if (!cLabel || !cHref || !isSafeNavHref(cHref)) return;
+      children.push({
+        id: `legacy-${idx}-${childIdx}-${cHref}`,
+        label: cLabel,
+        href: cHref,
+        ...(child.external ? { external: true } : {}),
+      });
+    });
+
+    out.push({
+      id: `legacy-${idx}-${href}`,
+      label,
+      href,
       ...(item.external ? { external: true } : {}),
-      ...(children ? { children } : {}),
-    };
+      ...(children.length > 0 ? { children } : {}),
+    });
   });
+  return out;
 }
 
 /**
@@ -410,4 +453,200 @@ export function pageSlugFromPath(pathname: string | null | undefined): string | 
   }
 
   return normalized.slice(1) || 'home';
+}
+
+const CYRILLIC_TO_LATIN: Readonly<Record<string, string>> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ё: 'yo',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'h',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'shch',
+  ъ: '',
+  ы: 'y',
+  ь: '',
+  э: 'e',
+  ю: 'yu',
+  я: 'ya',
+};
+
+/**
+ * Превращает текст заголовка (включая кириллицу) в безопасный URL-якорь.
+ */
+export function slugifyHeading(text: string): string {
+  const lower = text.trim().toLowerCase();
+  if (!lower) return 'section';
+
+  let transliterated = '';
+  for (const char of lower) {
+    transliterated += Object.prototype.hasOwnProperty.call(CYRILLIC_TO_LATIN, char)
+      ? CYRILLIC_TO_LATIN[char]
+      : char;
+  }
+
+  const slug = transliterated.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+  return slug || 'section';
+}
+
+/**
+ * Создаёт генератор уникальных id для заголовков в пределах одного документа.
+ *
+ * @remarks
+ * Один и тот же алгоритм используется в CMS (`extractLexicalHeadings`) и при
+ * рендере (`LexicalRenderer`), чтобы ссылки оглавления всегда совпадали с `id`.
+ */
+export function createHeadingIdResolver(): (text: string) => string {
+  const counts = new Map<string, number>();
+  return (text: string) => {
+    const base = slugifyHeading(text);
+    const seen = (counts.get(base) ?? 0) + 1;
+    counts.set(base, seen);
+    return seen === 1 ? base : `${base}-${seen}`;
+  };
+}
+
+interface LexicalLikeNode {
+  readonly type?: string;
+  readonly tag?: string;
+  readonly text?: string;
+  readonly children?: ReadonlyArray<LexicalLikeNode>;
+}
+
+function collectPlainText(node: LexicalLikeNode | undefined): string {
+  if (!node) return '';
+  if (typeof node.text === 'string') return node.text;
+  if (!Array.isArray(node.children)) return '';
+  return node.children.map(collectPlainText).join('');
+}
+
+/**
+ * Извлекает оглавление (`h2` / `h3`) из Lexical AST в виде дерева `NavNode[]`.
+ */
+export function extractLexicalHeadings(value: unknown): NavNode[] {
+  const root = (value as { root?: LexicalLikeNode } | null | undefined)?.root;
+  const children = root?.children;
+  if (!Array.isArray(children) || children.length === 0) return [];
+
+  const resolveId = createHeadingIdResolver();
+  const out: Array<{
+    id: string;
+    label: string;
+    href: string;
+    sitemap: NavSitemapMeta;
+    children?: NavNode[];
+  }> = [];
+  let lastH2: {
+    id: string;
+    label: string;
+    href: string;
+    sitemap: NavSitemapMeta;
+    children?: NavNode[];
+  } | null = null;
+
+  for (const node of children) {
+    if (node?.type !== 'heading') continue;
+    const tag = (node.tag ?? 'h2').toLowerCase();
+    if (tag !== 'h2' && tag !== 'h3') continue;
+
+    const label = collectPlainText(node).replace(/\s+/g, ' ').trim();
+    if (!label) continue;
+
+    const anchor = resolveId(label);
+    const item: {
+      id: string;
+      label: string;
+      href: string;
+      sitemap: NavSitemapMeta;
+      children?: NavNode[];
+    } = {
+      id: `heading:${anchor}`,
+      label,
+      href: `#${anchor}`,
+      sitemap: { include: false },
+    };
+
+    if (tag === 'h2') {
+      out.push(item);
+      lastH2 = item;
+    } else if (lastH2) {
+      if (!lastH2.children) lastH2.children = [];
+      lastH2.children.push(item);
+    } else {
+      out.push(item);
+    }
+  }
+
+  return out;
+}
+
+const VALID_SECTION_ANCHOR_RE = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
+
+function pickString(block: Readonly<Record<string, unknown>>, keys: readonly string[]): string {
+  for (const key of keys) {
+    const val = block[key];
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed) return trimmed;
+    }
+  }
+  return '';
+}
+
+/**
+ * Извлекает якоря секций страницы (`anchor` или `blockName`) в `NavNode[]`.
+ *
+ * @remarks
+ * Повторяет контракт `blockAnchor()` на клиенте: пропускает `request-form` и
+ * принимает только валидные латинские идентификаторы.
+ */
+export function extractPageSectionHeadings(
+  blocks: readonly Record<string, unknown>[] | null | undefined,
+): NavNode[] {
+  if (!Array.isArray(blocks) || blocks.length === 0) return [];
+
+  const seen = new Set<string>();
+  const out: NavNode[] = [];
+
+  for (const block of blocks) {
+    if (!block || typeof block !== 'object') continue;
+    if (block['blockType'] === 'request-form') continue;
+
+    const rawAnchor = block['anchor'] ?? block['blockName'];
+    if (typeof rawAnchor !== 'string') continue;
+    const anchor = rawAnchor.trim();
+    if (!VALID_SECTION_ANCHOR_RE.test(anchor) || seen.has(anchor)) continue;
+    seen.add(anchor);
+
+    const label = pickString(block, ['heading', 'title', 'eyebrow']) || anchor;
+    out.push({
+      id: `section:${anchor}`,
+      label,
+      href: `#${anchor}`,
+      sitemap: { include: false },
+    });
+  }
+
+  return out;
 }

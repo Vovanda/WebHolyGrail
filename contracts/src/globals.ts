@@ -45,9 +45,17 @@ export interface SiteSettings {
   readonly paymentNote?: string | null;
   /** Магазин: реквизиты, сроки, анкета; как есть из CMS - читается через `shopSettings`. */
   readonly shop?: ShopSettingsInput | null;
-  /** Основная навигация в header. */
+  /**
+   * Основная навигация в header.
+   *
+   * @deprecated TODO(remove-legacy-main-footer-nav): удалить после обновления всех 5 сайтов на 0.8.0+ и Menus.
+   */
   readonly mainNav: readonly NavItem[];
-  /** Дополнительная навигация в footer (если отличается от main). */
+  /**
+   * Дополнительная навигация в footer (если отличается от main).
+   *
+   * @deprecated TODO(remove-legacy-main-footer-nav): удалить после обновления всех 5 сайтов на 0.8.0+ и Menus.
+   */
   readonly footerNav?: readonly NavItem[];
   /** Назначение меню из коллекции `Menus` по слотам (расширение поверх legacy mainNav/footerNav). */
   readonly navigationSlots?: SiteNavigationSettings | undefined;
@@ -233,6 +241,8 @@ export interface VideoDeniedSettings {
 
 /**
  * Меню сайта: пункты владельца плюс вход в каталог, когда магазин включён.
+ *
+ * @deprecated TODO(remove-legacy-main-footer-nav): удалить после обновления всех 5 сайтов на 0.8.0+ и Menus.
  *
  * @remarks
  * Пункт каталога появляется сам (docs/whg/43-shop.md, «На сайте»): владелец включил

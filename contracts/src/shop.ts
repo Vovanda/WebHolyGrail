@@ -146,6 +146,29 @@ export function canOrder(status: OrderStatus, action: OrderAction, actor: Actor)
   return true;
 }
 
+/**
+ * Можно ли отметить заказ выполненным (отгружен / передан в доставку / выдан доступ).
+ *
+ * @remarks
+ * Показывается и разрешается только после ручной отметки «Оплата получена» на
+ * основном счёте (либо для бесплатного заказа с итогом 0 ₽). Оплаченной брони
+ * недостаточно: сначала выставляется и оплачивается основной счёт.
+ */
+export function canCompleteOrder(
+  order: { readonly status: OrderStatus; readonly total: Micros },
+  invoices: readonly {
+    readonly kind: InvoiceKind;
+    readonly purpose: InvoicePurpose;
+    readonly status: InvoiceStatus;
+  }[],
+): boolean {
+  if (order.status !== 'accepted') return false;
+  if (order.total <= 0) return true;
+  return invoices.some(
+    (i) => i.kind === 'invoice' && i.purpose === 'payment' && i.status === 'paid',
+  );
+}
+
 /** Можно ли участнику сделать действие со счётом этого вида в этом состоянии. */
 export function canInvoice(
   status: InvoiceStatus,
@@ -559,7 +582,8 @@ export function extraLines(
     const title = String(l.title ?? '')
       .trim()
       .slice(0, 200);
-    if (!Number.isSafeInteger(price) || price < 0 || !title) return { ok: false, error: 'invalid' };
+    if (!Number.isSafeInteger(price) || price <= 0 || !title)
+      return { ok: false, error: 'invalid' };
     if (l.kind === 'charge') {
       lines.push({
         ...l,
@@ -572,7 +596,6 @@ export function extraLines(
       });
       continue;
     }
-    if (price === 0) return { ok: false, error: 'invalid' };
     if (l.appliesTo !== null) {
       if (!base.some((b) => b.offer === l.appliesTo)) return { ok: false, error: 'invalid' };
       lineDiscount.set(l.appliesTo, (lineDiscount.get(l.appliesTo) ?? 0) + price);
@@ -634,8 +657,9 @@ export interface ShopSettings {
     readonly bik: string;
     readonly corrAccount: string;
   };
-  readonly sbp: { readonly phone: string; readonly bank: string };
+  readonly sbp: { readonly phone: string; readonly bank: string; readonly recipient: string };
   readonly card: string;
+  readonly cardRecipient: string;
   /** Сколько часов непринятый заказ ждёт менеджера, потом отменяется. */
   readonly orderHoldHours: number;
   /** Срок оплаты нового счёта по умолчанию, в днях; 0 - без срока. */
@@ -690,8 +714,13 @@ export function shopSettings(raw: ShopSettingsInput | null | undefined): ShopSet
       bik: text(payee['bik'], 9),
       corrAccount: text(payee['corrAccount'], 20),
     },
-    sbp: { phone: text(sbp['phone'], 32), bank: text(sbp['bank']) },
+    sbp: {
+      phone: text(sbp['phone'], 32),
+      bank: text(sbp['bank']),
+      recipient: text(sbp['recipient'], 80),
+    },
     card: text(r['card'], 32),
+    cardRecipient: text(r['cardRecipient'], 80),
     orderHoldHours: whole(r['orderHoldHours'], 1, 720, STALE_ORDER_HOURS),
     invoiceDueDays: whole(r['invoiceDueDays'], 0, 90, DEFAULT_INVOICE_DUE_DAYS),
     checkout: {

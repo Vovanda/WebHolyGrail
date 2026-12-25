@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type Actor,
+  canCompleteOrder,
   canInvoice,
   canOrder,
   removeOrderLine,
+  shopSettings,
   boughtTogether,
   buildOrder,
   catalogItemOf,
@@ -459,6 +461,45 @@ describe('добавленные строки счёта и скидки', () =>
       ok: false,
       error: 'invalid',
     });
+    expect(extraLines(base, [ext({ kind: 'charge', price: 0 })], catalog)).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(extraLines(base, [ext({ kind: 'charge', price: -10 })], catalog)).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+  });
+
+  it.each([
+    ['new', 1000, [], false],
+    ['accepted', 1000, [], false],
+    ['accepted', 1000, [{ kind: 'invoice', purpose: 'payment', status: 'draft' }], false],
+    ['accepted', 1000, [{ kind: 'invoice', purpose: 'payment', status: 'issued' }], false],
+    ['accepted', 1000, [{ kind: 'invoice', purpose: 'payment', status: 'reported' }], false],
+    ['accepted', 1000, [{ kind: 'invoice', purpose: 'deposit', status: 'paid' }], false],
+    ['accepted', 1000, [{ kind: 'invoice', purpose: 'payment', status: 'paid' }], true],
+    ['accepted', 0, [], true],
+    ['done', 1000, [{ kind: 'invoice', purpose: 'payment', status: 'paid' }], false],
+    ['cancelled', 0, [], false],
+  ] as const)(
+    'canCompleteOrder(%s, total=%s, invoices=%j) -> %s',
+    (status, total, invs, expected) => {
+      expect(canCompleteOrder({ status, total }, invs)).toBe(expected);
+    },
+  );
+  it('shopSettings разбирает получателя СБП и карты', () => {
+    const parsed = shopSettings({
+      sbp: { phone: '+7 999 000-00-00', bank: 'Т-Банк', recipient: '  Иван И.  ' },
+      card: '2200 0000 0000 0000',
+      cardRecipient: '  Мария П. ',
+    });
+    expect(parsed.sbp).toEqual({
+      phone: '+7 999 000-00-00',
+      bank: 'Т-Банк',
+      recipient: 'Иван И.',
+    });
+    expect(parsed.cardRecipient).toBe('Мария П.');
   });
 });
 

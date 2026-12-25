@@ -19,11 +19,19 @@ export type {
 } from './media';
 export { MEDIA_RENDITIONS, fileKindOf, frameAspectOf } from './media';
 export {
+  PREVIEW_SCROLL_DEBOUNCE_MS,
+  PREVIEW_SCROLL_DURATION_MAX_MS,
+  PREVIEW_SCROLL_DURATION_MIN_MS,
+  PREVIEW_SCROLL_ECHO_MS,
   PREVIEW_SCROLL_MESSAGE,
+  easeOutCubic,
+  interpolateScrollTop,
   previewScrollMessage,
   readPreviewScroll,
+  scrollDurationFor,
   scrollRatio,
   scrollTopFor,
+  shouldSyncScroll,
 } from './preview-scroll';
 export type { PreviewScrollMessage } from './preview-scroll';
 
@@ -70,6 +78,8 @@ export {
 } from './globals';
 
 export type {
+  ArticleContextMode,
+  ContextPanelSide,
   MenuCollectionSourceConfig,
   MenuDoc,
   MenuItemDoc,
@@ -78,8 +88,11 @@ export type {
   NavigationSlotName,
   PageNavigationOverrides,
   PageSlotMode,
+  ResolvedContextPanel,
   ResolvedSiteNavigation,
   ResolvedSlot,
+  SimpleContextMode,
+  SiteContextPanelSettings,
   SiteNavigationSettings,
   SitemapEntry,
 } from './navigation';
@@ -87,6 +100,9 @@ export {
   MAX_NAV_DEPTH,
   buildParentTree,
   collectSitemapEntries,
+  createHeadingIdResolver,
+  extractLexicalHeadings,
+  extractPageSectionHeadings,
   findActiveTrail,
   isIndexableSitemapHref,
   isSafeNavHref,
@@ -94,6 +110,7 @@ export {
   pageSlugFromPath,
   renderHrefTemplate,
   resolveNavSlot,
+  slugifyHeading,
 } from './navigation';
 
 export type { ThemeConfig, ThemeName } from './theme';
@@ -197,6 +214,7 @@ export {
   boughtTogether,
   buildOrder,
   buyerStep,
+  canCompleteOrder,
   canInvoice,
   canOrder,
   checkBuyer,

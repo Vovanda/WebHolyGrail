@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildParentTree,
   collectSitemapEntries,
+  createHeadingIdResolver,
+  extractLexicalHeadings,
+  extractPageSectionHeadings,
   findActiveTrail,
   isIndexableSitemapHref,
   isSafeNavHref,
@@ -10,6 +13,7 @@ import {
   pageSlugFromPath,
   renderHrefTemplate,
   resolveNavSlot,
+  slugifyHeading,
   type NavNode,
 } from './navigation';
 
@@ -91,6 +95,30 @@ describe('legacyNavToNodes и resolveNavSlot (R10)', () => {
     };
     expect(resolveNavSlot(resolved, 'header', fallback)).toEqual({ visible: false, items: [] });
     expect(resolveNavSlot(resolved, 'drawer', fallback).items[0]?.href).toBe('/menu');
+  });
+
+  it('legacyNavToNodes отбрасывает небезопасные протоколы и пустые записи', () => {
+    const nodes = legacyNavToNodes([
+      { label: 'XSS', href: 'javascript:alert(1)' },
+      { label: 'Data', href: 'data:text/html,<script>' },
+      { label: '   ', href: '/empty' },
+      {
+        label: 'Меню',
+        href: '/ok',
+        children: [
+          { label: 'Плохая', href: 'javascript:void(0)' },
+          { label: 'Хорошая', href: '/ok/child' },
+        ],
+      },
+    ]);
+    expect(nodes).toEqual([
+      {
+        id: 'legacy-3-/ok',
+        label: 'Меню',
+        href: '/ok',
+        children: [{ id: 'legacy-3-1-/ok/child', label: 'Хорошая', href: '/ok/child' }],
+      },
+    ]);
   });
 });
 
@@ -225,5 +253,115 @@ describe('pageSlugFromPath', () => {
     [null, null],
   ])('%s -> %s', (input, expected) => {
     expect(pageSlugFromPath(input)).toBe(expected);
+  });
+});
+
+describe('slugifyHeading и createHeadingIdResolver', () => {
+  it.each([
+    ['Введение и обзор', 'vvedenie-i-obzor'],
+    ['Щучьи истории: часть 1!', 'shchuchi-istorii-chast-1'],
+    ['Подъезд и объект', 'podezd-i-obekt'],
+    ['Hello   World---', 'hello-world'],
+    ['   ', 'section'],
+    ['!!!', 'section'],
+  ])('%s -> %s', (input, expected) => {
+    expect(slugifyHeading(input)).toBe(expected);
+  });
+
+  it('дедуплицирует одинаковые заголовки суффиксом -2, -3', () => {
+    const resolve = createHeadingIdResolver();
+    expect([resolve('Обзор'), resolve('Обзор'), resolve('обзор!'), resolve('Итоги')]).toEqual([
+      'obzor',
+      'obzor-2',
+      'obzor-3',
+      'itogi',
+    ]);
+  });
+});
+
+describe('extractLexicalHeadings', () => {
+  it('собирает дерево h2 -> h3 и пропускает h1/пустые/незаголовочные узлы', () => {
+    const value = {
+      root: {
+        type: 'root',
+        children: [
+          { type: 'heading', tag: 'h1', children: [{ type: 'text', text: 'Главный' }] },
+          { type: 'heading', tag: 'h3', children: [{ type: 'text', text: 'Вступление' }] },
+          { type: 'heading', tag: 'h2', children: [{ type: 'text', text: 'Архитектура' }] },
+          { type: 'paragraph', children: [{ type: 'text', text: 'Абзац' }] },
+          {
+            type: 'heading',
+            tag: 'h3',
+            children: [
+              { type: 'text', text: 'Слой ' },
+              { type: 'text', text: 'данных' },
+            ],
+          },
+          { type: 'heading', tag: 'h3', children: [{ type: 'text', text: 'Слой данных' }] },
+          { type: 'heading', tag: 'h2', children: [{ type: 'text', text: '   ' }] },
+        ],
+      },
+    };
+
+    expect(extractLexicalHeadings(value)).toEqual([
+      {
+        id: 'heading:vstuplenie',
+        label: 'Вступление',
+        href: '#vstuplenie',
+        sitemap: { include: false },
+      },
+      {
+        id: 'heading:arhitektura',
+        label: 'Архитектура',
+        href: '#arhitektura',
+        sitemap: { include: false },
+        children: [
+          {
+            id: 'heading:sloy-dannyh',
+            label: 'Слой данных',
+            href: '#sloy-dannyh',
+            sitemap: { include: false },
+          },
+          {
+            id: 'heading:sloy-dannyh-2',
+            label: 'Слой данных',
+            href: '#sloy-dannyh-2',
+            sitemap: { include: false },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('возвращает пустой список для пустого/невалидного входа', () => {
+    expect(extractLexicalHeadings(null)).toEqual([]);
+    expect(extractLexicalHeadings({})).toEqual([]);
+    expect(extractLexicalHeadings({ root: { children: [] } })).toEqual([]);
+  });
+});
+
+describe('extractPageSectionHeadings', () => {
+  it('извлекает валидные якоря с подписями, пропускает request-form и дубликаты', () => {
+    const blocks = [
+      { blockType: 'hero', blockName: 'top', heading: 'Начало' },
+      { blockType: 'features', anchor: 'features', title: 'Возможности' },
+      { blockType: 'prose', blockName: 'features', title: 'Дубль' },
+      { blockType: 'prose', blockName: 'Русское имя', title: 'Кириллица не id' },
+      { blockType: 'request-form', blockName: 'contact', title: 'Форма' },
+      { blockType: 'prose', blockName: 'stack', eyebrow: 'Технологии' },
+      { blockType: 'prose', blockName: 'growth' },
+    ];
+
+    expect(extractPageSectionHeadings(blocks)).toEqual([
+      { id: 'section:top', label: 'Начало', href: '#top', sitemap: { include: false } },
+      {
+        id: 'section:features',
+        label: 'Возможности',
+        href: '#features',
+        sitemap: { include: false },
+      },
+      { id: 'section:stack', label: 'Технологии', href: '#stack', sitemap: { include: false } },
+      { id: 'section:growth', label: 'growth', href: '#growth', sitemap: { include: false } },
+    ]);
   });
 });
