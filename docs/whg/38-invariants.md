@@ -34,7 +34,7 @@ Shipped in the template:
 - **Users** — CMS editors (the admin domain). People who log into the admin UI and edit content. Lives in `cms/`. Fields: `email`, `role` (`admin` / `editor`), `name`.
 - **FormSubmissions** — submissions from public forms. Fields: `formType`, `payload` (JSON), `createdAt`, `status`, `source`.
 - **Globals** — singleton site settings: contacts, social links, logo, header/footer, legal details.
-- **Navigation / Menu** — menu structure. Frequently invariant.
+- **Navigation / Menu** — menu structure ([`48-navigation.md`](48-navigation.md)). Frequently invariant.
 - **Redirects** — old URL → new URL, for SEO continuity during migrations.
 
 ## Invariant fields
