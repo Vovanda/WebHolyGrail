@@ -1600,11 +1600,18 @@ html:not([data-whg-density='comfortable']) {
     background: var(--theme-elevation-0);
   }
 
-  /* Скалярные инпуты: плотная высота 28px (и в форме, и внутри InspectorModal). */
-  :is(.document-fields__main, .whg-modal__body)
-    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
-      [data-whg-custom-field]
-    ):not(:has([data-whg-custom-field]))
+  /* Скалярные инпуты: плотная высота 28px (в основной колонке, сайдбаре и InspectorModal). */
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(
+      .text,
+      .number,
+      .email,
+      .select,
+      .date,
+      .date-time-field,
+      .relationship,
+      .textarea
+    ):not([data-whg-custom-field]):not(:has([data-whg-custom-field]))
     input:not([type='checkbox']):not([type='radio']) {
     height: 28px;
     min-height: 28px;
@@ -1621,7 +1628,7 @@ html:not([data-whg-density='comfortable']) {
       box-shadow 150ms $whg-ease-out;
   }
 
-  :is(.document-fields__main, .whg-modal__body)
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
     .field-type:is(.select, .relationship):not([data-whg-custom-field]):not(
       :has([data-whg-custom-field])
     ) {
@@ -1660,12 +1667,14 @@ html:not([data-whg-density='comfortable']) {
     }
   }
 
-  :is(.document-fields__main, .whg-modal__body) .field-type.date input {
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(.date, .date-time-field)
+    input {
     padding-right: 28px;
   }
 
   /* Авто-раскрытие textarea при фокусе (в покое 48px, чтобы читались 2 строки). */
-  :is(.document-fields__main, .whg-modal__body)
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
     .field-type.textarea:not([data-whg-custom-field])
     textarea {
     min-height: 48px;
@@ -1684,19 +1693,33 @@ html:not([data-whg-density='comfortable']) {
       border-color 150ms $whg-ease-out;
   }
 
-  :is(.document-fields__main, .whg-modal__body)
-    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
-      [data-whg-custom-field]
-    ):not(:has([data-whg-custom-field]))
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(
+      .text,
+      .number,
+      .email,
+      .select,
+      .date,
+      .date-time-field,
+      .relationship,
+      .textarea
+    ):not([data-whg-custom-field]):not(:has([data-whg-custom-field]))
     :is(input:not([type='checkbox']):not([type='radio']), textarea, .rs__control):hover {
     background: var(--theme-elevation-50);
     border-color: var(--theme-elevation-250, var(--theme-elevation-200));
   }
 
-  :is(.document-fields__main, .whg-modal__body)
-    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea):not(
-      [data-whg-custom-field]
-    ):not(:has([data-whg-custom-field]))
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(
+      .text,
+      .number,
+      .email,
+      .select,
+      .date,
+      .date-time-field,
+      .relationship,
+      .textarea
+    ):not([data-whg-custom-field]):not(:has([data-whg-custom-field]))
     :is(input:not([type='checkbox']):not([type='radio']), textarea, .rs__control):is(
       :focus,
       :focus-within
@@ -1706,16 +1729,25 @@ html:not([data-whg-density='comfortable']) {
     box-shadow: 0 0 0 2px var(--theme-elevation-100);
   }
 
-  :is(.document-fields__main, .whg-modal__body)
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
     .field-type.textarea:not([data-whg-custom-field])
     textarea:focus {
     min-height: 92px;
     height: auto;
   }
 
-  /* Чистый read-only без серых коробок и уголка ресайза (высший приоритет). */
-  :is(.document-fields__main, .whg-modal__body)
-    .field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea)
+  /* Чистый read-only без серых коробок, бесполезных стрелок селекта и уголка ресайза. */
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(
+      .text,
+      .number,
+      .email,
+      .select,
+      .date,
+      .date-time-field,
+      .relationship,
+      .textarea
+    )
     :is(input:read-only, input:disabled, textarea:read-only, textarea:disabled) {
     background: transparent !important;
     border-color: transparent !important;
@@ -1725,10 +1757,10 @@ html:not([data-whg-density='comfortable']) {
     resize: none;
   }
 
-  :is(.document-fields__main, .whg-modal__body)
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
     .field-type.textarea.read-only
     :is(.textarea-outer, textarea),
-  :is(.document-fields__main, .whg-modal__body)
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
     .field-type.textarea
     textarea:is(:read-only, :disabled) {
     background: transparent !important;
@@ -1740,11 +1772,36 @@ html:not([data-whg-density='comfortable']) {
     resize: none;
   }
 
-  :is(.document-fields__main, .whg-modal__body) .field-type.read-only .rs__control {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(.read-only, .relationship--read-only)
+    :is(.rs__control, .rs__control--is-disabled),
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type
+    .rs__control--is-disabled {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
     padding-inline: 0;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(.read-only, .relationship--read-only)
+    :is(.rs__indicators, .rs__dropdown-indicator, .dropdown-indicator, .clear-indicator),
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type
+    .rs__control--is-disabled
+    :is(.rs__indicators, .rs__dropdown-indicator, .dropdown-indicator, .clear-indicator) {
+    display: none !important;
+  }
+
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type:is(.read-only, .relationship--read-only)
+    .rs__single-value,
+  :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
+    .field-type
+    .rs__control--is-disabled
+    .rs__single-value {
+    color: var(--theme-text);
   }
 
   /* Встроенные Lexical-редакторы (НЕ лист статьи с data-whg-sheet): превью в покое, полное раскрытие в фокусе. */
@@ -2024,14 +2081,23 @@ html:not([data-whg-density='comfortable']) {
       padding-right: 0 !important;
     }
 
+    .document-fields__sidebar {
+      --whg-key-col: clamp(92px, 36%, 126px);
+    }
+
+    .document-fields__sidebar-fields > .render-fields {
+      gap: 0 !important;
+    }
+
     :where(
-      :is(.document-fields__main, .whg-modal__body)
+      :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
         .field-type:is(
           .text,
           .number,
           .email,
           .select,
           .date,
+          .date-time-field,
           .relationship,
           .textarea,
           .upload
@@ -2052,7 +2118,7 @@ html:not([data-whg-density='comfortable']) {
     }
 
     :where(
-      :is(.document-fields__main, .whg-modal__body)
+      :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
         .field-type:is(.textarea, .upload):not([data-whg-custom-field]):not(
           :has([data-whg-custom-field])
         )
@@ -2061,13 +2127,14 @@ html:not([data-whg-density='comfortable']) {
     }
 
     :where(
-      :is(.document-fields__main, .whg-modal__body)
+      :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
         .field-type:is(
           .text,
           .number,
           .email,
           .select,
           .date,
+          .date-time-field,
           .relationship,
           .textarea,
           .upload
@@ -2078,13 +2145,14 @@ html:not([data-whg-density='comfortable']) {
     }
 
     :where(
-      :is(.document-fields__main, .whg-modal__body)
+      :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
         .field-type:is(
           .text,
           .number,
           .email,
           .select,
           .date,
+          .date-time-field,
           .relationship,
           .textarea,
           .upload
@@ -2106,7 +2174,7 @@ html:not([data-whg-density='comfortable']) {
     }
 
     :where(
-      :is(.document-fields__main, .whg-modal__body)
+      :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
         .field-type:is(.textarea, .upload):not([data-whg-custom-field]):not(
           :has([data-whg-custom-field])
         )
@@ -2118,13 +2186,14 @@ html:not([data-whg-density='comfortable']) {
 
     /* Любой дочерний элемент кроме .field-label (в т.ч. upload и date) идёт во 2-ю колонку. */
     :where(
-      :is(.document-fields__main, .whg-modal__body)
+      :is(.document-fields__main, .document-fields__sidebar, .whg-modal__body)
         .field-type:is(
           .text,
           .number,
           .email,
           .select,
           .date,
+          .date-time-field,
           .relationship,
           .textarea,
           .upload

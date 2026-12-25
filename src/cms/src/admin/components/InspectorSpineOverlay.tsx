@@ -14,7 +14,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const DESKTOP_MIN_WIDTH = 860;
 const SPINE_DEBOUNCE_MS = 120;
 const ROW_SELECTOR =
-  '.field-type:is(.text, .number, .email, .select, .date, .relationship, .textarea, .upload):not([data-whg-custom-field]):not(:has([data-whg-custom-field])), .whg-array-summary, .whg-upload-row, .whg-code-row';
+  '.field-type:is(.text, .number, .email, .select, .date, .date-time-field, .relationship, .textarea, .upload):not([data-whg-custom-field]):not(:has([data-whg-custom-field])), .whg-array-summary, .whg-upload-row, .whg-code-row';
 const LABEL_SELECTOR =
   ':scope > .field-label, :scope > .whg-array-summary__label, :scope > .whg-upload-row__label, :scope > .whg-code-row__label';
 const CONTAINER_SELECTOR = [
@@ -23,6 +23,7 @@ const CONTAINER_SELECTOR = [
   '.array-field__row:not(.collapsible--collapsed) .collapsible__content',
   '.group-field:not(:has(.field-type.checkbox)) > .group-field__wrap > .render-fields',
   '.document-fields__main > .render-fields',
+  '.document-fields__sidebar-fields > .render-fields',
 ].join(', ');
 const IGNORED_MUTATION_SELECTOR =
   '.whg-spine-svg, .whg-preview-link-svg, .list-drawer, .popup__content, .live-preview-window, .table-wrap, nextjs-portal';
@@ -226,12 +227,14 @@ export function InspectorSpineOverlay({ children }: { readonly children?: ReactN
             observed.delete(el);
           }
         }
-        document.querySelectorAll('.document-fields__main, .whg-modal__body').forEach((el) => {
-          if (!observed.has(el)) {
-            resizeObserver.observe(el);
-            observed.add(el);
-          }
-        });
+        document
+          .querySelectorAll('.document-fields__main, .document-fields__sidebar, .whg-modal__body')
+          .forEach((el) => {
+            if (!observed.has(el)) {
+              resizeObserver.observe(el);
+              observed.add(el);
+            }
+          });
 
         const active = new Set(document.querySelectorAll<HTMLElement>(CONTAINER_SELECTOR));
         document.querySelectorAll<HTMLElement>('[data-whg-spine]').forEach((el) => {
