@@ -254,6 +254,69 @@ export function summarizeArrayPreview(
   };
 }
 
+export interface BlockTitleFieldInfo {
+  readonly name: 'heading' | 'title';
+  readonly label?: string | undefined;
+}
+
+interface RawFieldLike {
+  readonly type?: string;
+  readonly name?: string;
+  readonly label?: unknown;
+  readonly admin?: {
+    readonly readOnly?: boolean;
+    readonly hidden?: boolean;
+  };
+  readonly fields?: readonly RawFieldLike[];
+  readonly tabs?: readonly { readonly name?: string; readonly fields?: readonly RawFieldLike[] }[];
+}
+
+/**
+ * Находит верхнеуровневое редактируемое текстовое поле заголовка секции
+ * (`heading` приоритетнее `title`) для инлайн-редактирования в шапке блока.
+ *
+ * @remarks
+ * Заглядывает только в layout-обёртки без собственного пути (`row`, `collapsible`,
+ * безымянные `tabs`), не опускаясь в `array`, `blocks` и именованные `group`,
+ * чтобы не перехватить вложенные заголовки карточек.
+ */
+export function findBlockTitleField(
+  fields: readonly RawFieldLike[] | null | undefined,
+): BlockTitleFieldInfo | null {
+  if (!Array.isArray(fields) || fields.length === 0) return null;
+
+  let titleCandidate: BlockTitleFieldInfo | null = null;
+
+  const visit = (list: readonly RawFieldLike[]): BlockTitleFieldInfo | null => {
+    for (const f of list) {
+      if (!f || typeof f !== 'object') continue;
+      if (f.admin?.hidden || f.admin?.readOnly) continue;
+
+      if (f.type === 'text' && (f.name === 'heading' || f.name === 'title')) {
+        const label = typeof f.label === 'string' ? f.label : undefined;
+        if (f.name === 'heading') return { name: 'heading', label };
+        if (!titleCandidate) titleCandidate = { name: 'title', label };
+        continue;
+      }
+
+      if ((f.type === 'row' || f.type === 'collapsible') && Array.isArray(f.fields)) {
+        const found = visit(f.fields);
+        if (found) return found;
+      } else if (f.type === 'tabs' && Array.isArray(f.tabs)) {
+        for (const tab of f.tabs) {
+          if (tab && !tab.name && Array.isArray(tab.fields)) {
+            const found = visit(tab.fields);
+            if (found) return found;
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  return visit(fields) ?? titleCandidate;
+}
+
 /**
  * Считает, сколько целых чипов помещается в доступную ширину строки превью.
  *

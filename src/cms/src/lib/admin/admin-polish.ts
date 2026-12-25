@@ -1,5 +1,7 @@
 import type { Block, CollectionConfig, Field, GlobalConfig, Tab } from 'payload';
 
+import { findBlockTitleField } from '../../admin/components/smart-row-label';
+
 export const SMART_ROW_LABEL_PATH = '/admin/components/SmartRowLabel#SmartRowLabel';
 export const SMART_BLOCK_LABEL_PATH = '/admin/components/SmartBlockLabel#SmartBlockLabel';
 export const COLLAPSIBLE_ARRAY_FIELD_PATH =
@@ -88,9 +90,15 @@ export function withSmartAdminFields(fields: Field[], depth = 0): Field[] {
               const admin = block.admin ?? {};
               const components = admin.components ?? {};
               const singular = block.labels?.singular;
+              const titleField = findBlockTitleField(
+                block.fields as readonly Record<string, unknown>[],
+              );
+              const clientProps: Record<string, unknown> = {};
+              if (singular !== undefined) clientProps['blockLabel'] = singular;
+              if (titleField !== null) clientProps['titleField'] = titleField;
               const smartLabel =
-                singular !== undefined
-                  ? { path: SMART_BLOCK_LABEL_PATH, clientProps: { blockLabel: singular } }
+                Object.keys(clientProps).length > 0
+                  ? { path: SMART_BLOCK_LABEL_PATH, clientProps }
                   : SMART_BLOCK_LABEL_PATH;
               return {
                 ...block,

@@ -1024,6 +1024,94 @@ html:not([data-whg-density='comfortable']) {
     min-width: 0;
   }
 
+  .whg-block-inline-title {
+    position: relative;
+    z-index: 2;
+    pointer-events: auto;
+    flex: 0 1 auto;
+    field-sizing: content;
+    min-width: 110px;
+    max-width: min(360px, 55%);
+    height: 24px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--theme-text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 22px;
+    text-overflow: ellipsis;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .whg-block-inline-title::placeholder {
+    color: var(--theme-elevation-450);
+    font-weight: 400;
+  }
+
+  .whg-block-inline-title:hover {
+    border-color: var(--theme-elevation-200);
+    background: var(--theme-elevation-0);
+  }
+
+  .whg-block-inline-title:focus,
+  .whg-block-inline-title:focus-visible {
+    outline: none;
+    border-color: var(--theme-elevation-500);
+    background: var(--theme-elevation-0);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-elevation-500) 18%, transparent);
+  }
+
+  .whg-block-inline-title[data-whg-inline-error='true'] {
+    border-color: var(--theme-error-500);
+    background: var(--theme-elevation-0);
+  }
+
+  /* В компактном режиме скрываем дублирующее верхнеуровневое поле заголовка внутри тела блока,
+     если оно уже выведено инлайн-инпутом в шапке и не содержит ошибки валидации. */
+  .blocks-field__row:has(
+      > .collapsible__toggle-wrap .whg-block-inline-title[data-whg-inline-field='heading']
+    )
+    > :not(.collapsible__toggle-wrap)
+    > div
+    > .collapsible__content
+    > .render-fields
+    > .field-type.text:not(.error):has(input[name$='.heading']),
+  .blocks-field__row:has(
+      > .collapsible__toggle-wrap .whg-block-inline-title[data-whg-inline-field='heading']
+    )
+    > :not(.collapsible__toggle-wrap)
+    > div
+    > .collapsible__content
+    > .render-fields
+    > .field-type.row
+    > .row__fields
+    > .field-type.text:not(.error):has(input[name$='.heading']),
+  .blocks-field__row:has(
+      > .collapsible__toggle-wrap .whg-block-inline-title[data-whg-inline-field='title']
+    )
+    > :not(.collapsible__toggle-wrap)
+    > div
+    > .collapsible__content
+    > .render-fields
+    > .field-type.text:not(.error):has(input[name$='.title']),
+  .blocks-field__row:has(
+      > .collapsible__toggle-wrap .whg-block-inline-title[data-whg-inline-field='title']
+    )
+    > :not(.collapsible__toggle-wrap)
+    > div
+    > .collapsible__content
+    > .render-fields
+    > .field-type.row
+    > .row__fields
+    > .field-type.text:not(.error):has(input[name$='.title']) {
+    display: none !important;
+  }
+
   .blocks-field__row .collapsible__content {
     padding: 0 8px 6px 8px;
     border-top: 1px solid var(--theme-elevation-100);
@@ -2076,6 +2164,23 @@ html:not([data-whg-density='comfortable']) {
       max-width: 150px;
     }
 
+    .blocks-field__block-header {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+
+    .whg-block-inline-title {
+      flex: 1 0 100%;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 34px;
+      height: auto;
+      padding: 4px 8px;
+      border-color: var(--theme-elevation-150);
+      background: var(--theme-elevation-0);
+    }
+
     .document-fields__main .field-type.row > .row__fields {
       flex-direction: column;
       gap: 6px;
@@ -2890,12 +2995,16 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
     display: none;
   }
 
+  .collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing) {
+    flex-direction: column;
+  }
+
   .collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing)
-    > .collection-edit__main--is-live-previewing,
+    > .collection-edit__main,
   .collection-edit__main-wrapper:has(> .live-preview-window--is-live-previewing)
     > .live-preview-window--is-live-previewing {
     width: 100%;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
   }
 }
 

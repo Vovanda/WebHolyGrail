@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyBlockTone,
   extractSmartBlockPreview,
+  findBlockTitleField,
   fitVisibleChipCount,
   formatPluralRu,
   formatSmartRowLabel,
@@ -136,4 +137,45 @@ describe('smart-row-label', () => {
       expect(fitVisibleChipCount(widths, available, total)).toBe(expected);
     },
   );
+
+  it.each([
+    {
+      name: 'heading приоритетнее title',
+      fields: [
+        { type: 'text', name: 'title', label: 'Название' },
+        { type: 'text', name: 'heading', label: 'Заголовок' },
+      ],
+      expected: { name: 'heading', label: 'Заголовок' },
+    },
+    {
+      name: 'находит title внутри row',
+      fields: [
+        { type: 'row', fields: [{ type: 'text', name: 'title', label: 'Заголовок секции' }] },
+      ],
+      expected: { name: 'title', label: 'Заголовок секции' },
+    },
+    {
+      name: 'игнорирует title внутри array и именованной group',
+      fields: [
+        { type: 'array', name: 'items', fields: [{ type: 'text', name: 'title' }] },
+        { type: 'group', name: 'meta', fields: [{ type: 'text', name: 'heading' }] },
+      ],
+      expected: null,
+    },
+    {
+      name: 'игнорирует readOnly и hidden поля',
+      fields: [
+        { type: 'text', name: 'heading', admin: { readOnly: true } },
+        { type: 'text', name: 'title', admin: { hidden: true } },
+      ],
+      expected: null,
+    },
+    {
+      name: 'пустой список полей -> null',
+      fields: [],
+      expected: null,
+    },
+  ])('findBlockTitleField: $name', ({ fields, expected }) => {
+    expect(findBlockTitleField(fields)).toEqual(expected);
+  });
 });
