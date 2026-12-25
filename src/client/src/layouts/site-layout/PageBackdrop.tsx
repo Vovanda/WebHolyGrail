@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { PageBackgroundSettings } from 'contracts';
 
 import { MediaImage } from '@/blocks/primitives/Media';
@@ -19,8 +19,11 @@ import { veilOpacity } from '@/lib/veil';
  */
 export function PageBackdrop({
   background,
+  children,
 }: {
   readonly background?: PageBackgroundSettings | undefined;
+  /** Опциональный доменный слой поверх базового фона и под вуалью (например, интро витрины). */
+  readonly children?: ReactNode;
 }) {
   const light = background?.image ?? null;
   const dark = background?.imageDark ?? null;
@@ -36,7 +39,9 @@ export function PageBackdrop({
       // видимая лежит во весь экран и приходит сразу.
       loading="lazy"
       fetchPriority="low"
-      className={`absolute inset-0 h-full w-full bg-transparent object-cover ${className}`}
+      // max-w-none: в Tailwind v4 `max-w-full` резолвится в `--container-full` (1536px),
+      // что обрезало фон без blurData на экранах шире 1536px от левого края.
+      className={`absolute inset-0 h-full w-full max-w-none bg-transparent object-cover ${className}`}
     />
   );
 
@@ -56,6 +61,7 @@ export function PageBackdrop({
     >
       {light && layer(light, dark ? 'page-backdrop-light' : '')}
       {dark && layer(dark, light ? 'page-backdrop-dark' : '')}
+      {children}
       <div
         data-part="page-backdrop-veil"
         className="page-backdrop-veil absolute inset-0 bg-page-bg"

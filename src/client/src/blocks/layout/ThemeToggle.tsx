@@ -56,17 +56,20 @@ export function ThemeToggle({ className }: { readonly className?: string }) {
   const Icon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor;
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        setTheme(next);
-        setMode(next);
-      }}
-      aria-label={`Текущая: ${LABELS[mode]}. Click → ${LABELS[next]}`}
-      title={`${LABELS[mode]} → ${LABELS[next]}`}
-      className={'icon-button ' + (className ?? '')}
-    >
-      <Icon size={18} />
-    </button>
+    <span data-part="theme-toggle-slot" className="inline-flex items-center gap-1">
+      <button
+        type="button"
+        data-part="theme-toggle"
+        onClick={() => {
+          setTheme(next);
+          setMode(next);
+        }}
+        aria-label={`Текущая: ${LABELS[mode]}. Click → ${LABELS[next]}`}
+        title={`${LABELS[mode]} → ${LABELS[next]}`}
+        className={'icon-button ' + (className ?? '')}
+      >
+        <Icon size={18} />
+      </button>
+    </span>
   );
 }

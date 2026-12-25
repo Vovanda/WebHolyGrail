@@ -40,6 +40,7 @@ export function SiteLayout({
   config,
   settings,
   pathname,
+  backdropOverlay,
   children,
 }: {
   readonly config: SiteLayoutConfig;
@@ -52,6 +53,8 @@ export function SiteLayout({
    * от того, что ей дали, и проверяется без запуска сайта (R5).
    */
   readonly pathname?: string | null;
+  /** Необязательный слой поверх базового фона страницы (например, доменное интро). */
+  readonly backdropOverlay?: ReactNode;
   readonly children: ReactNode;
 }) {
   const grouped = groupPanelsBySlot(config.panels);
@@ -84,7 +87,7 @@ export function SiteLayout({
         style={blockSpaceVars(settings)}
       >
         <ViewportSync />
-        <PageBackdrop background={settings.pageBackground} />
+        <PageBackdrop background={settings.pageBackground}>{backdropOverlay}</PageBackdrop>
         {grouped.top.length > 0 && (
           <div
             data-slot="top"
