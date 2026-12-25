@@ -9,6 +9,8 @@ export const COLLAPSIBLE_ARRAY_FIELD_PATH =
 export const COMPACT_UPLOAD_MANY_FIELD_PATH =
   '/admin/components/CompactUploadManyField#CompactUploadManyField';
 export const COMPACT_CODE_FIELD_PATH = '/admin/components/CompactCodeField#CompactCodeField';
+export const COMPACT_RICHTEXT_FIELD_PATH =
+  '/admin/components/CompactRichTextField#CompactRichTextField';
 export const FIELD_HELP_DESCRIPTION_PATH =
   '/admin/components/FieldHelpDescription#FieldHelpDescription';
 
@@ -147,6 +149,26 @@ export function withSmartAdminFields(fields: Field[], depth = 0): Field[] {
               components: {
                 ...components,
                 Field: COMPACT_CODE_FIELD_PATH,
+              },
+            },
+          } as Field,
+          hadCustomField,
+        );
+      }
+      case 'richText': {
+        // Верхнеуровневый richText (например, тело статьи) не сворачиваем.
+        if (depth <= 0) return withHelpDescription(field, hadCustomField);
+        const admin = field.admin ?? {};
+        const components = admin.components ?? {};
+        if (components.Field) return withHelpDescription(field, hadCustomField);
+        return withHelpDescription(
+          {
+            ...field,
+            admin: {
+              ...admin,
+              components: {
+                ...components,
+                Field: COMPACT_RICHTEXT_FIELD_PATH,
               },
             },
           } as Field,

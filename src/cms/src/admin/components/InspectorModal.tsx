@@ -8,7 +8,7 @@ export interface InspectorModalProps {
   readonly onClose: () => void;
   readonly title: string;
   readonly badge?: string | number | undefined;
-  readonly size?: 'medium' | 'wide';
+  readonly size?: 'medium' | 'wide' | 'fullscreen';
   readonly returnFocusTo?: RefObject<HTMLElement | null> | undefined;
   readonly footer?: ReactNode;
   readonly keepMounted?: boolean;
@@ -95,7 +95,7 @@ export function InspectorModal({
 
   return createPortal(
     <div
-      className="whg-modal-backdrop"
+      className={`whg-modal-backdrop${size === 'fullscreen' ? ' whg-modal-backdrop--fullscreen' : ''}`}
       hidden={!open}
       aria-hidden={!open || undefined}
       role="presentation"
@@ -104,7 +104,7 @@ export function InspectorModal({
       }}
     >
       <div
-        className={`whg-modal${size === 'wide' ? ' whg-modal--wide' : ''}`}
+        className={`whg-modal${size === 'wide' ? ' whg-modal--wide' : ''}${size === 'fullscreen' ? ' whg-modal--fullscreen' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

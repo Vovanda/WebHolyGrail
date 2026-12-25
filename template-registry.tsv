@@ -790,6 +790,8 @@ mirror	src/cms/src/admin/components/BlockDrawerControls.tsx
 mirror	src/cms/src/admin/components/CollapsibleArrayField.tsx
 mirror	src/cms/src/admin/components/ColorField.tsx
 mirror	src/cms/src/admin/components/CompactCodeField.tsx
+mirror	src/cms/src/admin/components/CompactRichTextField.tsx
+mirror	src/cms/src/admin/components/CompactRichTextShell.tsx
 mirror	src/cms/src/admin/components/CompactUploadManyField.tsx
 mirror	src/cms/src/admin/components/ComplianceNotice.tsx
 mirror	src/cms/src/admin/components/DensityToggle.tsx
@@ -802,6 +804,8 @@ mirror	src/cms/src/admin/components/inspector-spine.ts
 mirror	src/cms/src/admin/components/InspectorModal.tsx
 mirror	src/cms/src/admin/components/InspectorSpineOverlay.tsx
 mirror	src/cms/src/admin/components/LayoutJsonField.tsx
+mirror	src/cms/src/admin/components/lexical-preview.test.ts
+mirror	src/cms/src/admin/components/lexical-preview.ts
 mirror	src/cms/src/admin/components/list-pagination.test.ts
 mirror	src/cms/src/admin/components/list-pagination.ts
 mirror	src/cms/src/admin/components/MediaCopiesField.tsx

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COLLAPSIBLE_ARRAY_FIELD_PATH,
   COMPACT_CODE_FIELD_PATH,
+  COMPACT_RICHTEXT_FIELD_PATH,
   COMPACT_UPLOAD_MANY_FIELD_PATH,
   FIELD_HELP_DESCRIPTION_PATH,
   SMART_BLOCK_LABEL_PATH,
@@ -219,5 +220,35 @@ describe('admin-polish', () => {
     expect(getDesc(3)).toBe('/custom/Help');
     expect(getDesc(4)).toBeUndefined();
     expect(getDesc(5)).toBe(FIELD_HELP_DESCRIPTION_PATH);
+  });
+
+  it('оборачивает richText в CompactRichTextField только внутри блоков (depth > 0), оставляя верхний уровень штатным', () => {
+    const col: CollectionConfig = {
+      slug: 'articles-and-blocks',
+      fields: [
+        { name: 'body', type: 'richText' },
+        {
+          name: 'blocks',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'rich-text',
+              fields: [{ name: 'content', type: 'richText' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const polished = withAdminPolish(col);
+    const topRich = polished.fields[0] as { admin?: { components?: Record<string, unknown> } };
+    const blockField = (
+      polished.fields[1] as {
+        blocks: Array<{ fields: Array<{ admin?: { components?: Record<string, unknown> } }> }>;
+      }
+    ).blocks[0]?.fields[0];
+
+    expect(topRich.admin?.components?.Field).toBeUndefined();
+    expect(blockField?.admin?.components?.Field).toBe(COMPACT_RICHTEXT_FIELD_PATH);
   });
 });
