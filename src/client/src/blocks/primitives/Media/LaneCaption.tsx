@@ -39,28 +39,33 @@ export function LaneCaption({
   const long = note.length > LONG;
 
   return (
-    <figcaption
-      data-part="lane-caption"
-      // Кнопка файла стоит в правом нижнем углу. Когда она есть, на широком
-      // экране оставляем справа место под неё, а на узком поднимаем подпись над
-      // кнопкой - иначе кнопка ложится на «ещё» и забирает касание.
-      className={cn(
-        'pointer-events-auto mx-auto w-full max-w-[64ch] px-6 text-on-media',
-        hasFileButton ? 'pb-16 md:pb-5 md:pr-32' : 'pb-5',
-      )}
+    <div
+      className="pointer-events-none w-full pt-8"
+      style={{ backgroundImage: 'var(--color-lane-caption-scrim)' }}
     >
-      {shot.title && <div className="text-base font-medium">{shot.title}</div>}
-      {note &&
-        (long ? (
-          <details className="group mt-1 text-sm text-on-media-muted">
-            <summary className="flex cursor-pointer list-none items-baseline gap-1">
-              <span className="line-clamp-1 group-open:line-clamp-none">{note}</span>
-              <span className="shrink-0 underline group-open:hidden">ещё</span>
-            </summary>
-          </details>
-        ) : (
-          <div className="mt-1 text-sm text-on-media-muted">{note}</div>
-        ))}
-    </figcaption>
+      <figcaption
+        data-part="lane-caption"
+        // Кнопка файла стоит в правом нижнем углу. Когда она есть, на широком
+        // экране оставляем справа место под неё, а на узком поднимаем подпись над
+        // кнопкой - иначе кнопка ложится на «ещё» и забирает касание.
+        className={cn(
+          'pointer-events-auto mx-auto w-full max-w-[64ch] px-6 text-on-media',
+          hasFileButton ? 'pb-16 md:pb-5 md:pr-32' : 'pb-5',
+        )}
+      >
+        {shot.title && <div className="text-base font-medium">{shot.title}</div>}
+        {note &&
+          (long ? (
+            <details className="group mt-1 text-sm text-on-media-muted">
+              <summary className="flex cursor-pointer list-none items-baseline gap-1">
+                <span className="line-clamp-1 group-open:line-clamp-none">{note}</span>
+                <span className="shrink-0 underline group-open:hidden">ещё</span>
+              </summary>
+            </details>
+          ) : (
+            <div className="mt-1 text-sm text-on-media-muted">{note}</div>
+          ))}
+      </figcaption>
+    </div>
   );
 }

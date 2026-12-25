@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { laneStyles } from './lane-look';
 import { LaneOverlay } from './LaneOverlay';
 import type { Shot } from './types';
 
@@ -84,5 +85,13 @@ describe('LaneOverlay', () => {
     } else {
       expect(html).not.toContain('pb-16');
     }
+
+    expect(html).toContain('var(--color-lane-caption-scrim)');
+  });
+
+  it('компактные стрелки плеера центрируются с учётом резерва под подпись', () => {
+    const compact = laneStyles('player-compact');
+    expect(compact.navigationPrev.top).toContain('--lane-player-caption-reserve');
+    expect(compact.navigationNext.top).toContain('--lane-player-caption-reserve');
   });
 });

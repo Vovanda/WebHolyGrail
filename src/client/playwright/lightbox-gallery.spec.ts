@@ -238,6 +238,14 @@ test.describe('Лайтбокс и галерея', () => {
     const mobile = await measurePlayer(page);
     expect(mobile.prev!.height).toBeLessThanOrEqual(64);
     expect(mobile.next!.height).toBeLessThanOrEqual(64);
+    expect(
+      mobile.prev!.bottom,
+      'компактная стрелка не должна налезать на нижнюю панель управления видео',
+    ).toBeLessThanOrEqual(mobile.frame!.bottom - 52);
+    expect(
+      mobile.next!.bottom,
+      'компактная стрелка не должна налезать на нижнюю панель управления видео',
+    ).toBeLessThanOrEqual(mobile.frame!.bottom - 52);
     expect(mobile.hitBR).toBe('VIDEO');
     expect(mobile.hitBL).toBe('VIDEO');
     if (mobile.caption) expect(mobile.frame!.bottom).toBeLessThanOrEqual(mobile.caption.top);
