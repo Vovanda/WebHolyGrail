@@ -10,6 +10,7 @@ import { isModuleEnabled, MODULES, moduleOfCollection, moduleToggleKey } from 'c
 
 import { readToggles } from '../../lib/toggles/source';
 import { NAV_ORDER_PREFERENCE } from '../../lib/admin-nav/arrange';
+import { readAdminInboxCounts } from '../../lib/admin-nav/badges';
 import { AdminNavClient } from './AdminNavClient';
 import { DensityToggle } from './DensityToggle';
 import { ThemeToggle } from './ThemeToggle';
@@ -81,6 +82,12 @@ export async function AdminNav(props: ServerProps & { req?: PayloadRequest }) {
     readPreference<NavPreferences>(req, PREFERENCE_KEYS.NAV),
     readPreference<string[]>(req, NAV_ORDER_PREFERENCE),
   ]);
+  const badges = await readAdminInboxCounts({
+    payload,
+    toggles,
+    canReadOrders: Boolean(permissions?.collections?.['orders']?.read),
+    canReadFormSubmissions: Boolean(permissions?.collections?.['form-submissions']?.read),
+  });
   const dormant = collections
     .map((collection) => collection.slug)
     .filter((slug) => {
@@ -132,6 +139,7 @@ export async function AdminNav(props: ServerProps & { req?: PayloadRequest }) {
           modules={modules}
           order={Array.isArray(order) ? order : []}
           navPreferences={navPreferences ?? { groups: {}, open: true }}
+          badges={badges}
         />
         {slot(afterNavLinks)}
         <div className="nav__controls">

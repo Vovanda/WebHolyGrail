@@ -12,6 +12,7 @@ import { formatAdminURL } from 'payload/shared';
 import { isModuleEnabled, MODULES, moduleToggleKey } from 'contracts';
 
 import { NAV_ORDER_PREFERENCE } from '../../lib/admin-nav/arrange';
+import { readAdminInboxCounts } from '../../lib/admin-nav/badges';
 import { readToggles } from '../../lib/toggles/source';
 import {
   AdminDashboardCardsClient,
@@ -59,6 +60,12 @@ export async function AdminDashboardCards(props: WidgetServerProps) {
     readNavOrder(req),
     readToggles(payload, { fresh: true }),
   ]);
+  const badges = await readAdminInboxCounts({
+    payload,
+    toggles,
+    canReadOrders: Boolean(permissions?.collections?.['orders']?.read),
+    canReadFormSubmissions: Boolean(permissions?.collections?.['form-submissions']?.read),
+  });
   const visibleEntities = getVisibleEntities({ req });
   const navGroups = getNavGroups(permissions, visibleEntities, payload.config, i18n);
 
@@ -109,5 +116,7 @@ export async function AdminDashboardCards(props: WidgetServerProps) {
     MODULES.map((module) => [moduleToggleKey(module.key), isModuleEnabled(toggles, module.key)]),
   );
 
-  return <AdminDashboardCardsClient groups={groups} modules={modules} order={order} />;
+  return (
+    <AdminDashboardCardsClient groups={groups} modules={modules} order={order} badges={badges} />
+  );
 }

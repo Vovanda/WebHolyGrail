@@ -15,6 +15,12 @@ import type { NavPreferences } from 'payload';
 import { formatAdminURL, PREFERENCE_KEYS } from 'payload/shared';
 import { useState } from 'react';
 
+import {
+  formatNavBadgeCount,
+  sumGroupBadgeCounts,
+  type NavBadgeCounts,
+} from '../../lib/admin-nav/badges';
+
 /**
  * Группы меню админки: заголовок раскрывает пункты сразу, без анимации.
  *
@@ -27,9 +33,11 @@ import { useState } from 'react';
 export function AdminNavGroups({
   groups,
   navPreferences,
+  badges,
 }: {
   readonly groups: NavGroupType[];
   readonly navPreferences: NavPreferences;
+  readonly badges?: NavBadgeCounts | undefined;
 }) {
   const pathname = usePathname();
   const { config } = useConfig();
@@ -41,53 +49,76 @@ export function AdminNavGroups({
   return (
     <>
       {folders && <BrowseByFolderButton active={pathname.startsWith(folderURL)} />}
-      {groups.map((group) => (
-        <AdminNavGroup
-          key={group.label}
-          label={group.label}
-          initiallyOpen={navPreferences.groups?.[group.label]?.open ?? true}
-        >
-          {group.entities.map(({ slug, type, label }) => {
-            const path: `/${string}` =
-              type === 'collections' ? `/collections/${slug}` : `/globals/${slug}`;
-            const href = formatAdminURL({ adminRoute, path });
-            const active =
-              pathname.startsWith(href) && ['/', undefined].includes(pathname[href.length]);
-            return (
-              <Link
-                key={href}
-                href={href}
-                prefetch={false}
-                aria-current={active ? 'page' : undefined}
-                data-part="nav-link"
-                style={{
-                  position: 'relative',
-                  display: 'block',
-                  padding: '.3rem 0 .3rem calc(var(--base, 20px) * 0.75)',
-                  color: 'var(--theme-text)',
-                  fontWeight: active ? 600 : 400,
-                  textDecoration: 'none',
-                }}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      left: 'calc(var(--base, 20px) * -1)',
-                      top: '.3rem',
-                      bottom: '.3rem',
-                      width: 2,
-                      background: 'var(--theme-text)',
-                    }}
-                  />
-                )}
-                {getTranslation(label, i18n)}
-              </Link>
-            );
-          })}
-        </AdminNavGroup>
-      ))}
+      {groups.map((group) => {
+        const groupBadge = formatNavBadgeCount(
+          sumGroupBadgeCounts(
+            group.entities.map((e) => e.slug),
+            badges,
+          ),
+        );
+        return (
+          <AdminNavGroup
+            key={group.label}
+            label={group.label}
+            initiallyOpen={navPreferences.groups?.[group.label]?.open ?? true}
+            collapsedBadge={groupBadge}
+          >
+            {group.entities.map(({ slug, type, label }) => {
+              const path: `/${string}` =
+                type === 'collections' ? `/collections/${slug}` : `/globals/${slug}`;
+              const href = formatAdminURL({ adminRoute, path });
+              const active =
+                pathname.startsWith(href) && ['/', undefined].includes(pathname[href.length]);
+              const badge = formatNavBadgeCount(badges?.[slug]);
+              const text = getTranslation(label, i18n);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  prefetch={false}
+                  aria-current={active ? 'page' : undefined}
+                  data-part="nav-link"
+                  style={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '.3rem 0 .3rem calc(var(--base, 20px) * 0.75)',
+                    color: 'var(--theme-text)',
+                    fontWeight: active ? 600 : 400,
+                    textDecoration: 'none',
+                  }}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        left: 'calc(var(--base, 20px) * -1)',
+                        top: '.3rem',
+                        bottom: '.3rem',
+                        width: 2,
+                        background: 'var(--theme-text)',
+                      }}
+                    />
+                  )}
+                  <span>{text}</span>
+                  {badge && (
+                    <span
+                      className="whg-nav-badge"
+                      title={`${text}: новых ${badge}`}
+                      aria-label={`Новых: ${badge}`}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </AdminNavGroup>
+        );
+      })}
     </>
   );
 }
@@ -95,10 +126,12 @@ export function AdminNavGroups({
 function AdminNavGroup({
   label,
   initiallyOpen,
+  collapsedBadge,
   children,
 }: {
   readonly label: string;
   readonly initiallyOpen: boolean;
+  readonly collapsedBadge?: string | null;
   readonly children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
@@ -120,6 +153,7 @@ function AdminNavGroup({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 6,
           width: '100%',
           padding: '.3rem 0',
           border: 0,
@@ -131,7 +165,14 @@ function AdminNavGroup({
         }}
       >
         <span>{label}</span>
-        <ChevronIcon direction={open ? 'up' : 'down'} size="small" />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          {!open && collapsedBadge && (
+            <span className="whg-nav-badge" aria-label={`Новых: ${collapsedBadge}`}>
+              {collapsedBadge}
+            </span>
+          )}
+          <ChevronIcon direction={open ? 'up' : 'down'} size="small" />
+        </span>
       </button>
       {open && <div data-part="nav-group-items">{children}</div>}
     </div>

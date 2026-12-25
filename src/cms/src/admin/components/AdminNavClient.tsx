@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { isModuleEnabled, type ModuleKey } from 'contracts';
 
 import { arrangeNav } from '../../lib/admin-nav/arrange';
+import type { NavBadgeCounts } from '../../lib/admin-nav/badges';
 import { resetModules, useNavState } from '../navState';
 import { AdminNavGroups } from './AdminNavGroups';
 
@@ -22,11 +23,13 @@ export function AdminNavClient({
   modules,
   order,
   navPreferences,
+  badges,
 }: {
   readonly groups: NavGroupType[];
   readonly modules: Readonly<Record<string, boolean>>;
   readonly order: readonly string[];
   readonly navPreferences: NavPreferences;
+  readonly badges?: NavBadgeCounts | undefined;
 }) {
   const local = useNavState();
 
@@ -39,6 +42,7 @@ export function AdminNavClient({
     <AdminNavGroups
       groups={arrangeNav(groups, local.order ?? order, isOn)}
       navPreferences={navPreferences}
+      badges={badges}
     />
   );
 }
