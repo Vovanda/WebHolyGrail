@@ -752,6 +752,8 @@ overlay	src/cms/migrations/20261224_235541_context_panel_and_sidebar.json
 overlay	src/cms/migrations/20261224_235541_context_panel_and_sidebar.ts
 overlay	src/cms/migrations/20261225_042241_shop_order_token_and_recipients.json
 overlay	src/cms/migrations/20261225_042241_shop_order_token_and_recipients.ts
+overlay	src/cms/migrations/20261225_051049_pages_priority.json
+overlay	src/cms/migrations/20261225_051049_pages_priority.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
@@ -984,6 +986,8 @@ mirror	src/cms/src/lib/admin/admin-polish.test.ts
 mirror	src/cms/src/lib/admin/admin-polish.ts
 mirror	src/cms/src/lib/admin/init-collapsed.test.ts
 mirror	src/cms/src/lib/admin/init-collapsed.ts
+mirror	src/cms/src/lib/admin/page-priority.test.ts
+mirror	src/cms/src/lib/admin/page-priority.ts
 mirror	src/cms/src/lib/block-parts.ts
 mirror	src/cms/src/lib/bytes.test.ts
 mirror	src/cms/src/lib/bytes.ts

@@ -6,6 +6,7 @@ import { PAGE_BLOCKS } from '../blocks';
 import { BLOCK_ROW_LABELS } from '../blocks/engine';
 import { previewPath } from '../lib/preview';
 import { editorsOnly, adminsOnly } from '../lib/access/editors';
+import { PAGE_PRIORITY_SKIP_KEY, resolveDefaultPagePriority } from '../lib/admin/page-priority';
 import { groupedByModule, moduleBlockFilter } from '../lib/modules/blocks';
 
 /**
@@ -24,7 +25,7 @@ export const Pages: CollectionConfig = {
   labels: { singular: 'Страница', plural: 'Страницы' },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
+    defaultColumns: ['title', 'slug', 'priority', '_status', 'updatedAt'],
     group: 'Контент',
     // Предпросмотр открывает страницу такой, какой её увидит посетитель.
     preview: (doc) => previewPath('', doc?.['slug']),
@@ -35,6 +36,28 @@ export const Pages: CollectionConfig = {
         ],
       },
     },
+  },
+  defaultSort: 'priority',
+  hooks: {
+    afterChange: [
+      async ({ doc, req, context }) => {
+        const nextPriority = resolveDefaultPagePriority(
+          doc?.['priority'],
+          doc?.['id'],
+          Boolean(context?.[PAGE_PRIORITY_SKIP_KEY]),
+        );
+        if (nextPriority === null) return doc;
+        await req.payload.update({
+          collection: 'pages',
+          id: doc['id'],
+          data: { priority: nextPriority },
+          draft: doc?.['_status'] !== 'published',
+          req,
+          context: { ...req.context, [PAGE_PRIORITY_SKIP_KEY]: true },
+        });
+        return { ...doc, priority: nextPriority };
+      },
+    ],
   },
   versions: {
     drafts: {
@@ -51,7 +74,7 @@ export const Pages: CollectionConfig = {
           label: 'Заголовок',
           type: 'text',
           required: true,
-          admin: { width: '55%' },
+          admin: { width: '48%' },
         },
         {
           name: 'slug',
@@ -69,8 +92,19 @@ export const Pages: CollectionConfig = {
             return taken === null || `Адрес «${taken}/…» занят разделом сайта - выберите другой.`;
           },
           admin: {
-            width: '45%',
+            width: '36%',
             description: 'Часть URL после домена. Главная — пустая строка. Без ведущего слэша.',
+          },
+        },
+        {
+          name: 'priority',
+          label: 'Приоритет',
+          type: 'number',
+          index: true,
+          admin: {
+            width: '16%',
+            description:
+              'Меньше число - выше в списке «Страницы». Если оставить пустым, подставится ID страницы.',
           },
         },
       ],

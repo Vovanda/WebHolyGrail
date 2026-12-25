@@ -97,6 +97,7 @@ import * as migration_20261224_012032_channel_title from './20261224_012032_chan
 import * as migration_20261224_205525_menus_and_navigation_slots from './20261224_205525_menus_and_navigation_slots';
 import * as migration_20261224_235541_context_panel_and_sidebar from './20261224_235541_context_panel_and_sidebar';
 import * as migration_20261225_042241_shop_order_token_and_recipients from './20261225_042241_shop_order_token_and_recipients';
+import * as migration_20261225_051049_pages_priority from './20261225_051049_pages_priority';
 
 export const migrations = [
   {
@@ -593,5 +594,10 @@ export const migrations = [
     up: migration_20261225_042241_shop_order_token_and_recipients.up,
     down: migration_20261225_042241_shop_order_token_and_recipients.down,
     name: '20261225_042241_shop_order_token_and_recipients',
+  },
+  {
+    up: migration_20261225_051049_pages_priority.up,
+    down: migration_20261225_051049_pages_priority.down,
+    name: '20261225_051049_pages_priority',
   },
 ];
