@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
   DEFAULT_PREVIEW_PANE_STATE,
@@ -49,12 +40,13 @@ function writeStoredState(state: PreviewPaneState): void {
  * Вертикальный разделитель ширины и кнопка стороны (слева/справа) для Live Preview.
  *
  * @remarks
- * Подключён как provider в `payload.config.ts`, поэтому всегда рендерит `{children}`.
- * Состояние хранится в localStorage и применяется переменными на обёртке формы.
+ * Подключён как provider в `payload.config.ts`, поэтому возвращает ровно `{children}`
+ * без лишних соседних слотов в React-дереве (иначе SSR и клиент расходятся по `useId()`).
+ * Сплиттер и кнопка стороны монтируются в DOM панели предпросмотра через `useEffect`,
+ * состояние хранится в `localStorage` и применяется CSS-переменными на обёртке формы.
  */
 export function PreviewPaneControls({ children }: { readonly children?: ReactNode }) {
   const [state, setState] = useState<PreviewPaneState>(DEFAULT_PREVIEW_PANE_STATE);
-  const [hydrated, setHydrated] = useState(false);
   const [wrapper, setWrapper] = useState<HTMLElement | null>(null);
   const [toolbarControls, setToolbarControls] = useState<HTMLElement | null>(null);
   const draggingRef = useRef(false);
@@ -63,12 +55,6 @@ export function PreviewPaneControls({ children }: { readonly children?: ReactNod
 
   useEffect(() => {
     setState(readStoredState());
-    setHydrated(true);
-  }, []);
-
-  const updateState = useCallback((next: PreviewPaneState) => {
-    setState(next);
-    writeStoredState(next);
   }, []);
 
   // Следим за появлением/закрытием панели Live Preview при переходах между документами.
@@ -117,12 +103,160 @@ export function PreviewPaneControls({ children }: { readonly children?: ReactNod
     if (!wrapper) return;
     wrapper.style.setProperty('--whg-preview-width', `${state.widthPct}%`);
     wrapper.dataset['whgPreviewSide'] = state.side;
+    const splitter = wrapper.querySelector<HTMLElement>(':scope > .whg-preview-splitter');
+    if (splitter) {
+      splitter.setAttribute('aria-valuenow', String(Math.round(state.widthPct)));
+    }
     return () => {
       wrapper.style.removeProperty('--whg-preview-width');
       delete wrapper.dataset['whgPreviewSide'];
       delete wrapper.dataset['whgResizing'];
     };
   }, [wrapper, state.widthPct, state.side]);
+
+  // Монтируем вертикальный разделитель ширины прямо в обёртку Live Preview.
+  useEffect(() => {
+    if (!wrapper) return;
+    const splitter = document.createElement('div');
+    splitter.className = 'whg-preview-splitter';
+    splitter.setAttribute('role', 'separator');
+    splitter.setAttribute('aria-orientation', 'vertical');
+    splitter.setAttribute('aria-label', 'Ширина предпросмотра');
+    splitter.setAttribute('aria-valuemin', String(MIN_PREVIEW_WIDTH_PCT));
+    splitter.setAttribute('aria-valuemax', String(MAX_PREVIEW_WIDTH_PCT));
+    splitter.setAttribute('aria-valuenow', String(Math.round(stateRef.current.widthPct)));
+    splitter.tabIndex = 0;
+    splitter.title = 'Потяните для изменения ширины (двойной клик - сброс на 50%)';
+
+    const updateState = (next: PreviewPaneState) => {
+      setState(next);
+      writeStoredState(next);
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      draggingRef.current = true;
+      wrapper.dataset['whgResizing'] = 'true';
+      splitter.setPointerCapture(event.pointerId);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!draggingRef.current) return;
+      const rect = wrapper.getBoundingClientRect();
+      const widthPct = computeWidthPctFromPointer(
+        event.clientX,
+        rect.left,
+        rect.width,
+        stateRef.current.side,
+      );
+      wrapper.style.setProperty('--whg-preview-width', `${widthPct}%`);
+      splitter.setAttribute('aria-valuenow', String(Math.round(widthPct)));
+      setState((prev) => (prev.widthPct === widthPct ? prev : { ...prev, widthPct }));
+    };
+
+    const stopDragging = (event: PointerEvent) => {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      delete wrapper.dataset['whgResizing'];
+      if (splitter.hasPointerCapture(event.pointerId)) {
+        splitter.releasePointerCapture(event.pointerId);
+      }
+      writeStoredState(stateRef.current);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        const nextWidth = stepPreviewWidth(
+          stateRef.current.widthPct,
+          event.key,
+          stateRef.current.side,
+        );
+        updateState({ ...stateRef.current, widthPct: nextWidth });
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        updateState({ ...stateRef.current, widthPct: DEFAULT_PREVIEW_WIDTH_PCT });
+      }
+    };
+
+    const onDoubleClick = () => {
+      updateState({ ...stateRef.current, widthPct: DEFAULT_PREVIEW_WIDTH_PCT });
+    };
+
+    splitter.addEventListener('pointerdown', onPointerDown);
+    splitter.addEventListener('pointermove', onPointerMove);
+    splitter.addEventListener('pointerup', stopDragging);
+    splitter.addEventListener('pointercancel', stopDragging);
+    splitter.addEventListener('keydown', onKeyDown);
+    splitter.addEventListener('dblclick', onDoubleClick);
+    wrapper.appendChild(splitter);
+
+    return () => {
+      splitter.removeEventListener('pointerdown', onPointerDown);
+      splitter.removeEventListener('pointermove', onPointerMove);
+      splitter.removeEventListener('pointerup', stopDragging);
+      splitter.removeEventListener('pointercancel', stopDragging);
+      splitter.removeEventListener('keydown', onKeyDown);
+      splitter.removeEventListener('dblclick', onDoubleClick);
+      splitter.remove();
+    };
+  }, [wrapper]);
+
+  // Монтируем кнопку переключения стороны ⇄ в тулбар Live Preview.
+  useEffect(() => {
+    if (!toolbarControls) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'whg-preview-side-btn';
+    btn.textContent = '⇄';
+
+    const syncAttrs = (side: PreviewPaneState['side']) => {
+      btn.setAttribute(
+        'aria-label',
+        side === 'left' ? 'Переместить предпросмотр вправо' : 'Переместить предпросмотр влево',
+      );
+      btn.setAttribute('aria-pressed', String(side === 'left'));
+      btn.title =
+        side === 'left'
+          ? 'Предпросмотр слева - перенести вправо'
+          : 'Предпросмотр справа - перенести влево';
+    };
+
+    syncAttrs(stateRef.current.side);
+
+    const onClick = () => {
+      const nextSide = stateRef.current.side === 'left' ? 'right' : 'left';
+      const next: PreviewPaneState = { ...stateRef.current, side: nextSide };
+      syncAttrs(nextSide);
+      setState(next);
+      writeStoredState(next);
+    };
+
+    btn.addEventListener('click', onClick);
+    toolbarControls.appendChild(btn);
+
+    return () => {
+      btn.removeEventListener('click', onClick);
+      btn.remove();
+    };
+  }, [toolbarControls]);
+
+  // Синхронизируем атрибуты кнопки стороны при смене состояния извне/storage.
+  useEffect(() => {
+    if (!toolbarControls) return;
+    const btn = toolbarControls.querySelector<HTMLButtonElement>(':scope > .whg-preview-side-btn');
+    if (!btn) return;
+    btn.setAttribute(
+      'aria-label',
+      state.side === 'left' ? 'Переместить предпросмотр вправо' : 'Переместить предпросмотр влево',
+    );
+    btn.setAttribute('aria-pressed', String(state.side === 'left'));
+    btn.title =
+      state.side === 'left'
+        ? 'Предпросмотр слева - перенести вправо'
+        : 'Предпросмотр справа - перенести влево';
+  }, [toolbarControls, state.side]);
 
   // Держим нижний край панели превью ровно у нижней кромки окна, чтобы
   // горизонтальный скроллбар оставался виден даже при scrollTop = 0.
@@ -156,127 +290,5 @@ export function PreviewPaneControls({ children }: { readonly children?: ReactNod
     };
   }, [wrapper]);
 
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (!wrapper || event.button !== 0) return;
-      event.preventDefault();
-      draggingRef.current = true;
-      wrapper.dataset['whgResizing'] = 'true';
-      event.currentTarget.setPointerCapture(event.pointerId);
-    },
-    [wrapper],
-  );
-
-  const onPointerMove = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (!draggingRef.current || !wrapper) return;
-      const rect = wrapper.getBoundingClientRect();
-      const widthPct = computeWidthPctFromPointer(
-        event.clientX,
-        rect.left,
-        rect.width,
-        stateRef.current.side,
-      );
-      wrapper.style.setProperty('--whg-preview-width', `${widthPct}%`);
-      setState((prev) => (prev.widthPct === widthPct ? prev : { ...prev, widthPct }));
-    },
-    [wrapper],
-  );
-
-  const stopDragging = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (!draggingRef.current) return;
-      draggingRef.current = false;
-      if (wrapper) delete wrapper.dataset['whgResizing'];
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-      writeStoredState(stateRef.current);
-    },
-    [wrapper],
-  );
-
-  const onKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault();
-        const nextWidth = stepPreviewWidth(
-          stateRef.current.widthPct,
-          event.key,
-          stateRef.current.side,
-        );
-        updateState({ ...stateRef.current, widthPct: nextWidth });
-      } else if (event.key === 'Home') {
-        event.preventDefault();
-        updateState({ ...stateRef.current, widthPct: DEFAULT_PREVIEW_WIDTH_PCT });
-      }
-    },
-    [updateState],
-  );
-
-  const onDoubleClick = useCallback(() => {
-    updateState({ ...stateRef.current, widthPct: DEFAULT_PREVIEW_WIDTH_PCT });
-  }, [updateState]);
-
-  const toggleSide = useCallback(() => {
-    const side = stateRef.current.side === 'left' ? 'right' : 'left';
-    updateState({ ...stateRef.current, side });
-  }, [updateState]);
-
-  const splitterPortal =
-    hydrated && wrapper
-      ? createPortal(
-          <div
-            className="whg-preview-splitter"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Ширина предпросмотра"
-            aria-valuemin={MIN_PREVIEW_WIDTH_PCT}
-            aria-valuemax={MAX_PREVIEW_WIDTH_PCT}
-            aria-valuenow={Math.round(state.widthPct)}
-            tabIndex={0}
-            title="Потяните для изменения ширины (двойной клик - сброс на 50%)"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={stopDragging}
-            onPointerCancel={stopDragging}
-            onKeyDown={onKeyDown}
-            onDoubleClick={onDoubleClick}
-          />,
-          wrapper,
-        )
-      : null;
-
-  const sideTogglePortal =
-    hydrated && toolbarControls
-      ? createPortal(
-          <button
-            type="button"
-            className="whg-preview-side-btn"
-            aria-label={
-              state.side === 'left'
-                ? 'Переместить предпросмотр вправо'
-                : 'Переместить предпросмотр влево'
-            }
-            aria-pressed={state.side === 'left'}
-            title={
-              state.side === 'left'
-                ? 'Предпросмотр слева - перенести вправо'
-                : 'Предпросмотр справа - перенести влево'
-            }
-            onClick={toggleSide}
-          >
-            ⇄
-          </button>,
-          toolbarControls,
-        )
-      : null;
-
-  return (
-    <>
-      {children}
-      {splitterPortal}
-      {sideTogglePortal}
-    </>
-  );
+  return <>{children}</>;
 }
