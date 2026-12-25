@@ -20,7 +20,7 @@ description: Унифицированный канон detail-модалок Web
 
 - **Не nav-drawer** (постоянная панель layout'а — NavDrawer, sidebar). Это `whg-layouts → Drawer-канон`.
 - **Не popover/tooltip** (одна строка возле триггера). Другой паттерн.
-- **Не lightbox медиа** — для галерей фото используем `yet-another-react-lightbox` через `PhotoLightbox` / `LightboxImageGroup`.
+- **Не lightbox медиа** — для галерей фото и видео используем единый `PageLightbox` (`MediaImage` с `data-zoom` / `data-zoom-embed`).
 
 Detail-модалка — overlay для **одной целостной сущности** у которой есть своя полная страница для SEO/шаринга.
 
@@ -249,9 +249,10 @@ import { MasterDetailDrawerRoot } from '@/blocks/<site>/masters/MasterDetailDraw
 
 ## Использовать готовое
 
-- **`DetailDrawer.tsx`** (`primitives/DetailDrawer.tsx`) — generic overlay + slide + hash routing + Esc + body-lock + крестик top-right. Принимает `placement?: 'right' | 'left' | 'center' | 'bottom' | 'fullscreen'` (расширяется по мере нужды, см. R9).
-- **`openDetail(slug)`** хелпер — `history.pushState` + dispatch hashchange.
-- **`parseHash()`** хелпер — разбор `#d=<kind>:<id>`.
+- **`DetailDrawer.tsx`** (`primitives/DetailDrawer.tsx`) — при `placement="left"|"right"` делегирует в push-`SidePanel` и работает через общий конечный автомат дока `SidePanel/panel-machine.ts` и 1-слотную историю `panel-history.ts` (без конфликта с фильтрами/каталогом/навигацией на той же стороне; свайп, иконки-табы, перетекание ширины и сохранение прокрутки из коробки). При `placement="center"` рендерит модальный диалог с backdrop и `body`-локом.
+- **`SidePanelBootstrap.tsx`** — синхронный pre-paint скрипт для мгновенного открытия `#d=<kind>:<key>` на кадре 0 без прыжка.
+- **`openDetail(slug)`** — обновляет `#d=...` (через `replaceState`, если док уже открыт или активна другая карточка, иначе `pushState`) с сохранением полей Next.js в `history.state`.
+- **`closeDetail()`** — снимает `#d=...` (через `history.back()` с сохранением прокрутки, если запись наша, или `replaceState` при прямом входе).
 
 ## Анти-паттерны
 
