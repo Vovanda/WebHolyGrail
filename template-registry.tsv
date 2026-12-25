@@ -797,7 +797,6 @@ mirror	src/cms/src/admin/components/CompactRichTextField.tsx
 mirror	src/cms/src/admin/components/CompactRichTextShell.tsx
 mirror	src/cms/src/admin/components/CompactUploadManyField.tsx
 mirror	src/cms/src/admin/components/ComplianceNotice.tsx
-mirror	src/cms/src/admin/components/DensityToggle.tsx
 mirror	src/cms/src/admin/components/FieldHelpDescription.tsx
 mirror	src/cms/src/admin/components/help-popover-position.test.ts
 mirror	src/cms/src/admin/components/help-popover-position.ts

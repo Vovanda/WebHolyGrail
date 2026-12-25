@@ -3,8 +3,8 @@
 /*
   Плотность админки: переопределяем штатные токены Payload (--base-px, --gutter-h,
   высоты шапок) поверх @layer payload-default. По умолчанию компактно (15px вместо 20px),
-  на сенсорных экранах остаётся 18px ради удобных тач-целей. Переключатель DensityToggle
-  ставит data-whg-density="compact" | "dense" | "comfortable" на <html>.
+  на сенсорных экранах остаётся 18px ради удобных тач-целей. Выбор стиля в AdminStyleField
+  (и инициализация в AdminNavClient) ставит data-whg-density="compact" | "dense" | "comfortable".
 */
 :root,
 html[data-whg-density='compact'] {
