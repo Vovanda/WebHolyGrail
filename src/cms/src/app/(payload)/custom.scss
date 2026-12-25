@@ -698,6 +698,12 @@ $whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   outline-offset: 1px;
 }
 
+/* Штатный max-height: calc(var(--base) * 10) (~160-200px) в Payload обрезает 6-й пункт
+   «Удалить» в меню действий строки (...). Даём поповерам комфортную высоту без клиппинга. */
+.popup__scroll-container {
+  max-height: min(360px, 65dvh);
+}
+
 .whg-block-dot {
   display: none;
 }
