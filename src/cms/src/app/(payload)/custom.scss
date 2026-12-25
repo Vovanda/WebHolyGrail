@@ -483,13 +483,20 @@ $whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 .whg-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 25;
+  z-index: 31;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   background: rgb(0 0 0 / 0.42);
   backdrop-filter: blur(2px);
+}
+
+/* Системные дроверы Payload (выбор медиа/ссылок/блоков) всегда поверх наших модалок,
+   но ниже тостов (--z-status: 40) и выпадающих списков (--z-popup: 60). */
+.payload__modal-container,
+.payload__modal-item {
+  z-index: 35 !important;
 }
 
 .whg-modal-backdrop[hidden] {
@@ -515,29 +522,23 @@ $whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .whg-modal-backdrop--fullscreen {
-  z-index: 50;
-  padding: 0;
-  align-items: stretch;
-  justify-content: stretch;
+  padding: 24px;
 }
 
 .whg-modal--fullscreen {
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  border-radius: 0;
-  border: 0;
-  box-shadow: none;
+  width: min(920px, calc(100vw - 48px));
+  height: min(88dvh, 860px);
+  max-height: calc(100dvh - 48px);
 }
 
 .whg-modal--fullscreen .whg-modal__head {
-  padding: 8px 14px;
+  padding: 10px 16px;
 }
 
 .whg-modal--fullscreen .whg-modal__body {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   padding: 0;
 }
 
@@ -577,26 +578,57 @@ $whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
 .whg-modal-richtext .fixed-toolbar {
   display: flex !important;
-  position: sticky;
-  top: 0;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  height: auto !important;
+  min-height: 40px;
+  position: relative;
+  top: 0 !important;
   z-index: 3;
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--theme-elevation-150);
   border-radius: 0;
+  background: var(--theme-elevation-0);
+  transform: none;
 }
 
 .whg-modal-richtext .editor-container {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
   border-radius: 0;
   border-left: 0;
   border-right: 0;
   border-bottom: 0;
 }
 
+.whg-modal-richtext .editor-container::-webkit-scrollbar {
+  width: 10px;
+}
+
+.whg-modal-richtext .editor-container::-webkit-scrollbar-track {
+  background: var(--theme-elevation-100);
+  border-left: 1px solid var(--theme-elevation-150);
+}
+
+.whg-modal-richtext .editor-container::-webkit-scrollbar-thumb {
+  background: var(--theme-elevation-450, var(--theme-elevation-400));
+  border-radius: 5px;
+  border: 2px solid var(--theme-elevation-100);
+}
+
+.whg-modal-richtext .editor-container::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-elevation-600);
+}
+
 .whg-modal-richtext .ContentEditable__root {
-  min-height: calc(100dvh - 120px) !important;
+  min-height: 360px !important;
   max-height: none !important;
   overflow: visible !important;
-  padding: 16px 24px 32px 44px !important;
+  padding: 20px 32px 36px 48px !important;
 }
 
 .whg-richtext-snippet {
@@ -660,29 +692,7 @@ $whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   background: var(--theme-elevation-100);
 }
 
-.whg-modal__close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--theme-elevation-600);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.whg-modal__close:hover {
-  background: var(--theme-elevation-150);
-  color: var(--theme-text);
-}
-
 .whg-modal__done:focus-visible,
-.whg-modal__close:focus-visible,
 .whg-pager__btn:focus-visible {
   outline: 2px solid var(--theme-elevation-500);
   outline-offset: 1px;
@@ -854,12 +864,27 @@ $whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
     border-bottom: 0;
   }
 
+  .whg-modal-backdrop--fullscreen {
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
   .whg-modal--fullscreen {
-    width: 100vw;
+    width: 100%;
     height: 100dvh;
     max-height: 100dvh;
     border-radius: 0;
     border: 0;
+    box-shadow: none;
+  }
+
+  .whg-modal--fullscreen .whg-modal__head {
+    padding: 8px 12px;
+  }
+
+  .whg-modal-richtext .fixed-toolbar {
+    padding-inline: 6px;
   }
 
   .whg-modal-richtext .ContentEditable__root {
@@ -879,7 +904,6 @@ $whg-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
 @media (pointer: coarse) {
   .whg-modal__done,
-  .whg-modal__close,
   .whg-pager__btn {
     min-width: 40px;
     min-height: 40px;

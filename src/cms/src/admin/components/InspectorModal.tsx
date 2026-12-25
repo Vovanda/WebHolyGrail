@@ -21,8 +21,9 @@ export interface InspectorModalProps {
  * полей (массивы, множественные файлы, код).
  *
  * @remarks
- * `z-index: 25` — ниже системных дроверов Payload (`--z-modal: 30`), поэтому
- * окна «Выбрать из существующих» и «Создать» всегда открываются поверх нашего.
+ * `z-index: 31` — выше шапки Payload (`.app-header`, `--z-modal: 30`), но ниже
+ * системных дроверов Payload (`.payload__modal-container`, поднятых до `35`),
+ * поэтому окна «Выбрать из существующих» и «Создать» всегда открываются поверх.
  * Рендерится порталом в `document.body`, чтобы не обрезалось карточками блоков.
  */
 export function InspectorModal({
@@ -121,14 +122,6 @@ export function InspectorModal({
           <div className="whg-modal__head-actions">
             <button type="button" className="whg-modal__done" onClick={onClose}>
               Готово
-            </button>
-            <button
-              type="button"
-              className="whg-modal__close"
-              onClick={onClose}
-              aria-label="Закрыть окно"
-            >
-              ×
             </button>
           </div>
         </header>
