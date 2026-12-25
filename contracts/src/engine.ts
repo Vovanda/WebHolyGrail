@@ -19,21 +19,39 @@ export type {
 } from './media';
 export { MEDIA_RENDITIONS, fileKindOf, frameAspectOf } from './media';
 export {
+  PREVIEW_BLOCK_LINK_MESSAGE,
+  PREVIEW_BLOCK_RECT_MESSAGE,
   PREVIEW_SCROLL_DEBOUNCE_MS,
   PREVIEW_SCROLL_DURATION_MAX_MS,
   PREVIEW_SCROLL_DURATION_MIN_MS,
   PREVIEW_SCROLL_ECHO_MS,
   PREVIEW_SCROLL_MESSAGE,
+  computeConnectorCurve,
+  computeRevealScrollTop,
   easeOutCubic,
+  findActiveBlockAnchor,
   interpolateScrollTop,
+  previewBlockLinkMessage,
+  previewBlockRectMessage,
   previewScrollMessage,
+  readPreviewBlockLink,
+  readPreviewBlockRect,
   readPreviewScroll,
+  readPreviewScrollPayload,
   scrollDurationFor,
   scrollRatio,
   scrollTopFor,
+  scrollTopForBlockAnchor,
   shouldSyncScroll,
 } from './preview-scroll';
-export type { PreviewScrollMessage } from './preview-scroll';
+export type {
+  BlockVerticalRect,
+  ConnectorCurve,
+  PreviewBlockAnchor,
+  PreviewBlockLinkMessage,
+  PreviewBlockRectMessage,
+  PreviewScrollMessage,
+} from './preview-scroll';
 
 export type {
   BlockNode,

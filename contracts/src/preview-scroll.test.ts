@@ -5,13 +5,22 @@ import {
   PREVIEW_SCROLL_DURATION_MAX_MS,
   PREVIEW_SCROLL_DURATION_MIN_MS,
   PREVIEW_SCROLL_ECHO_MS,
+  computeConnectorCurve,
+  computeRevealScrollTop,
   easeOutCubic,
+  findActiveBlockAnchor,
   interpolateScrollTop,
+  previewBlockLinkMessage,
+  previewBlockRectMessage,
   previewScrollMessage,
+  readPreviewBlockLink,
+  readPreviewBlockRect,
   readPreviewScroll,
+  readPreviewScrollPayload,
   scrollDurationFor,
   scrollRatio,
   scrollTopFor,
+  scrollTopForBlockAnchor,
   shouldSyncScroll,
 } from './preview-scroll';
 
@@ -92,5 +101,118 @@ describe('прокрутка предпросмотра', () => {
     [200, 800, 1, 800],
   ])('interpolateScrollTop(%s, %s, %s) -> %s', (from, to, progress, expected) => {
     expect(interpolateScrollTop(from, to, progress)).toBe(expected);
+  });
+
+  it('previewScrollMessage переносит якорь блока и валидирует его при чтении', () => {
+    const msg = previewScrollMessage(0.4, { index: 2, progress: 0.75 });
+    expect(readPreviewScrollPayload(msg)).toEqual({
+      ratio: 0.4,
+      block: { index: 2, progress: 0.75 },
+    });
+    expect(readPreviewScroll(msg)).toBe(0.4);
+    expect(
+      readPreviewScrollPayload(previewScrollMessage(0.5, { index: -1, progress: 0.2 })),
+    ).toEqual({ ratio: 0.5 });
+  });
+
+  it.each([
+    [0, true, { index: 0, scrollIntoView: true }],
+    [3, false, { index: 3, scrollIntoView: false }],
+    [null, false, { index: null, scrollIntoView: false }],
+    [-2, true, { index: null, scrollIntoView: false }],
+  ])('previewBlockLinkMessage(%s, scroll=%s) round-trip', (index, scrollIntoView, expected) => {
+    expect(readPreviewBlockLink(previewBlockLinkMessage(index, { scrollIntoView }))).toEqual(
+      expected,
+    );
+  });
+
+  it('readPreviewBlockRect принимает валидный прямоугольник и отбрасывает битый', () => {
+    const rect = previewBlockRectMessage({
+      index: 1,
+      top: 120,
+      bottom: 420,
+      left: 0,
+      right: 390,
+      viewportWidth: 390,
+      viewportHeight: 844,
+    });
+    expect(readPreviewBlockRect(rect)).toEqual(rect);
+    expect(readPreviewBlockRect({ ...rect, viewportWidth: 0 })).toBeNull();
+    expect(readPreviewBlockRect({ ...rect, index: -1 })).toBeNull();
+  });
+
+  it.each([
+    // Блок 1 раскрыт на 2000px (как в штатном Payload): в любой точке внутри него держимся на index=1
+    [
+      [
+        { top: -240, height: 40 },
+        { top: -200, height: 2000 },
+        { top: 1800, height: 40 },
+      ],
+      200,
+      { index: 1, progress: 0.2 },
+    ],
+    [
+      [
+        { top: -1400, height: 40 },
+        { top: -1360, height: 2000 },
+        { top: 640, height: 40 },
+      ],
+      240,
+      { index: 1, progress: 0.8 },
+    ],
+    // Выше первого блока -> начало первого
+    [
+      [
+        { top: 300, height: 200 },
+        { top: 520, height: 200 },
+      ],
+      100,
+      { index: 0, progress: 0 },
+    ],
+    // Ниже всех блоков -> конец последнего
+    [
+      [
+        { top: -500, height: 100 },
+        { top: -380, height: 100 },
+      ],
+      200,
+      { index: 1, progress: 1 },
+    ],
+  ])('findActiveBlockAnchor находит активный блок %#', (rects, anchorY, expected) => {
+    const res = findActiveBlockAnchor(rects, anchorY);
+    expect(res?.index).toBe(expected.index);
+    expect(res?.progress).toBeCloseTo(expected.progress, 4);
+  });
+
+  it.each([
+    [1000, 500, 0, 800, 4000, 800],
+    [1000, 500, 0.5, 800, 4000, 1050],
+    [1000, 500, 1, 800, 4000, 1300],
+    [0, 300, 0, 800, 4000, 0],
+    [3800, 400, 1, 800, 4000, 3200],
+  ])(
+    'scrollTopForBlockAnchor(%s, %s, %s, %s, %s) -> %s',
+    (top, height, progress, vh, sh, expected) => {
+      expect(scrollTopForBlockAnchor(top, height, progress, vh, sh)).toBe(expected);
+    },
+  );
+
+  it.each([
+    // Уже виден в окне -> null (не дёргаем экран)
+    [500, 600, 400, 800, 4000, null],
+    // Ниже экрана -> подводим к верху с отступом
+    [0, 1800, 400, 800, 4000, 1736],
+    // Выше экрана -> подводим вверх
+    [2200, 400, 300, 800, 4000, 336],
+  ])('computeRevealScrollTop(cur=%s, top=%s, h=%s) -> %s', (cur, top, h, vh, sh, expected) => {
+    expect(computeRevealScrollTop(cur, top, h, vh, sh)).toBe(expected);
+  });
+
+  it('computeConnectorCurve строит плавную кривую Безье вправо и влево', () => {
+    const right = computeConnectorCurve({ x: 600, y: 240 }, { x: 740, y: 310 });
+    expect(right.d).toBe('M 600 240 C 663 240, 677 310, 740 310');
+    const left = computeConnectorCurve({ x: 740, y: 240 }, { x: 600, y: 310 });
+    expect(left.d).toBe('M 740 240 C 677 240, 663 310, 600 310');
   });
 });
