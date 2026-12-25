@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -31,6 +31,10 @@ const hasKeygen =
   spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', keyBase], {
     encoding: 'utf8',
   }).status === 0;
+// Скрипты гейтов живут в template-репо (зона skip); в дочерних инстансах без
+// них тесты пропускаются, как и promote/signatures в ci-workflows.test.ts.
+const canTestSign = hasKeygen && existsSync(SIGN);
+const canTestWait = hasKeygen && existsSync(WAIT);
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -94,7 +98,7 @@ const run = (script: string, args: string[], cwd: string, path?: string) =>
   });
 
 describe('check-signatures.sh: подпись дошедшего коммита', () => {
-  it.skipIf(!hasKeygen)(
+  it.skipIf(!canTestSign)(
     'подписанный коммит с большим сообщением проходит без ложного SIGPIPE',
     () => {
       const { repo, base } = setup('sign-ok', { signed: true, big: true });
@@ -105,7 +109,7 @@ describe('check-signatures.sh: подпись дошедшего коммита'
     },
   );
 
-  it.skipIf(!hasKeygen)('неподписанный коммит ловится с именем коммита', () => {
+  it.skipIf(!canTestSign)('неподписанный коммит ловится с именем коммита', () => {
     const { repo, base, head } = setup('sign-bad', { signed: false });
     const r = run(SIGN, ['feat', base], repo);
     expect(r.status).toBe(1);
@@ -115,7 +119,7 @@ describe('check-signatures.sh: подпись дошедшего коммита'
 });
 
 describe('wait-for-checks.sh: гейт переноса', () => {
-  it.skipIf(!hasKeygen)('подписанная голова с зелёным обязательным чеком пропускается', () => {
+  it.skipIf(!canTestWait)('подписанная голова с зелёным обязательным чеком пропускается', () => {
     const { repo, root } = {
       ...setup('wait-ok', { signed: true, big: true }),
       root: resolve(dir, 'wait-ok'),
@@ -126,7 +130,7 @@ describe('wait-for-checks.sh: гейт переноса', () => {
     expect(r.stdout).toContain('несёт подпись');
   });
 
-  it.skipIf(!hasKeygen)('неподписанная голова останавливает перенос до чеков', () => {
+  it.skipIf(!canTestWait)('неподписанная голова останавливает перенос до чеков', () => {
     const root = resolve(dir, 'wait-unsigned');
     const { repo } = setup('wait-unsigned', { signed: false });
     const bin = fakeGh(root, 'success');
@@ -135,7 +139,7 @@ describe('wait-for-checks.sh: гейт переноса', () => {
     expect(r.stdout + r.stderr).toContain('не несёт подписи');
   });
 
-  it.skipIf(!hasKeygen)('красный обязательный чек останавливает перенос', () => {
+  it.skipIf(!canTestWait)('красный обязательный чек останавливает перенос', () => {
     const root = resolve(dir, 'wait-red');
     const { repo } = setup('wait-red', { signed: true });
     const bin = fakeGh(root, 'failure');

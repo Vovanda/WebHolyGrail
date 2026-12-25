@@ -623,11 +623,11 @@ if (writing && (brought.size > 0 || touchedPackages || touchedSchema)) {
   поэтому он пересобирается на каждом круге, где что-то записано.
 */
 if (writing && (stats.copied > 0 || stats.deleted > 0)) {
-  runStep(
-    'реестр зон пересобран',
-    'node scripts/zones.mjs',
-    'Сделайте сами: node scripts/zones.mjs',
-  );
+  const hadRegistry = fs.existsSync(path.join(INSTANCE, REGISTRY));
+  const zonesCmd = hadRegistry
+    ? 'node scripts/zones.mjs'
+    : 'node scripts/zones.mjs --all && node scripts/zones.mjs';
+  runStep('реестр зон пересобран', zonesCmd, 'Сделайте сами: node scripts/zones.mjs --all');
 }
 
 if (cleanupSource) fs.rmSync(sourceDir, { recursive: true, force: true });
