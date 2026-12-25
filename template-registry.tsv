@@ -225,10 +225,13 @@ mirror	src/client/src/blocks/layout/ContextNavPanel.tsx
 mirror	src/client/src/blocks/layout/CookieConsentBanner.tsx
 mirror	src/client/src/blocks/layout/Footer.test.tsx
 mirror	src/client/src/blocks/layout/Footer.tsx
+mirror	src/client/src/blocks/layout/FooterSlotColumns.tsx
 mirror	src/client/src/blocks/layout/Header.tsx
 mirror	src/client/src/blocks/layout/HeaderNav.test.tsx
 mirror	src/client/src/blocks/layout/HeaderNav.tsx
 mirror	src/client/src/blocks/layout/NavDrawer.tsx
+mirror	src/client/src/blocks/layout/NavigationProvider.test.tsx
+mirror	src/client/src/blocks/layout/NavigationProvider.tsx
 mirror	src/client/src/blocks/layout/ThemeToggle.tsx
 mirror	src/client/src/blocks/primitives/AchievementBanner.tsx
 mirror	src/client/src/blocks/primitives/BannerSlider.tsx
@@ -477,6 +480,7 @@ mirror	src/client/src/layouts/site-layout/panel-routes.ts
 mirror	src/client/src/layouts/site-layout/panel-visibility.test.ts
 mirror	src/client/src/layouts/site-layout/panel-visibility.ts
 mirror	src/client/src/layouts/site-layout/renderPanelContent.tsx
+mirror	src/client/src/layouts/site-layout/RoutePanelGate.tsx
 mirror	src/client/src/layouts/site-layout/SiteLayout.test.tsx
 mirror	src/client/src/layouts/site-layout/SiteLayout.tsx
 overlay	src/client/src/lib/analytics.tsx

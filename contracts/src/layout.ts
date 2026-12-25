@@ -111,6 +111,15 @@ export interface PanelConfig {
    */
   readonly routes?: ReadonlyArray<string>;
 
+  /**
+   * На каких адресах панель скрывается (имеет приоритет над `routes`).
+   *
+   * @remarks
+   * Полезно для панелей «везде, кроме магазина/видео» или «на всём блоге,
+   * кроме черновика» без перечисления всех остальных разделов сайта.
+   */
+  readonly excludeRoutes?: ReadonlyArray<string>;
+
   /** Метаданные для будущего конструктора (иконка таб-кнопки, человеческий title). */
   readonly meta?: {
     readonly title?: string;
