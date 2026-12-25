@@ -780,9 +780,10 @@
     z-index: 15;
   }
 
-  /* Тонкий скроллбар внутри панели: появляется после раскрытия (`data-settled="true"`). */
+  /* Тонкий скроллбар внутри панели + контейнерный контекст для компактного вида блоков (`@container`). */
   .side-panel__body {
     scrollbar-gutter: stable;
+    container-type: inline-size;
   }
 
   .side-panel__body::-webkit-scrollbar {
@@ -946,6 +947,8 @@
     visibility: visible;
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
+      width var(--panel-motion-duration) var(--panel-motion-ease),
+      left var(--panel-motion-duration) var(--panel-motion-ease),
       filter var(--panel-motion-duration) var(--panel-motion-ease),
       opacity calc(var(--panel-motion-duration) * 0.7) var(--panel-motion-ease),
       mask-position var(--panel-motion-duration) var(--panel-motion-ease),
@@ -1016,6 +1019,8 @@
     :is(.side-panel--push, .side-panel-sheet)[data-side][data-open='true'] {
       transition:
         transform var(--panel-motion-duration) var(--panel-motion-ease),
+        width var(--panel-motion-duration) var(--panel-motion-ease),
+        left var(--panel-motion-duration) var(--panel-motion-ease),
         clip-path var(--panel-motion-duration) var(--panel-motion-ease),
         filter var(--panel-motion-duration) var(--panel-motion-ease),
         opacity calc(var(--panel-motion-duration) * 0.7) var(--panel-motion-ease),
@@ -1034,6 +1039,8 @@
     .side-panel-slit-host[data-side][data-open='true'] {
       transition:
         transform var(--panel-motion-duration) var(--panel-motion-ease),
+        width var(--panel-motion-duration) var(--panel-motion-ease),
+        left var(--panel-motion-duration) var(--panel-motion-ease),
         clip-path var(--panel-motion-duration) var(--panel-motion-ease),
         visibility 0s;
     }
@@ -1045,6 +1052,32 @@
     body[data-resizing]
       :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host)[data-side] {
       transition: none;
+    }
+  }
+
+  /*
+    При переключении между двумя панелями одной стороны уходящая скрывается мгновенно,
+    чтобы её содержимое и крестик не просвечивали под новой во время 520ms-анимации закрытия.
+  */
+  :is(
+      .side-panel--push,
+      .side-panel-sheet,
+      .side-panel-slit-host
+    )[data-open='false'][data-swapped='true'] {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  /* Входящая при смене таба панель на 1 кадр встаёт в ширину прежней без анимации выезда. */
+  :is(.side-panel--push, .side-panel-sheet, .side-panel-slit-host)[data-swap-in='snap'] {
+    transition: none;
+  }
+
+  @media (pointer: coarse) {
+    [data-part='side-panel-tabs'] .action-button {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
     }
   }
 
@@ -1286,6 +1319,23 @@
     padding-right: 7rem;
   }
 
+  /* Если NavDrawer и кнопка контекстной панели оба слева, смещаем кнопку правее бургера NavDrawer. */
+  [data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left'])
+    [data-part='context-nav-toggle'][data-side='left'] {
+    left: calc(
+      var(--floating-inset-left, var(--side-gutter, 0px)) + 16px +
+        var(--action-button-size, 2.25rem) + 12px
+    );
+  }
+
+  [data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left']):has(
+      [data-part='context-nav-toggle'][data-side='left']
+    )
+    [data-slot='top']
+    .header-center {
+    padding-left: 7rem;
+  }
+
   @media (min-width: 768px) {
     [data-site-shell]:has([data-part='context-nav-toggle'][data-side='left'])
       [data-slot='top']
@@ -1297,6 +1347,22 @@
       [data-slot='top']
       .header-center {
       padding-right: 8rem;
+    }
+
+    [data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left'])
+      [data-part='context-nav-toggle'][data-side='left'] {
+      left: calc(
+        var(--floating-inset-left, var(--side-gutter, 0px)) + 24px +
+          var(--action-button-size, 2.25rem) + 12px
+      );
+    }
+
+    [data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left']):has(
+        [data-part='context-nav-toggle'][data-side='left']
+      )
+      [data-slot='top']
+      .header-center {
+      padding-left: 8rem;
     }
   }
 

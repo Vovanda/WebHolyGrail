@@ -49,6 +49,7 @@ export function VideoSetDrawer({
       side="right"
       width="min(25rem, 88vw)"
       title="Плейлист"
+      icon={<ListIcon />}
       keepOpenOnDesktop
       trigger={({ open, isOpen }) => (
         <button

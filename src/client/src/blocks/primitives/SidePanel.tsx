@@ -1,10 +1,18 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { cn } from '@/lib/utils';
 
+import {
+  getActiveDockWidth,
+  notifyPanelClosed,
+  notifyPanelOpened,
+  usePanelDock,
+  type DockPanelEntry,
+} from './SidePanel/panel-dock';
+import type { CloseReason, PanelOpenOrigin } from './SidePanel/panel-machine';
 import { useEscapeClose } from './SidePanel/useEscapeClose';
 import { useOutsideClose } from './SidePanel/useOutsideClose';
 import { usePanelBodyState } from './SidePanel/usePanelBodyState';
@@ -71,6 +79,8 @@ export interface SidePanelProps {
    */
   readonly width?: string;
   readonly title?: string | undefined;
+  /** Иконка панели для переключения иконками-табами, когда на одной стороне открыто/зарегистрировано `>= 2` панелей. */
+  readonly icon?: React.ReactNode | undefined;
   /** Наименьший отступ сверху, когда кнопка уехала за верх экрана: под шапку сайта. */
   readonly minTop?: number;
   /**
@@ -86,6 +96,10 @@ export interface SidePanelProps {
   readonly alignTop?: 'screen' | 'trigger';
   /** В режиме «рядом» (`squeeze`) не закрывать панель кликом мимо — закрытие по крестику или Esc. По умолчанию `true` для всех сдвигающих панелей. */
   readonly keepOpenOnDesktop?: boolean;
+  /** Shareable hash этой панели (например `#d=dog:mars`), если она синхронизируется с адресом. */
+  readonly hash?: string | null | undefined;
+  /** Управлять ли 1-слотной записью в `window.history` через конечный автомат дока (по умолчанию `true`). */
+  readonly manageHistory?: boolean | undefined;
   readonly className?: string;
 }
 
@@ -95,16 +109,113 @@ export function SidePanel({
   side = 'left',
   width = 'min(20rem, 86vw)',
   title,
+  icon,
   minTop = 80,
   alignTop = 'screen',
   open: openFromOutside,
   onOpenChange,
   keepOpenOnDesktop = true,
+  hash = null,
+  manageHistory = true,
   className,
 }: SidePanelProps) {
+  const panelId = useId();
   const { open, setOpen, close } = usePanelOpen(openFromOutside, onOpenChange);
+  const [swapped, setSwapped] = useState(false);
+  const [swapInWidth, setSwapInWidth] = useState<string | null>(null);
+  const prevOpenRef = useRef(open);
+  const prevHashRef = useRef(hash);
+  const prevWidthRef = useRef(width);
+  const userActionRef = useRef(false);
+  const dockClosingRef = useRef(false);
   const mounted = usePanelMount();
   const settled = usePanelSettled(open);
+
+  const closeFromDock = useCallback(() => {
+    dockClosingRef.current = true;
+    close();
+  }, [close]);
+
+  const requestClose = useCallback(
+    (reason: CloseReason) => {
+      const closed = notifyPanelClosed({ id: panelId, side, reason, keepOpenOnDesktop });
+      if (!closed && reason === 'escape') return;
+      dockClosingRef.current = true;
+      close();
+    },
+    [panelId, side, keepOpenOnDesktop, close],
+  );
+
+  /*
+    Синхронизация с конечным автоматом дока:
+    - при открытии поверх другой панели той же стороны новая панель на 1 кадр
+      встаёт в прежнюю ширину (`data-swap-in="snap"`), а на следующем кадре
+      синхронно с центром перетекает в собственную ширину `width`;
+    - при закрытии снаружи (контролируемый `open={false}`) обновляет автомат.
+  */
+  useLayoutEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    const prevHash = prevHashRef.current;
+    const prevWidthVal = prevWidthRef.current;
+    prevOpenRef.current = open;
+    prevHashRef.current = hash;
+    prevWidthRef.current = width;
+
+    if (!open) {
+      setSwapInWidth(null);
+      if (wasOpen) {
+        const fromDock = dockClosingRef.current;
+        dockClosingRef.current = false;
+        if (!fromDock) {
+          notifyPanelClosed({ id: panelId, side, reason: 'button', keepOpenOnDesktop });
+        }
+      }
+      return;
+    }
+
+    setSwapped(false);
+    dockClosingRef.current = false;
+
+    if (!wasOpen) {
+      const isUser = userActionRef.current;
+      userActionRef.current = false;
+      const origin: PanelOpenOrigin = hash ? 'hash' : isUser ? 'user' : 'initial';
+      const fallbackWidth = getActiveDockWidth(side, panelId);
+      const { swapFromWidth } = notifyPanelOpened({
+        id: panelId,
+        side,
+        width,
+        origin,
+        hash,
+        manageHistory,
+      });
+      const startWidth = swapFromWidth ?? fallbackWidth;
+      if (!startWidth || startWidth === width) return;
+      setSwapInWidth(startWidth);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setSwapInWidth(null));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2) cancelAnimationFrame(raf2);
+      };
+    }
+
+    if (prevHash !== hash || prevWidthVal !== width) {
+      notifyPanelOpened({
+        id: panelId,
+        side,
+        width,
+        origin: hash ? 'hash' : 'user',
+        hash,
+        manageHistory,
+      });
+    }
+    return undefined;
+  }, [open, side, panelId, width, hash, manageHistory, keepOpenOnDesktop]);
+
+  const effectiveWidth = swapInWidth ?? width;
 
   const triggerRef = useRef<HTMLSpanElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -118,19 +229,61 @@ export function SidePanel({
     triggerRef,
     panelRef,
   });
-  usePanelBodyState({ open, side, width });
-  useOutsideClose({ open, keepOpenOnDesktop, setOpen, panelRef, triggerRef });
-  useEscapeClose({ open, close });
-  usePanelYield({ open, side, close });
-  useSwipeClose({ open, mounted, side, width, close, panelRef, sheetRef });
+  const handleSuperseded = useCallback(() => setSwapped(true), []);
+  const activate = useCallback(() => {
+    userActionRef.current = true;
+    followTrigger();
+    setOpen(true);
+  }, [followTrigger, setOpen]);
+  const closeByButton = useCallback(() => requestClose('button'), [requestClose]);
+  const closeByEscape = useCallback(() => requestClose('escape'), [requestClose]);
+  const closeBySwipe = useCallback(() => requestClose('swipe'), [requestClose]);
+  const setOpenFromOutsideClick = useCallback(
+    (next: boolean | ((value: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(open) : next;
+      if (!resolved) requestClose('outside');
+    },
+    [open, requestClose],
+  );
+
+  usePanelBodyState({ open, side, width: effectiveWidth, ownerId: panelId });
+  useOutsideClose({
+    open,
+    keepOpenOnDesktop,
+    setOpen: setOpenFromOutsideClick,
+    panelRef,
+    triggerRef,
+  });
+  useEscapeClose({ open, close: closeByEscape });
+  usePanelYield({ open, side, id: panelId, close: closeFromDock, onSuperseded: handleSuperseded });
+  useSwipeClose({ open, mounted, side, width, close: closeBySwipe, panelRef, sheetRef });
+
+  const dockTabs = usePanelDock({
+    id: panelId,
+    side,
+    title: title ?? 'Панель',
+    width,
+    icon,
+    open,
+    pinTab: Boolean(trigger),
+    activate,
+    deactivate: closeByButton,
+    deactivateFromDock: closeFromDock,
+    onSuperseded: handleSuperseded,
+  });
 
   const toggle = useCallback(() => {
+    if (open) {
+      requestClose('button');
+      return;
+    }
+    userActionRef.current = true;
     followTrigger();
-    setOpen((value) => !value);
-  }, [followTrigger, setOpen]);
+    setOpen(true);
+  }, [open, requestClose, followTrigger, setOpen]);
 
   const layerStyle = {
-    '--side-panel-width': width,
+    '--side-panel-width': effectiveWidth,
     ...(alignTop === 'trigger' ? { top: `${top}px` } : {}),
   } as React.CSSProperties;
 
@@ -163,6 +316,8 @@ export function SidePanel({
               ref={sheetRef}
               aria-hidden="true"
               data-open={open ? 'true' : 'false'}
+              data-swapped={swapped ? 'true' : undefined}
+              data-swap-in={swapInWidth ? 'snap' : undefined}
               data-side={side}
               style={layerStyle}
               className="side-panel-sheet"
@@ -171,6 +326,8 @@ export function SidePanel({
               ref={panelRef}
               aria-hidden={!open}
               data-open={open ? 'true' : 'false'}
+              data-swapped={swapped ? 'true' : undefined}
+              data-swap-in={swapInWidth ? 'snap' : undefined}
               data-settled={settled ? 'true' : 'false'}
               data-side={side}
               style={layerStyle}
@@ -181,36 +338,38 @@ export function SidePanel({
               )}
             >
               {/*
-                Шапка панели стоит на месте: прокручивается только содержимое.
-                Иначе вместе со словом уезжает и закрытие, а другого видимого
-                способа закрыть панель нет.
-              */}
-              {/*
                 Шапка панели идёт вровень с шапкой сайта: та же высота, та же
-                нижняя кромка. Иначе панель читается как приклеенная сбоку,
-                а не как часть той же страницы.
+                нижняя кромка. Когда на стороне `>= 2` панелей, рядом с крестиком
+                показываются компактные иконки-табы переключения (модель AVOX).
               */}
               <div className="flex h-[var(--header-height)] shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-                <span className="text-body font-medium text-ink">{title ?? 'Панель'}</span>
-                {/* Тот же вид, что у кнопки меню: обе живут в одной полосе по верху. */}
-                <button
-                  type="button"
-                  onClick={close}
-                  aria-label="Закрыть"
-                  className="action-button"
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
+                <span className="min-w-0 truncate text-body font-medium text-ink">
+                  {title ?? 'Панель'}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  {dockTabs.length >= 2 && (
+                    <DockTabStrip tabs={dockTabs} activeId={panelId} side={side} />
+                  )}
+                  {/* Тот же вид, что у кнопки меню: обе живут в одной полосе по верху. */}
+                  <button
+                    type="button"
+                    onClick={closeByButton}
+                    aria-label="Закрыть"
+                    className="action-button"
                   >
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
-                </button>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
               {/* Прокручивается содержимое, а не панель целиком. */}
@@ -227,6 +386,8 @@ export function SidePanel({
             <div
               aria-hidden="true"
               data-open={open ? 'true' : 'false'}
+              data-swapped={swapped ? 'true' : undefined}
+              data-swap-in={swapInWidth ? 'snap' : undefined}
               data-side={side}
               style={layerStyle}
               className="side-panel-slit-host yarl__no_scroll_padding"
@@ -310,5 +471,89 @@ function SidePanelSlitEdge({
     >
       <span className="side-panel-slit__shadow" />
     </div>
+  );
+}
+
+/** Полоса иконок-табов для переключения между несколькими панелями одной стороны (модель AVOX). */
+function DockTabStrip({
+  tabs,
+  activeId,
+  side,
+}: {
+  readonly tabs: readonly DockPanelEntry[];
+  readonly activeId: string;
+  readonly side: 'left' | 'right';
+}) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    if (!buttons || buttons.length === 0) return;
+    const current = Array.from(buttons).indexOf(document.activeElement as HTMLButtonElement);
+    let next = current;
+    if (event.key === 'ArrowRight') next = (current + 1) % buttons.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + buttons.length) % buttons.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = buttons.length - 1;
+    if (next >= 0 && next !== current) {
+      event.preventDefault();
+      buttons[next]?.focus();
+    }
+  };
+
+  return (
+    <>
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-label="Переключение панелей"
+        data-part="side-panel-tabs"
+        onKeyDown={onKeyDown}
+        className="flex items-center gap-1"
+      >
+        {tabs.map((tab) => {
+          const active = tab.id === activeId;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              title={tab.title}
+              aria-label={tab.title}
+              data-part="side-panel-tab"
+              data-active={active ? 'true' : undefined}
+              onClick={() => (active ? tab.deactivate() : tab.activate())}
+              className={cn('action-button', active && '!border-accent !bg-accent !text-accent-fg')}
+            >
+              {tab.icon ?? <DefaultPanelIcon side={side} />}
+            </button>
+          );
+        })}
+      </div>
+      <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border" />
+    </>
+  );
+}
+
+function DefaultPanelIcon({ side }: { readonly side: 'left' | 'right' }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <line x1={side === 'left' ? 9 : 15} y1="4" x2={side === 'left' ? 9 : 15} y2="20" />
+    </svg>
   );
 }

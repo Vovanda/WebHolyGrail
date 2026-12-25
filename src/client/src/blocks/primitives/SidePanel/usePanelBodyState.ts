@@ -33,6 +33,7 @@ export function attachPanelBodyState({
   body,
   side,
   width,
+  ownerId,
   isStillOpen,
   hasOpenPanel,
   syncLayout,
@@ -41,29 +42,40 @@ export function attachPanelBodyState({
   readonly body: PanelBodyTarget;
   readonly side: 'left' | 'right';
   readonly width: string;
+  /** Идентификатор владельца стороны: при смене панели на той же стороне cleanup прежней не сносит состояние новой. */
+  readonly ownerId?: string | undefined;
   readonly isStillOpen: () => boolean;
   readonly hasOpenPanel: (side: 'left' | 'right') => boolean;
   readonly syncLayout: () => void;
   readonly scheduleFrame: (cb: () => void) => void;
 }): () => void {
   const dataKey = side === 'left' ? 'sidePanelLeft' : 'sidePanelRight';
+  const ownerKey = side === 'left' ? 'sidePanelLeftOwner' : 'sidePanelRightOwner';
   const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
   body.dataset[dataKey] = 'open';
+  if (ownerId) body.dataset[ownerKey] = ownerId;
   body.style.setProperty(cssKey, width);
   body.dataset['panelLast'] = side;
   syncLayout();
 
+  const stillOwned = () =>
+    !ownerId || !body.dataset[ownerKey] || body.dataset[ownerKey] === ownerId;
+
   return () => {
+    if (!stillOwned()) return;
     if (!isStillOpen()) {
       delete body.dataset[dataKey];
+      delete body.dataset[ownerKey];
       body.style.removeProperty(cssKey);
       /* Осталась одна панель: ей могло хватить места рядом - режим пересчитывается. */
       scheduleFrame(syncLayout);
       return;
     }
     scheduleFrame(() => {
+      if (!stillOwned()) return;
       if (!hasOpenPanel(side)) {
         delete body.dataset[dataKey];
+        delete body.dataset[ownerKey];
         body.style.removeProperty(cssKey);
       }
     });
@@ -74,10 +86,12 @@ export function usePanelBodyState({
   open,
   side,
   width,
+  ownerId,
 }: {
   readonly open: boolean;
   readonly side: 'left' | 'right';
   readonly width: string;
+  readonly ownerId?: string | undefined;
 }): void {
   const openRef = useRef(open);
   openRef.current = open;
@@ -88,6 +102,7 @@ export function usePanelBodyState({
       body: document.body,
       side,
       width,
+      ownerId,
       isStillOpen: () => openRef.current,
       hasOpenPanel: (s) =>
         Boolean(document.querySelector(`aside[data-side="${s}"][data-open="true"]`)),
@@ -96,5 +111,5 @@ export function usePanelBodyState({
         requestAnimationFrame(cb);
       },
     });
-  }, [open, side, width]);
+  }, [open, side, width, ownerId]);
 }

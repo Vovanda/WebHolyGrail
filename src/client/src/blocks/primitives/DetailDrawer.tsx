@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 
 import { SidePanel } from './SidePanel';
 import { panelMotionMs } from './SidePanel/motion';
+import { isOwnedPanelHistoryState } from './SidePanel/panel-history';
 
 /**
  * DetailDrawer — выезжающая слева панель «карточка детали» (item / щенок /
@@ -73,11 +74,19 @@ function parseHash(): string | null {
 export function openDetail(slug: string): void {
   try {
     const address = `#d=${encodeURIComponent(slug)}`;
-    const alreadyOpen = window.location.hash.startsWith('#d=');
+    const prev =
+      typeof window.history.state === 'object' &&
+      window.history.state !== null &&
+      !Array.isArray(window.history.state)
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    const nextState = { ...prev, d: slug };
+    const alreadyOpen =
+      window.location.hash.startsWith('#d=') || isOwnedPanelHistoryState(window.history.state);
     if (alreadyOpen) {
-      window.history.replaceState({ d: slug }, '', address);
+      window.history.replaceState(nextState, '', address);
     } else {
-      window.history.pushState({ d: slug }, '', address);
+      window.history.pushState(nextState, '', address);
     }
     // Force popstate listeners to re-check
     window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -255,11 +264,31 @@ export function DetailDrawer({
       <SidePanel
         side={placement}
         open={open}
+        hash={open ? `#d=${encodeURIComponent(slug)}` : null}
         onOpenChange={(next) => {
-          if (!next) close();
+          if (!next) {
+            openRef.current = false;
+            setOpen(false);
+          }
         }}
         width={width}
         title={title ?? 'Подробности'}
+        icon={
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2v6h6M8 13h8M8 17h5" />
+          </svg>
+        }
         keepOpenOnDesktop
         {...(className ? { className } : {})}
       >

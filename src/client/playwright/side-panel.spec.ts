@@ -864,4 +864,73 @@ test.describe('SidePanel — правая панель (каталог/плей�
       ).toBeLessThanOrEqual(2);
     });
   }
+
+  for (const vw of [1440, 390]) {
+    test(`история «Назад» закрывает панель одним шагом без ухода со страницы (${vw}px)`, async ({
+      page,
+    }) => {
+      const pageErrors: string[] = [];
+      page.on('pageerror', (err) => pageErrors.push(err.message));
+
+      await page.setViewportSize({ width: vw, height: 844 });
+      await page.goto('/shop', { waitUntil: 'networkidle' });
+
+      const trigger = page.getByRole('button', { name: /Все фильтры/i }).first();
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+
+      const panel = page.locator('.side-panel--push[data-side="left"]');
+      await expect(panel).toHaveAttribute('data-open', 'true');
+
+      // Контейнерный контекст на теле панели для компактной адаптации блоков внутри неё.
+      const containerType = await panel
+        .locator('.side-panel__body')
+        .evaluate((el) => getComputedStyle(el).containerType);
+      expect(containerType).toBe('inline-size');
+
+      // Кнопка «Назад» в браузере закрывает панель и оставляет на /shop.
+      await page.goBack();
+      await expect(panel).toHaveAttribute('data-open', 'false');
+      expect(new URL(page.url()).pathname).toBe('/shop');
+
+      // При закрытии крестиком после скролла страница не телепортируется наверх к точке открытия.
+      await trigger.click();
+      await expect(panel).toHaveAttribute('data-open', 'true');
+      await page.evaluate(() => window.scrollTo(0, 320));
+      const beforeScroll = await page.evaluate(() => Math.round(window.scrollY));
+      expect(beforeScroll).toBeGreaterThanOrEqual(200);
+      await panel.locator('button[aria-label="Закрыть"]').click();
+      await expect(panel).toHaveAttribute('data-open', 'false');
+      await page.waitForTimeout(150);
+      const afterScroll = await page.evaluate(() => Math.round(window.scrollY));
+      expect(Math.abs(afterScroll - beforeScroll)).toBeLessThanOrEqual(4);
+      expect(pageErrors).toEqual([]);
+    });
+  }
+
+  test('кнопка ContextNavPanel скрывается при открытии панели и возвращается после Назад без pageerror', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    const toggle = page.locator('[data-part="context-nav-toggle"]').first();
+    if ((await toggle.count()) === 0) return;
+
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+
+    const side = (await toggle.getAttribute('data-side').catch(() => 'left')) ?? 'left';
+    const panel = page.locator(`.side-panel--push[data-side="${side}"][data-open="true"]`);
+    await expect(panel).toBeVisible();
+    await expect(page.locator('[data-part="context-nav-toggle"]')).toHaveCount(0);
+
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator('[data-part="context-nav-toggle"]')).toBeVisible();
+    expect(pageErrors).toEqual([]);
+  });
 });

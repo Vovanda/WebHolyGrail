@@ -70,6 +70,8 @@ export function NavDrawer({
     <div>
       <button
         type="button"
+        data-part="nav-drawer-toggle"
+        data-side={side}
         aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}

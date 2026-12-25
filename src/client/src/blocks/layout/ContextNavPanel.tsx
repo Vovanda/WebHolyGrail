@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { ResolvedContextPanel, ResolvedSiteNavigation } from 'contracts';
 
 import { SideTreePanel } from '@/blocks/primitives/SideTreePanel';
+import { useSideDockOpen } from '@/blocks/primitives/SidePanel/panel-dock';
 import { isSpecializedSidebarPath, normalizeContextNavPath } from '@/lib/context-nav';
 
 /**
@@ -79,6 +80,7 @@ export function ContextNavPanel({
     isSpecializedSidebarPath(currentPath) || (!open && state.path !== currentPath)
       ? null
       : state.panel;
+  const dockOpenOnSide = useSideDockOpen(panel?.side ?? 'left');
   if (!panel || !panel.visible || panel.items.length === 0) return null;
 
   const isLeft = panel.side === 'left';
@@ -91,8 +93,9 @@ export function ContextNavPanel({
       nodes={panel.items}
       activeHref={currentPath}
       side={panel.side}
-      width="min(20rem, 88vw)"
+      width="min(22rem, 88vw)"
       title={panel.title || 'Навигация'}
+      icon={<SidebarIcon side={panel.side} />}
       ariaLabel={panel.title || 'Навигация по странице'}
       partPrefix="context-nav"
       keepOpenOnDesktop
@@ -100,7 +103,7 @@ export function ContextNavPanel({
       open={open}
       onOpenChange={setOpen}
       trigger={({ open: show, isOpen }) =>
-        isOpen ? null : (
+        isOpen || dockOpenOnSide ? null : (
           <button
             type="button"
             onClick={show}

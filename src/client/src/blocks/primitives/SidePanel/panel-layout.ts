@@ -19,6 +19,18 @@ export const CENTER_MIN_PX = 640;
 /** Событие: панель этой стороны уступает место другой и закрывается. */
 export const YIELD_EVENT = 'side-panel:yield';
 
+/**
+ * Событие: новая панель заняла сторону (`left` или `right`).
+ * На одной стороне одновременно открыта максимум одна push-панель:
+ * любая прежняя панель на той же стороне обязана закрыться.
+ */
+export const CLAIM_EVENT = 'side-panel:claim';
+
+export interface PanelClaimDetail {
+  readonly side: PanelSide;
+  readonly id: string;
+}
+
 export type PanelSide = 'left' | 'right';
 export type LayoutMode = 'squeeze' | 'overlay';
 

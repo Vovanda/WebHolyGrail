@@ -139,4 +139,49 @@ describe('attachPanelBodyState', () => {
     expect(css.get('--side-panel-left')).toBe('360px');
     expect(syncLayout).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ['left', 'sidePanelLeft', 'sidePanelLeftOwner', '--side-panel-left'],
+    ['right', 'sidePanelRight', 'sidePanelRightOwner', '--side-panel-right'],
+  ] as const)(
+    'смена панели на той же стороне (%s): закрытие прежней не сносит состояние и ширину новой',
+    (side, dataKey, ownerKey, cssKey) => {
+      const { body, dataset, css } = makeBody();
+      const syncLayout = vi.fn();
+      const frames: Array<() => void> = [];
+      let openA = true;
+
+      const cleanupA = attachPanelBodyState({
+        body,
+        side,
+        width: '320px',
+        ownerId: 'panel-a',
+        isStillOpen: () => openA,
+        hasOpenPanel: () => true,
+        syncLayout,
+        scheduleFrame: (cb) => frames.push(cb),
+      });
+
+      // Новая панель B забирает ту же сторону с новой шириной.
+      attachPanelBodyState({
+        body,
+        side,
+        width: '400px',
+        ownerId: 'panel-b',
+        isStillOpen: () => true,
+        hasOpenPanel: () => true,
+        syncLayout,
+        scheduleFrame: (cb) => frames.push(cb),
+      });
+
+      // Прежняя панель A закрывается по side-panel:claim.
+      openA = false;
+      cleanupA();
+
+      expect(dataset[dataKey]).toBe('open');
+      expect(dataset[ownerKey]).toBe('panel-b');
+      expect(css.get(cssKey)).toBe('400px');
+      expect(frames).toHaveLength(0);
+    },
+  );
 });

@@ -5,10 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { findActiveTrail, type NavNode } from 'contracts';
 
 import { SidePanel } from './SidePanel';
-
-function isDesktopViewport(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
-}
+import { isDockedLayout } from './SidePanel/panel-layout';
 
 /**
  * Универсальное дерево навигации внутри push-`SidePanel` (R9).
@@ -23,6 +20,7 @@ export function SideTreePanel({
   nodes,
   activeHref,
   title,
+  icon,
   ariaLabel,
   side = 'right',
   width = 'min(22rem, 88vw)',
@@ -36,6 +34,7 @@ export function SideTreePanel({
   readonly nodes: readonly NavNode[];
   readonly activeHref?: string | undefined;
   readonly title: string;
+  readonly icon?: ReactNode | undefined;
   readonly ariaLabel: string;
   readonly side?: 'left' | 'right' | undefined;
   readonly width?: string | undefined;
@@ -61,6 +60,7 @@ export function SideTreePanel({
       side={side}
       width={width}
       title={title}
+      icon={icon}
       keepOpenOnDesktop={keepOpenOnDesktop}
       open={currentOpen}
       onOpenChange={handleOpenChange}
@@ -70,7 +70,7 @@ export function SideTreePanel({
         data-part={`${partPrefix}-tree`}
         aria-label={ariaLabel}
         onClick={(e) => {
-          if ((e.target as Element).closest('a[href]') && !isDesktopViewport()) {
+          if ((e.target as Element).closest('a[href]') && !isDockedLayout()) {
             handleOpenChange(false);
           }
         }}

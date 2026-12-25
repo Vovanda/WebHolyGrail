@@ -370,8 +370,14 @@ mirror	src/client/src/blocks/primitives/SidePanel.test.tsx
 mirror	src/client/src/blocks/primitives/SidePanel.tsx
 mirror	src/client/src/blocks/primitives/SidePanel/motion.test.ts
 mirror	src/client/src/blocks/primitives/SidePanel/motion.ts
+mirror	src/client/src/blocks/primitives/SidePanel/panel-dock.test.ts
+mirror	src/client/src/blocks/primitives/SidePanel/panel-dock.ts
+mirror	src/client/src/blocks/primitives/SidePanel/panel-history.test.ts
+mirror	src/client/src/blocks/primitives/SidePanel/panel-history.ts
 mirror	src/client/src/blocks/primitives/SidePanel/panel-layout.test.ts
 mirror	src/client/src/blocks/primitives/SidePanel/panel-layout.ts
+mirror	src/client/src/blocks/primitives/SidePanel/panel-machine.test.ts
+mirror	src/client/src/blocks/primitives/SidePanel/panel-machine.ts
 mirror	src/client/src/blocks/primitives/SidePanel/useEscapeClose.test.ts
 mirror	src/client/src/blocks/primitives/SidePanel/useEscapeClose.ts
 mirror	src/client/src/blocks/primitives/SidePanel/useOutsideClose.test.ts
@@ -382,6 +388,7 @@ mirror	src/client/src/blocks/primitives/SidePanel/usePanelMount.ts
 mirror	src/client/src/blocks/primitives/SidePanel/usePanelOpen.ts
 mirror	src/client/src/blocks/primitives/SidePanel/usePanelSettled.ts
 mirror	src/client/src/blocks/primitives/SidePanel/usePanelTop.ts
+mirror	src/client/src/blocks/primitives/SidePanel/usePanelYield.test.ts
 mirror	src/client/src/blocks/primitives/SidePanel/usePanelYield.ts
 mirror	src/client/src/blocks/primitives/SidePanel/useSwipeClose.ts
 mirror	src/client/src/blocks/primitives/SidePanel/useViewportSync.test.ts
