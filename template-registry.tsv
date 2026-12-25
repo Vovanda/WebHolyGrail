@@ -776,6 +776,8 @@ mirror	src/cms/scripts/seed-showcase-page.ts
 mirror	src/cms/scripts/write-snapshot.ts
 mirror	src/cms/src/admin/components/admin-density.test.ts
 mirror	src/cms/src/admin/components/admin-density.ts
+mirror	src/cms/src/admin/components/AdminDashboardCards.tsx
+mirror	src/cms/src/admin/components/AdminDashboardCardsClient.tsx
 mirror	src/cms/src/admin/components/AdminNav.tsx
 mirror	src/cms/src/admin/components/AdminNavClient.tsx
 mirror	src/cms/src/admin/components/AdminNavGroups.tsx

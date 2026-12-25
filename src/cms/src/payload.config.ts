@@ -129,6 +129,15 @@ export default buildConfig({
         { label: 'Монитор', name: 'desktop', width: 1440, height: 900 },
       ],
     },
+    dashboard: {
+      widgets: [
+        {
+          slug: 'collections',
+          Component: '/admin/components/AdminDashboardCards#AdminDashboardCards',
+          minWidth: 'full',
+        },
+      ],
+    },
     components: {
       // Напоминание об уведомлении Роскомнадзора — висит, пока владелец не
       // отметит, что подал его. Убирается только галочкой в настройках.

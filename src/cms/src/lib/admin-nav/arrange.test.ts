@@ -54,4 +54,51 @@ describe('меню админки', () => {
     const arranged = arrangeNav(GROUPS, [], (key) => key !== 'blog');
     expect(labels(arranged)).toEqual(['Контент', 'Настройки']);
   });
+
+  it.each([
+    {
+      name: 'Магазин первым, затем Контент и Настройки',
+      order: ['Магазин', 'Контент', 'Настройки', 'Блог'],
+      expected: ['Магазин', 'Контент', 'Настройки', 'Блог'],
+    },
+    {
+      name: 'Настройки вверх, Блог перед Магазином',
+      order: ['Настройки', 'Блог', 'Магазин', 'Контент'],
+      expected: ['Настройки', 'Блог', 'Магазин', 'Контент'],
+    },
+  ])(
+    'сохраняет метаданные карточек дашборда и синхронный порядок: $name',
+    ({ order, expected }) => {
+      const dashboardGroups: NavGroup<{ slug: string; type: string; href: string }>[] = [
+        {
+          label: 'Контент',
+          entities: [{ slug: 'pages', type: 'collections', href: '/admin/collections/pages' }],
+        },
+        {
+          label: 'Магазин',
+          entities: [{ slug: 'orders', type: 'collections', href: '/admin/collections/orders' }],
+        },
+        {
+          label: 'Блог',
+          entities: [
+            { slug: 'articles', type: 'collections', href: '/admin/collections/articles' },
+          ],
+        },
+        {
+          label: 'Настройки',
+          entities: [
+            { slug: 'users', type: 'collections', href: '/admin/collections/users' },
+            { slug: 'site-settings', type: 'globals', href: '/admin/globals/site-settings' },
+          ],
+        },
+      ];
+      const arranged = arrangeNav(dashboardGroups, order, on);
+      expect(labels(arranged)).toEqual(expected);
+      const settings = arranged.find((group) => group.label === 'Настройки');
+      expect(settings?.entities.map((e) => e.href)).toEqual([
+        '/admin/collections/users',
+        '/admin/globals/site-settings',
+      ]);
+    },
+  );
 });
