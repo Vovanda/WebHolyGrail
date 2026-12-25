@@ -148,6 +148,7 @@ export default buildConfig({
         '/admin/components/PreviewScrollSync#PreviewScrollSync',
         '/admin/components/PreviewPaneControls#PreviewPaneControls',
         '/admin/components/InspectorSpineOverlay#InspectorSpineOverlay',
+        '/admin/components/BlockDrawerControls#BlockDrawerControls',
       ],
       // Своё меню: порядок групп у пользователя, модули без ожидания сервера,
       // смена темы внизу, как на сайте (#182).

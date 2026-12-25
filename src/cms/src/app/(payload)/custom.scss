@@ -3901,3 +3901,175 @@ html[data-theme='dark'] .blocks-field__row.collapsible:has([data-whg-block-tone=
     padding: 12px;
   }
 }
+
+/* Окно «Добавить блок»: компактный список по умолчанию + переключатель Список / Плитка. */
+.whg-drawer-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.whg-drawer-view-bar__label {
+  font-size: 12px;
+  color: var(--theme-elevation-550);
+}
+
+.whg-drawer-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 6px;
+  background: var(--theme-elevation-50);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.whg-drawer-view-toggle__btn {
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--theme-elevation-650);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  min-height: 28px;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.whg-drawer-view-toggle__btn:hover {
+  color: var(--theme-text);
+}
+
+.whg-drawer-view-toggle__btn[aria-pressed='true'] {
+  background: var(--theme-elevation-0);
+  color: var(--theme-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.whg-drawer-view-toggle__btn:focus-visible {
+  outline: 2px solid var(--theme-elevation-500);
+  outline-offset: 1px;
+}
+
+[data-whg-drawer-view] .blocks-drawer__block-groups {
+  display: grid;
+  gap: 14px;
+}
+
+[data-whg-drawer-view] .blocks-drawer__block-group-label {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--theme-elevation-550);
+}
+
+[data-whg-drawer-view='list'] .blocks-drawer__blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px;
+}
+
+[data-whg-drawer-view='list'] .blocks-drawer__block .thumbnail-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+[data-whg-drawer-view='list'] .blocks-drawer__block .thumbnail-card__thumbnail {
+  width: 44px;
+  height: 30px;
+  min-height: 30px;
+  flex: 0 0 44px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--theme-elevation-100);
+}
+
+[data-whg-drawer-view='list'] .blocks-drawer__block .blocks-drawer__default-image {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-whg-drawer-view='list'] .blocks-drawer__block .blocks-drawer__default-image img,
+[data-whg-drawer-view='list'] .blocks-drawer__block .blocks-drawer__default-image svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-whg-drawer-view='list'] .blocks-drawer__block .thumbnail-card__label {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-whg-drawer-view='grid'] .blocks-drawer__blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+[data-whg-drawer-view='grid'] .blocks-drawer__block .thumbnail-card {
+  padding: 8px;
+  border-radius: 6px;
+}
+
+[data-whg-drawer-view='grid'] .blocks-drawer__block .thumbnail-card__thumbnail {
+  aspect-ratio: 16 / 10;
+  min-height: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+[data-whg-drawer-view='grid'] .blocks-drawer__block .thumbnail-card__label {
+  font-size: 12.5px;
+  margin-top: 6px;
+}
+
+@media (max-width: 640px) {
+  [data-whg-drawer-view='list'] .blocks-drawer__blocks {
+    grid-template-columns: 1fr;
+  }
+
+  [data-whg-drawer-view='grid'] .blocks-drawer__blocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (pointer: coarse) {
+  .whg-drawer-view-toggle__btn {
+    min-height: 40px;
+    padding: 6px 12px;
+  }
+
+  [data-whg-drawer-view='list'] .blocks-drawer__block .thumbnail-card {
+    min-height: 46px;
+  }
+}
