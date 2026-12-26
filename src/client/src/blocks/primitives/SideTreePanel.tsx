@@ -1,11 +1,83 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { findActiveTrail, type NavNode } from 'contracts';
 
 import { SidePanel } from './SidePanel';
 import { isDockedLayout } from './SidePanel/panel-layout';
+
+/** Собирает все якорные id (`#section` -> `section`) из дерева навигации. */
+function collectAnchorIds(nodes: readonly NavNode[]): string[] {
+  const out: string[] = [];
+  const walk = (list: readonly NavNode[]) => {
+    for (const node of list) {
+      if (node.href?.startsWith('#') && node.href.length > 1) {
+        out.push(node.href.slice(1));
+      }
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(nodes);
+  return out;
+}
+
+/** Отслеживает текущий видимый заголовок на странице для подсветки TOC в `SideTreePanel`. */
+function useActiveAnchor(nodes: readonly NavNode[]): string | undefined {
+  const anchorIds = useMemo(() => collectAnchorIds(nodes), [nodes]);
+  const [activeHash, setActiveHash] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (anchorIds.length === 0) {
+      setActiveHash(undefined);
+      return;
+    }
+
+    const syncHash = () => {
+      const hash = window.location.hash;
+      if (hash && anchorIds.includes(hash.slice(1))) {
+        setActiveHash(hash);
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => window.removeEventListener('hashchange', syncHash);
+    }
+
+    const visible = new Set<string>();
+    const elements = anchorIds
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+
+    if (elements.length === 0) {
+      return () => window.removeEventListener('hashchange', syncHash);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target.id);
+          else visible.delete(entry.target.id);
+        }
+        const firstVisible = anchorIds.find((id) => visible.has(id));
+        if (firstVisible) {
+          setActiveHash(`#${firstVisible}`);
+        }
+      },
+      { rootMargin: '-80px 0px -65% 0px', threshold: 0 },
+    );
+
+    for (const el of elements) observer.observe(el);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('hashchange', syncHash);
+    };
+  }, [anchorIds]);
+
+  return activeHash;
+}
 
 /**
  * Универсальное дерево навигации внутри push-`SidePanel` (R9).
@@ -46,6 +118,7 @@ export function SideTreePanel({
   readonly defaultOpenRoots?: boolean | undefined;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
+  const activeAnchor = useActiveAnchor(nodes);
   if (nodes.length === 0) return null;
   const isControlled = open !== undefined;
   const currentOpen = isControlled ? open : ownOpen;
@@ -79,6 +152,7 @@ export function SideTreePanel({
           nodes={nodes}
           trail={trail}
           activeHref={activeHref}
+          activeAnchor={activeAnchor}
           partPrefix={partPrefix}
           depth={0}
           defaultOpenRoots={defaultOpenRoots}
@@ -101,6 +175,7 @@ function TreeBranch({
   labelNode,
   trail,
   activeHref,
+  activeAnchor,
   partPrefix,
   depth,
   defaultOpenRoots,
@@ -109,11 +184,24 @@ function TreeBranch({
   readonly labelNode: ReactNode;
   readonly trail: ReadonlySet<string>;
   readonly activeHref?: string | undefined;
+  readonly activeAnchor?: string | undefined;
   readonly partPrefix: string;
   readonly depth: number;
   readonly defaultOpenRoots: boolean;
 }) {
-  const [expanded, setExpanded] = useState((defaultOpenRoots && depth === 0) || trail.has(node.id));
+  const isAnchorBranch =
+    Boolean(node.href?.startsWith('#')) ||
+    Boolean(node.children?.some((child) => child.href?.startsWith('#')));
+  const shouldOpen = (defaultOpenRoots && (depth === 0 || isAnchorBranch)) || trail.has(node.id);
+  const [expanded, setExpanded] = useState(shouldOpen);
+
+  // При клиентском переходе по <Link> на другую страницу/статью раскрываем
+  // активную ветку (убираем залипание начального useState).
+  useEffect(() => {
+    if (trail.has(node.id) || (defaultOpenRoots && isAnchorBranch)) {
+      setExpanded(true);
+    }
+  }, [activeHref, trail, node.id, defaultOpenRoots, isAnchorBranch]);
 
   return (
     <>
@@ -139,6 +227,7 @@ function TreeBranch({
           nodes={node.children ?? []}
           trail={trail}
           activeHref={activeHref}
+          activeAnchor={activeAnchor}
           partPrefix={partPrefix}
           depth={depth + 1}
           defaultOpenRoots={defaultOpenRoots}
@@ -153,6 +242,7 @@ export function TreeNodes({
   nodes,
   trail,
   activeHref,
+  activeAnchor,
   partPrefix,
   depth,
   defaultOpenRoots = false,
@@ -160,6 +250,7 @@ export function TreeNodes({
   readonly nodes: readonly NavNode[];
   readonly trail: ReadonlySet<string>;
   readonly activeHref?: string | undefined;
+  readonly activeAnchor?: string | undefined;
   readonly partPrefix: string;
   readonly depth: number;
   readonly defaultOpenRoots?: boolean | undefined;
@@ -167,28 +258,40 @@ export function TreeNodes({
   const normalizedActive = normalizeTreePath(activeHref);
 
   return (
-    <ul className={depth > 0 ? 'ml-3 border-l border-border pl-2' : ''}>
-      {nodes.map((node) => {
-        const normalizedHref = normalizeTreePath(node.href);
-        const isActive = Boolean(normalizedHref && normalizedActive === normalizedHref);
+    <ul className={depth > 0 ? 'ml-3 mt-1 space-y-0.5 border-l border-border pl-2' : 'space-y-1'}>
+      {nodes.map((node, index) => {
+        const isAnchor = Boolean(node.href?.startsWith('#'));
+        const normalizedHref = isAnchor ? undefined : normalizeTreePath(node.href);
+        const isActiveRoute = Boolean(normalizedHref && normalizedActive === normalizedHref);
+        const isActiveAnchor = Boolean(isAnchor && activeAnchor && node.href === activeAnchor);
+        const isActive = isActiveRoute || isActiveAnchor;
+        const hasChildren = Boolean(node.children && node.children.length > 0);
+        const isRootGroup = depth === 0 && hasChildren;
+        const isGroupHeading = isRootGroup && !node.href;
+
         const content = (
           <>
-            <span>{node.label}</span>
+            <span className="min-w-0 leading-snug">{node.label}</span>
             {node.badge !== undefined && (
-              <span className="tabular-nums text-muted">{node.badge}</span>
+              <span className="shrink-0 tabular-nums text-xs text-muted">{node.badge}</span>
             )}
           </>
         );
-        const rowClass = `flex min-h-10 flex-1 items-center justify-between gap-3 rounded-md px-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent ${
-          isActive ? 'font-semibold text-accent' : 'text-ink'
-        }`;
-        const isAnchor = Boolean(node.href?.startsWith('#'));
+        const rowClass = isGroupHeading
+          ? 'flex min-h-9 flex-1 items-center justify-between gap-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted'
+          : `flex min-h-10 flex-1 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent ${
+              isActive
+                ? 'bg-accent-soft/70 font-semibold text-accent'
+                : isRootGroup
+                  ? 'font-semibold text-ink'
+                  : 'text-ink'
+            }`;
         const labelNode = node.href ? (
           isAnchor ? (
             <a
               href={node.href}
               data-part={`${partPrefix}-node`}
-              aria-current={isActive ? 'page' : undefined}
+              aria-current={isActive ? 'location' : undefined}
               className={rowClass}
             >
               {content}
@@ -206,20 +309,26 @@ export function TreeNodes({
             </Link>
           )
         ) : (
-          <span data-part={`${partPrefix}-node`} className={rowClass}>
+          <span
+            data-part={`${partPrefix}-${isGroupHeading ? 'group' : 'node'}`}
+            className={rowClass}
+          >
             {content}
           </span>
         );
 
-        const hasChildren = Boolean(node.children && node.children.length > 0);
+        const groupSeparatorClass =
+          isRootGroup && index > 0 ? 'mt-3 border-t border-border/80 pt-3' : undefined;
+
         return (
-          <li key={node.id}>
+          <li key={node.id} className={groupSeparatorClass}>
             {hasChildren ? (
               <TreeBranch
                 node={node}
                 labelNode={labelNode}
                 trail={trail}
                 activeHref={activeHref}
+                activeAnchor={activeAnchor}
                 partPrefix={partPrefix}
                 depth={depth}
                 defaultOpenRoots={defaultOpenRoots}

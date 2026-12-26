@@ -542,7 +542,12 @@ function collectPlainText(node: LexicalLikeNode | undefined): string {
 }
 
 /**
- * Извлекает оглавление (`h2` / `h3`) из Lexical AST в виде дерева `NavNode[]`.
+ * Извлекает оглавление (`h2` / `h3` / `h4`) из Lexical AST в виде дерева `NavNode[]`.
+ *
+ * @remarks
+ * Обходит дерево рекурсивно (кроме встроенных `block`-узлов), чтобы заголовки
+ * внутри цитат/контейнеров тоже попадали в оглавление и совпадали по `id` с
+ * `LexicalRenderer`.
  */
 export function extractLexicalHeadings(value: unknown): NavNode[] {
   const root = (value as { root?: LexicalLikeNode } | null | undefined)?.root;
@@ -550,53 +555,66 @@ export function extractLexicalHeadings(value: unknown): NavNode[] {
   if (!Array.isArray(children) || children.length === 0) return [];
 
   const resolveId = createHeadingIdResolver();
-  const out: Array<{
+  type MutableNavNode = {
     id: string;
     label: string;
     href: string;
     sitemap: NavSitemapMeta;
     children?: NavNode[];
-  }> = [];
-  let lastH2: {
-    id: string;
-    label: string;
-    href: string;
-    sitemap: NavSitemapMeta;
-    children?: NavNode[];
-  } | null = null;
+  };
+  const out: MutableNavNode[] = [];
+  let lastH2: MutableNavNode | null = null;
+  let lastH3: MutableNavNode | null = null;
 
-  for (const node of children) {
-    if (node?.type !== 'heading') continue;
-    const tag = (node.tag ?? 'h2').toLowerCase();
-    if (tag !== 'h2' && tag !== 'h3') continue;
+  const visit = (nodes: ReadonlyArray<LexicalLikeNode>): void => {
+    for (const node of nodes) {
+      if (!node || node.type === 'block') continue;
+      if (node.type === 'heading') {
+        const tag = (node.tag ?? 'h2').toLowerCase();
+        if (tag === 'h2' || tag === 'h3' || tag === 'h4') {
+          const label = collectPlainText(node).replace(/\s+/g, ' ').trim();
+          if (label) {
+            const anchor = resolveId(label);
+            const item: MutableNavNode = {
+              id: `heading:${anchor}`,
+              label,
+              href: `#${anchor}`,
+              sitemap: { include: false },
+            };
 
-    const label = collectPlainText(node).replace(/\s+/g, ' ').trim();
-    if (!label) continue;
-
-    const anchor = resolveId(label);
-    const item: {
-      id: string;
-      label: string;
-      href: string;
-      sitemap: NavSitemapMeta;
-      children?: NavNode[];
-    } = {
-      id: `heading:${anchor}`,
-      label,
-      href: `#${anchor}`,
-      sitemap: { include: false },
-    };
-
-    if (tag === 'h2') {
-      out.push(item);
-      lastH2 = item;
-    } else if (lastH2) {
-      if (!lastH2.children) lastH2.children = [];
-      lastH2.children.push(item);
-    } else {
-      out.push(item);
+            if (tag === 'h2') {
+              out.push(item);
+              lastH2 = item;
+              lastH3 = null;
+            } else if (tag === 'h3') {
+              if (lastH2) {
+                if (!lastH2.children) lastH2.children = [];
+                lastH2.children.push(item);
+              } else {
+                out.push(item);
+              }
+              lastH3 = item;
+            } else {
+              // h4 -> под последний h3, иначе под последний h2, иначе в корень
+              const parent = lastH3 ?? lastH2;
+              if (parent) {
+                if (!parent.children) parent.children = [];
+                parent.children.push(item);
+              } else {
+                out.push(item);
+              }
+            }
+          }
+        }
+        continue;
+      }
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        visit(node.children);
+      }
     }
-  }
+  };
+
+  visit(children);
 
   return out;
 }

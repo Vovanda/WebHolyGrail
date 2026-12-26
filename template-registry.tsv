@@ -245,6 +245,8 @@ mirror	src/client/src/blocks/primitives/BannerSlider.tsx
 mirror	src/client/src/blocks/primitives/BannerSliderBlock.tsx
 mirror	src/client/src/blocks/primitives/BlocksAudit.test.tsx
 mirror	src/client/src/blocks/primitives/Blog/ArticlesSection.tsx
+mirror	src/client/src/blocks/primitives/Blog/ArticleToc.test.tsx
+mirror	src/client/src/blocks/primitives/Blog/ArticleToc.tsx
 mirror	src/client/src/blocks/primitives/Blog/AuthorBadge.tsx
 mirror	src/client/src/blocks/primitives/Blog/index.ts
 mirror	src/client/src/blocks/primitives/Blog/Pagination.tsx

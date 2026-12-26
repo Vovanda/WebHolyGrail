@@ -215,12 +215,20 @@ function renderNode(
 
     default:
       // Неизвестный узел — не теряем его содержимое.
-      return node.children?.length ? <span key={key}>{renderChildren(node, settings)}</span> : null;
+      return node.children?.length ? (
+        <span key={key}>{renderChildren(node, settings, resolveHeadingId)}</span>
+      ) : null;
   }
 }
 
-function renderChildren(node: LexNode, settings?: SiteSettings): ReactNode[] {
-  return (node.children ?? []).map((child, index) => renderNode(child, index, settings));
+function renderChildren(
+  node: LexNode,
+  settings?: SiteSettings,
+  resolveHeadingId?: (text: string) => string,
+): ReactNode[] {
+  return (node.children ?? []).map((child, index) =>
+    renderNode(child, index, settings, new Set(), resolveHeadingId),
+  );
 }
 
 /**
@@ -326,7 +334,7 @@ function renderHeading(
   const Tag = (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tag) ? tag : 'h2') as 'h2';
   const plainText = collectHeadingText(node).replace(/\s+/g, ' ').trim();
   const id =
-    (Tag === 'h2' || Tag === 'h3') && plainText && resolveHeadingId
+    (Tag === 'h2' || Tag === 'h3' || Tag === 'h4') && plainText && resolveHeadingId
       ? resolveHeadingId(plainText)
       : undefined;
   return (

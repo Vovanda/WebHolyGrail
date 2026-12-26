@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 
-import { resolveDisplay } from 'contracts';
+import { extractLexicalHeadings, resolveDisplay } from 'contracts';
 import type { MediaRef } from 'contracts';
 
 import { getArticleBySlug, getSiteSettings, listArticles } from '@/lib/api-client';
@@ -17,6 +17,7 @@ import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PublishedDateBadge } from '@/blocks/primitives/Blog/PublishedDateBadge';
 import { ReadingTimeBadge } from '@/blocks/primitives/Blog/ReadingTimeBadge';
 import { AuthorBadge } from '@/blocks/primitives/Blog/AuthorBadge';
+import { ArticleToc } from '@/blocks/primitives/Blog/ArticleToc';
 import { TagList } from '@/blocks/primitives/Blog/TagList';
 import { PostList } from '@/blocks/primitives/Blog/PostList';
 import { LexicalRenderer } from '@/blocks/primitives/RichText';
@@ -113,6 +114,7 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
     : [];
   const threadSiblings = threadAllArticles.filter((a) => a.id !== article.id);
   const breadcrumbs = buildArticleBreadcrumbs(article, threadAllArticles);
+  const articleHeadings = extractLexicalHeadings(article.body);
 
   return (
     <article
@@ -187,6 +189,8 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
           {article.lead}
         </p>
       )}
+
+      <ArticleToc headings={articleHeadings} />
 
       <LexicalRenderer
         value={article.body}

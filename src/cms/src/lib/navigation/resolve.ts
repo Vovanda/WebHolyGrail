@@ -397,7 +397,209 @@ async function resolveContextPanel({
       : hiddenContextPanel(side);
   }
 
+  // Если глобальный sidebarMenu не задан, на индексных и авторских страницах блога
+  // отдаём структурированную контекстную панель с разделами и сериями.
+  if (blogEnabled && pathname) {
+    const blogContext = await resolveBlogSectionContextPanel({ payload, pathname, side });
+    if (blogContext) return blogContext;
+  }
+
   return hiddenContextPanel(side);
+}
+
+/**
+ * Контекстная панель для `/blog`, `/blog/threads`, `/blog/authors`, `/blog/tags`
+ * и авторских страниц `/blog/author/[slug]` (`/threads`), когда глобальный
+ * `sidebarMenu` не задан.
+ */
+async function resolveBlogSectionContextPanel({
+  payload,
+  pathname,
+  side,
+}: {
+  readonly payload: Payload;
+  readonly pathname: string;
+  readonly side: 'left' | 'right';
+}): Promise<ResolvedContextPanel | null> {
+  const clean = pathname.split('?')[0]?.split('#')[0]?.replace(/\/+$/, '') || '/';
+  const authorMatch = clean.match(/^\/blog\/author\/([^/]+)(?:\/threads)?$/);
+
+  if (authorMatch) {
+    const authorSlug = authorMatch[1]!;
+    try {
+      const authorFound = await payload.find({
+        collection: 'authors',
+        where: { slug: { equals: authorSlug } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      });
+      const author = authorFound.docs[0] as unknown as
+        | { id?: string | number; name?: string; slug?: string }
+        | undefined;
+      if (!author?.id) return null;
+
+      const threadsFound = await payload.find({
+        collection: 'threads',
+        where: {
+          and: [{ status: { equals: 'published' } }, { author: { equals: author.id } }],
+        },
+        limit: 30,
+        depth: 0,
+        overrideAccess: true,
+      });
+      const threadNodes: NavNode[] = (threadsFound.docs ?? [])
+        .map((raw) => raw as unknown as { slug?: string; title?: string })
+        .filter((t) => Boolean(t.slug && t.title))
+        .map((t) => ({
+          id: `ctx-author-thread:${t.slug}`,
+          label: t.title!.trim(),
+          href: `/blog/thread/${t.slug!.trim()}`,
+          sitemap: { include: false },
+        }));
+
+      if (threadNodes.length === 0) return null;
+
+      return {
+        visible: true,
+        title: author.name?.trim() || 'Автор',
+        side,
+        items: [
+          {
+            id: 'ctx-author-nav',
+            label: 'Разделы',
+            children: [
+              {
+                id: `ctx-author-all:${authorSlug}`,
+                label: 'Все записи автора',
+                href: `/blog/author/${authorSlug}`,
+                sitemap: { include: false },
+              },
+              {
+                id: `ctx-author-threads:${authorSlug}`,
+                label: 'Все серии автора',
+                href: `/blog/author/${authorSlug}/threads`,
+                sitemap: { include: false },
+              },
+            ],
+          },
+          {
+            id: 'ctx-author-series',
+            label: 'Серии',
+            children: threadNodes,
+          },
+        ],
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  if (
+    clean !== '/blog' &&
+    clean !== '/blog/threads' &&
+    clean !== '/blog/authors' &&
+    clean !== '/blog/tags' &&
+    !clean.startsWith('/blog/tag/')
+  ) {
+    return null;
+  }
+
+  try {
+    const [threadsFound, authorsFound, tagsFound] = await Promise.all([
+      payload.find({
+        collection: 'threads',
+        where: {
+          and: [
+            { status: { equals: 'published' } },
+            {
+              or: [
+                { hideFromBlogFeed: { equals: false } },
+                { hideFromBlogFeed: { exists: false } },
+              ],
+            },
+          ],
+        },
+        limit: 30,
+        depth: 0,
+        overrideAccess: true,
+      }),
+      payload.find({
+        collection: 'authors',
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      }),
+      payload.find({
+        collection: 'tags',
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      }),
+    ]);
+
+    const publicThreads: NavNode[] = (threadsFound.docs ?? [])
+      .map((raw) => raw as unknown as { slug?: string; title?: string; hideFromBlogFeed?: boolean })
+      .filter((t) => Boolean(t.slug && t.title && !t.hideFromBlogFeed))
+      .map((t) => ({
+        id: `ctx-blog-thread:${t.slug}`,
+        label: t.title!.trim(),
+        href: `/blog/thread/${t.slug!.trim()}`,
+        sitemap: { include: false },
+      }));
+
+    const sectionItems: NavNode[] = [
+      { id: 'ctx-blog-all', label: 'Все записи', href: '/blog', sitemap: { include: false } },
+      ...(publicThreads.length > 0
+        ? [
+            {
+              id: 'ctx-blog-threads',
+              label: 'Серии',
+              href: '/blog/threads',
+              sitemap: { include: false },
+            },
+          ]
+        : []),
+      ...((authorsFound.docs?.length ?? 0) > 0
+        ? [
+            {
+              id: 'ctx-blog-authors',
+              label: 'Авторы',
+              href: '/blog/authors',
+              sitemap: { include: false },
+            },
+          ]
+        : []),
+      ...((tagsFound.docs?.length ?? 0) > 0
+        ? [
+            {
+              id: 'ctx-blog-tags',
+              label: 'Темы',
+              href: '/blog/tags',
+              sitemap: { include: false },
+            },
+          ]
+        : []),
+    ];
+
+    if (sectionItems.length < 2 && publicThreads.length === 0) return null;
+
+    const groups: NavNode[] = [
+      { id: 'ctx-blog-sections', label: 'Разделы блога', children: sectionItems },
+      ...(publicThreads.length > 0
+        ? [{ id: 'ctx-blog-series', label: 'Серии', children: publicThreads }]
+        : []),
+    ];
+
+    return {
+      visible: true,
+      title: 'Блог',
+      side,
+      items: groups,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
