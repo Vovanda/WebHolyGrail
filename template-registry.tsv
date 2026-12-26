@@ -51,6 +51,14 @@ mirror	contracts/src/money.ts
 mirror	contracts/src/navigation.test.ts
 mirror	contracts/src/navigation.ts
 mirror	contracts/src/notices.ts
+mirror	contracts/src/observability/alerts.ts
+mirror	contracts/src/observability/dedup.ts
+mirror	contracts/src/observability/index.ts
+mirror	contracts/src/observability/logger.ts
+mirror	contracts/src/observability/observability.test.ts
+mirror	contracts/src/observability/rate-limit.ts
+mirror	contracts/src/observability/redact.ts
+mirror	contracts/src/observability/types.ts
 mirror	contracts/src/pages.ts
 mirror	contracts/src/phone.test.ts
 mirror	contracts/src/phone.ts

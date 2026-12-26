@@ -19,7 +19,8 @@
     "./faq": "./src/faq.ts",
     "./social": "./src/social.ts",
     "./notices": "./src/notices.ts",
-    "./reusable": "./src/reusable.ts"
+    "./reusable": "./src/reusable.ts",
+    "./observability": "./src/observability/index.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

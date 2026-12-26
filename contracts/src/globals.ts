@@ -127,10 +127,26 @@ export const FOOTER_CREDITS_KEY = 'footer.credits';
 export const INSTANCE_PING_KEY = 'telemetry.instancePing';
 /** Ключ системного флага плавного прыжка по якорям страницы (включён по умолчанию). */
 export const SMOOTH_JUMP_KEY = 'ui.smoothJump';
+/** Ключ системного флага базовой клиентской телеметрии P1 (`true` по умолчанию, отключается в `feature-toggles`). */
+export const TELEMETRY_ENABLED_KEY = 'telemetry.enabled';
+/** Ключ системного флага опциональных сигналов P2 (scroll_depth, rage_click, longtask; `false` по умолчанию). */
+export const TELEMETRY_EXTENDED_KEY = 'telemetry.extended';
 
 /** Проверяет, включён ли плавный прыжок по якорям (`true` по умолчанию, отключается флагом `ui.smoothJump`). */
 export function isSmoothJumpEnabled(toggles?: Readonly<Record<string, boolean>> | null): boolean {
   return toggles?.[SMOOTH_JUMP_KEY] !== false;
+}
+
+/** Проверяет, включена ли базовая клиентская телеметрия P1 (`true` по умолчанию). */
+export function isTelemetryEnabled(toggles?: Readonly<Record<string, boolean>> | null): boolean {
+  return toggles?.[TELEMETRY_ENABLED_KEY] !== false;
+}
+
+/** Проверяет, включены ли опциональные сигналы второго приоритета P2 (`false` по умолчанию). */
+export function isTelemetryExtendedEnabled(
+  toggles?: Readonly<Record<string, boolean>> | null,
+): boolean {
+  return toggles?.[TELEMETRY_EXTENDED_KEY] === true;
 }
 
 /** Одна запись об авторе сайта (дизайнер, студия, верстальщик и т.д.). */
@@ -149,14 +165,21 @@ export const COOKIE_BANNER_KEY = 'privacy.cookieBanner';
 /** Категория счётчика или пикселя для проверки согласия пользователя. */
 export type ConsentCategory = 'necessary' | 'analytics' | 'marketing';
 
-/** Провайдер подключаемого счётчика аналитики или рекламы. */
-export type AnalyticsProvider = 'yandex_metrika' | 'google_analytics' | 'vk_pixel';
+/** Провайдер подключаемого счётчика аналитики или рекламы (включая безкуковые `umami` и `rybbit`). */
+export type AnalyticsProvider =
+  | 'yandex_metrika'
+  | 'google_analytics'
+  | 'vk_pixel'
+  | 'umami'
+  | 'rybbit';
 
 /** Один подключаемый счётчик/пиксель из админки. */
 export interface AnalyticsCounter {
   readonly provider: AnalyticsProvider;
   readonly counterId: string;
   readonly category?: Exclude<ConsentCategory, 'necessary'>;
+  /** URL скрипта для self-hosted провайдеров (`umami`, `rybbit`). */
+  readonly scriptUrl?: string | null;
 }
 
 /** Настройки подключаемых счётчиков (Яндекс.Метрика, GA4, VK Pixel). */
