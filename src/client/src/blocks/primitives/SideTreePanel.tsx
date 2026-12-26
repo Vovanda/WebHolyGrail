@@ -429,9 +429,9 @@ export function TreeNodes({
         );
         const rowClass = isGroupHeading
           ? 'flex min-h-9 flex-1 items-center justify-between gap-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted'
-          : `relative flex min-h-10 flex-1 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-surface-hover active:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent ${
+          : `flex min-h-10 flex-1 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-surface-hover active:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent ${
               isActive
-                ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-accent"
+                ? 'bg-accent-soft font-semibold text-accent-ink'
                 : isRootGroup
                   ? 'font-semibold text-ink'
                   : 'text-ink'

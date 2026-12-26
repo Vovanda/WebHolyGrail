@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { findJumpHighlightTarget, triggerAnchorJumpHighlight } from './anchor-highlight';
@@ -67,5 +69,14 @@ describe('anchor-highlight', () => {
     } finally {
       (globalThis as unknown as { document: unknown }).document = prevDoc;
     }
+  });
+
+  it('CSS подсветки заголовка SmoothJump использует чистую плашку без вертикальной полосы слева', () => {
+    const css = readFileSync(resolve(__dirname, '../styles/globals.css'), 'utf8');
+    const start = css.indexOf('@keyframes whg-jump-highlight');
+    expect(start).toBeGreaterThan(-1);
+    const jumpSection = css.slice(start);
+    expect(jumpSection).toContain('var(--color-accent-soft)');
+    expect(jumpSection).not.toContain('-4px 0 0');
   });
 });

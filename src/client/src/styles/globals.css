@@ -953,21 +953,15 @@ h4[id],
 @keyframes whg-jump-highlight {
   0% {
     background-color: var(--color-accent-soft);
-    box-shadow:
-      -4px 0 0 var(--color-accent),
-      0 0 0 4px var(--color-accent-soft);
+    box-shadow: 0 0 0 4px var(--color-accent-soft);
   }
   70% {
     background-color: var(--color-accent-soft);
-    box-shadow:
-      -4px 0 0 var(--color-accent),
-      0 0 0 4px var(--color-accent-soft);
+    box-shadow: 0 0 0 4px var(--color-accent-soft);
   }
   100% {
     background-color: transparent;
-    box-shadow:
-      -4px 0 0 transparent,
-      0 0 0 4px transparent;
+    box-shadow: 0 0 0 4px transparent;
   }
 }
 
@@ -993,8 +987,6 @@ h4[id],
   [data-jump-highlight='true'] {
     animation: none;
     background-color: var(--color-accent-soft);
-    box-shadow:
-      -4px 0 0 var(--color-accent),
-      0 0 0 4px var(--color-accent-soft);
+    box-shadow: 0 0 0 4px var(--color-accent-soft);
   }
 }

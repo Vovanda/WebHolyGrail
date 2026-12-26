@@ -222,12 +222,10 @@ export function HeaderNav({
                     ? toSamePageHashHref(child.href, currentPath)
                     : null;
                   const childClass = [
-                    'relative flex min-h-10 items-center px-4 py-2 text-sm transition-colors whitespace-nowrap',
+                    'flex min-h-10 items-center px-4 py-2 text-sm transition-colors whitespace-nowrap',
                     'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
                     'focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent',
-                    isChildActive
-                      ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-accent"
-                      : 'text-ink',
+                    isChildActive ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-ink',
                   ].join(' ');
                   return (
                     <li key={child.id} role="none">

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NavNode, SiteSettings } from 'contracts';
@@ -182,5 +184,18 @@ describe('NavDrawer', () => {
     // Глубокий активный пункт поднят в срез, остальные 4 уведены в ссылку на источник /shop.
     expect(html).toContain('href="/shop/cat-15"');
     expect(html).toContain('Остальные (4) →');
+    // Активный пункт подсвечен чистой плашкой, без боковых вертикальных акцентных полосок.
+    expect(html).toContain('bg-accent-soft font-semibold text-accent-ink');
+    expect(html).not.toContain('w-1 bg-accent');
+    expect(html).not.toContain('before:bg-accent');
+  });
+
+  it('в исходниках HeaderNav и NavDrawer нет боковых вертикальных акцентных полосок', () => {
+    const headerNavSrc = readFileSync(resolve(__dirname, 'HeaderNav.tsx'), 'utf8');
+    const navDrawerSrc = readFileSync(resolve(__dirname, 'NavDrawer.tsx'), 'utf8');
+    expect(headerNavSrc).not.toMatch(/before:w-(?:0\.5|1)\b|before:bg-accent/);
+    expect(navDrawerSrc).not.toMatch(
+      /w-(?:0\.5|1) bg-accent|before:w-(?:0\.5|1)\b|before:bg-accent/,
+    );
   });
 });

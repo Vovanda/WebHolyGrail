@@ -219,16 +219,7 @@ export function NavDrawer({
                       className="relative after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border last:after:hidden"
                     >
                       {item.href ? (
-                        <div className="group relative flex items-center">
-                          <span
-                            aria-hidden
-                            className={[
-                              'absolute left-0 top-0 bottom-0 w-1 bg-accent transition-opacity',
-                              isSelfActive || hasActiveChild
-                                ? 'opacity-100'
-                                : 'opacity-0 group-hover:opacity-100',
-                            ].join(' ')}
-                          />
+                        <div className="flex items-center">
                           {(() => {
                             const samePageHash = !item.external
                               ? toSamePageHashHref(item.href, currentPath)
@@ -290,18 +281,11 @@ export function NavDrawer({
                           aria-controls={submenuId}
                           onClick={toggleSubmenu}
                           className={[
-                            'group relative flex w-full items-center justify-between gap-2 px-6 py-4 text-left font-display text-lg transition-colors',
+                            'flex w-full items-center justify-between gap-2 px-6 py-4 text-left font-display text-lg transition-colors',
                             'hover:bg-surface-hover hover:text-ink active:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                             hasActiveChild ? 'font-semibold text-ink' : 'text-ink',
                           ].join(' ')}
                         >
-                          <span
-                            aria-hidden
-                            className={[
-                              'absolute left-0 top-0 bottom-0 w-1 bg-accent transition-opacity',
-                              hasActiveChild ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-                            ].join(' ')}
-                          />
                           <span className="truncate">{item.label}</span>
                           <IconChevronDown rotated={isExpanded} />
                         </button>
@@ -318,10 +302,10 @@ export function NavDrawer({
                               ? toSamePageHashHref(child.href, currentPath)
                               : null;
                             const childLinkClass = [
-                              'relative block py-2 pl-10 pr-6 font-display text-sm transition-colors',
+                              'block py-2 pl-10 pr-6 font-display text-sm transition-colors',
                               'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
                               isChildActive
-                                ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1 before:w-1 before:bg-accent"
+                                ? 'bg-accent-soft font-semibold text-accent-ink'
                                 : 'text-muted',
                             ].join(' ');
                             return (

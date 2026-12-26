@@ -52,6 +52,10 @@ describe('SideTreePanel (TreeNodes)', () => {
     const openCount = html.match(/aria-expanded="true"/g)?.length ?? 0;
     expect(openCount).toBe(2);
     expect(html).not.toContain('<summary');
+    // Активный пункт подсвечен чистой плашкой без боковой вертикальной полоски.
+    expect(html).toContain('bg-accent-soft font-semibold text-accent-ink');
+    expect(html).not.toContain('before:bg-accent');
+    expect(html).not.toContain('before:w-0.5');
   });
 
   it('поддерживает defaultOpenRoots, нативные якоря #... и нормализует /home?q=1#h', () => {
