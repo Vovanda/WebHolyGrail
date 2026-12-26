@@ -297,95 +297,120 @@ export function SidePanel({
         createPortal(
           <>
             {/*
-              Слои панели в едином глобальном порядке z-index:
+              [DOCK-I1 / DOCK-I2 / DOCK-I3] Три слоя панели в едином корневом z-порядке,
+              каждый в своём фиксированном clip-хосте (.side-panel-clip, overflow: hidden)
+              ровно по границе центра:
               - z-13: непрозрачный лист фона панели (.side-panel-sheet)
-              - z-14: цветные засветы от стенок (RowSlitGlow внутри Header/center/Footer — скроллятся 1:1 с ними!)
-              - z-15: контент панели (.side-panel--push, прозрачный фон — фото и кнопки не красятся)
-              - z-18: чёрная тень глубины щели (строго НАД контентом панели и ПОД стенками z-20)
+              - z-14: цветные засветы от стенок (RowSlitGlow внутри Header/center/Footer)
+              - z-15: контент панели (.side-panel--push)
+              - z-18: чёрная тень глубины щели (.side-panel-slit-host)
             */}
             <div
-              ref={sheetRef}
               aria-hidden="true"
+              data-layer="sheet"
               data-open={open ? 'true' : 'false'}
               data-swapped={swapped ? 'true' : undefined}
               data-swap-in={swapInWidth ? 'snap' : undefined}
               data-side={side}
               style={layerStyle}
-              className="side-panel-sheet"
-            />
-            <aside
-              ref={panelRef}
-              aria-hidden={!open}
-              data-open={open ? 'true' : 'false'}
-              data-swapped={swapped ? 'true' : undefined}
-              data-swap-in={swapInWidth ? 'snap' : undefined}
-              data-settled={settled ? 'true' : 'false'}
-              data-side={side}
-              style={layerStyle}
-              className={cn(
-                'side-panel--push yarl__no_scroll_padding',
-                panelClasses({ side, alignTop }),
-                className,
-              )}
+              className="side-panel-clip yarl__no_scroll_padding"
             >
-              {/*
-                Шапка панели идёт вровень с шапкой сайта: та же высота, та же
-                нижняя кромка. Когда на стороне `>= 2` панелей, рядом с крестиком
-                показываются компактные иконки-табы переключения (модель AVOX).
-              */}
-              <div className="flex h-[var(--header-height)] shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-                <span className="min-w-0 truncate text-body font-medium text-ink">
-                  {title ?? 'Панель'}
-                </span>
-                <div className="flex shrink-0 items-center gap-1">
-                  {dockTabs.length >= 2 && (
-                    <DockTabStrip tabs={dockTabs} activeId={panelId} side={side} />
-                  )}
-                  {/* Тот же вид, что у кнопки меню: обе живут в одной полосе по верху. */}
-                  <button
-                    type="button"
-                    onClick={closeByButton}
-                    aria-label="Закрыть"
-                    className="action-button"
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
+              <div
+                ref={sheetRef}
+                aria-hidden="true"
+                data-open={open ? 'true' : 'false'}
+                data-swapped={swapped ? 'true' : undefined}
+                data-swap-in={swapInWidth ? 'snap' : undefined}
+                data-side={side}
+                className="side-panel-sheet"
+              />
+            </div>
+            <div
+              data-layer="content"
+              data-open={open ? 'true' : 'false'}
+              data-swapped={swapped ? 'true' : undefined}
+              data-swap-in={swapInWidth ? 'snap' : undefined}
+              data-side={side}
+              style={layerStyle}
+              className="side-panel-clip yarl__no_scroll_padding"
+            >
+              <aside
+                ref={panelRef}
+                aria-hidden={!open}
+                data-open={open ? 'true' : 'false'}
+                data-swapped={swapped ? 'true' : undefined}
+                data-swap-in={swapInWidth ? 'snap' : undefined}
+                data-settled={settled ? 'true' : 'false'}
+                data-side={side}
+                className={cn('side-panel--push', panelClasses({ side, alignTop }), className)}
+              >
+                {/*
+                  Шапка панели идёт вровень с шапкой сайта: та же высота, та же
+                  нижняя кромка. Когда на стороне `>= 2` панелей, рядом с крестиком
+                  показываются компактные иконки-табы переключения (модель AVOX).
+                */}
+                <div className="flex h-[var(--header-height)] shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+                  <span className="min-w-0 truncate text-body font-medium text-ink">
+                    {title ?? 'Панель'}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {dockTabs.length >= 2 && (
+                      <DockTabStrip tabs={dockTabs} activeId={panelId} side={side} />
+                    )}
+                    {/* Тот же вид, что у кнопки меню: обе живут в одной полосе по верху. */}
+                    <button
+                      type="button"
+                      onClick={closeByButton}
+                      aria-label="Закрыть"
+                      className="action-button"
                     >
-                      <path d="M6 6l12 12M18 6L6 18" />
-                    </svg>
-                  </button>
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Прокручивается содержимое, а не панель целиком. */}
-              <div className="side-panel__body flex-1 overflow-y-auto overscroll-contain p-4">
-                {children}
-              </div>
-            </aside>
+                {/* Прокручивается содержимое, а не панель целиком. */}
+                <div className="side-panel__body flex-1 overflow-y-auto overscroll-contain p-4">
+                  {children}
+                </div>
+              </aside>
+            </div>
             {/*
               Единый контейнер теней глубины щели на z-18 (строго НАД контентом z-15 и
-              ПОД стенками z-20/z-30) с overflow: hidden ровно по прямоугольнику панели:
-              тени физически не могут вылезти за край панели даже при прозрачном
-              PageBackdrop ([data-backdrop]) или в момент закрытия.
+              ПОД стенками z-20/z-30) внутри своего clip-хоста по границе центра.
             */}
             <div
-              ref={slitHostRef}
               aria-hidden="true"
+              data-layer="slit"
               data-open={open ? 'true' : 'false'}
               data-swapped={swapped ? 'true' : undefined}
               data-swap-in={swapInWidth ? 'snap' : undefined}
               data-side={side}
               style={layerStyle}
-              className="side-panel-slit-host yarl__no_scroll_padding"
+              className="side-panel-clip yarl__no_scroll_padding"
             >
-              <SidePanelSlitEdge edge="outer" side={side} open={open} />
-              <SidePanelSlitEdge edge="inner" side={side} open={open} />
+              <div
+                ref={slitHostRef}
+                aria-hidden="true"
+                data-open={open ? 'true' : 'false'}
+                data-swapped={swapped ? 'true' : undefined}
+                data-swap-in={swapInWidth ? 'snap' : undefined}
+                data-side={side}
+                className="side-panel-slit-host"
+              >
+                <SidePanelSlitEdge edge="outer" side={side} open={open} />
+                <SidePanelSlitEdge edge="inner" side={side} open={open} />
+              </div>
             </div>
           </>,
           document.body,
@@ -416,25 +441,14 @@ export function panelClasses({
   readonly alignTop: 'screen' | 'trigger';
 }): string {
   const mirrored = side === 'left';
-  // Слой, сдвиг и движение заданы в стилях по признакам `data-open`
-  // и `data-side`: классы-утилиты лежат слоем выше и перебивали правило
-  // для широкого экрана, из-за чего панель влетала от края вместо того,
-  // чтобы проступить на месте.
+  // Положение и сдвиг внутри .side-panel-clip задаются в styles/side-panel.css по data-side и data-open:
+  // утилиты fixed/left-0/right-0 не вешаем, чтобы не конфликтовать с привязкой к внутренней стенке хоста.
   return [
-    'fixed bottom-0 flex flex-col overflow-hidden',
-    // Начатая от кнопки панель не скругляется: скруглённый угол читается как
-    // обрезанный кусок, а панель - это край экрана, а не карточка.
-    //
-    // Верх задан в стилях, а не классом: на широком экране панель начинается
-    // ниже шапки сайта - шапка лежит слоем выше и накрывала бы её.
+    'flex flex-col overflow-hidden',
     alignTop === 'trigger' ? 'border-t' : '',
-    // Заливка и лёгкая тень шва заданы в globals.css (.side-panel--push).
     'border-border',
-    // Границы с обеих сторон: на широком экране панель встаёт по краю страницы,
-    // а до края окна остаётся ещё поле, и внешний край панели повисает в пустоте.
-    // Прижатая к краю окна вторую границу не показывает - она уходит за край.
     'border-x',
-    mirrored ? 'left-0' : 'right-0',
+    mirrored ? 'side-panel--left' : 'side-panel--right',
   ]
     .filter(Boolean)
     .join(' ');

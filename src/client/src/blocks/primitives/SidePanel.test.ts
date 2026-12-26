@@ -18,18 +18,20 @@ function classes(side: 'left' | 'right', alignTop: 'screen' | 'trigger' = 'scree
 
 /** Всё, что не про сторону: должно совпадать у обеих панелей. */
 function common(list: string[]): string[] {
-  return list.filter((c) => !/^(left|right)-0$|^border-(l|r)$/.test(c));
+  return list.filter((c) => !/^side-panel--(left|right)$|^border-(l|r)$/.test(c));
 }
 
-describe('panelClasses', () => {
+describe('[DOCK-I1] panelClasses', () => {
   it('оформление одинаковое с обеих сторон', () => {
     expect(common(classes('left'))).toEqual(common(classes('right')));
     expect(common(classes('left', 'trigger'))).toEqual(common(classes('right', 'trigger')));
   });
 
-  it('панель прижата к своей стороне', () => {
-    expect(classes('left')).toContain('left-0');
-    expect(classes('right')).toContain('right-0');
+  it('панель помечена классом своей стороны без утилит fixed/left-0/right-0', () => {
+    expect(classes('left')).toContain('side-panel--left');
+    expect(classes('right')).toContain('side-panel--right');
+    expect(classes('left')).not.toContain('left-0');
+    expect(classes('right')).not.toContain('right-0');
   });
 
   it('очерчена с обеих сторон', () => {

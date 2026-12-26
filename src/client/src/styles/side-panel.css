@@ -1,0 +1,876 @@
+/* ============================================================================
+ * Подсистема боковых панелей и раскладки каркаса (Web Holy Grail).
+ *
+ * Единственный источник правды о режиме — конечный автомат `panel-machine.ts`
+ * -> проектор `panel-dock.ts` (`body[data-panel-layout='squeeze'|'overlay']`).
+ *
+ * Коды сценариев и инвариантов (трассировка Автомат -> TS -> CSS -> Тесты):
+ * - [DOCK-S1] squeeze: ПК (>= 1024px, центр >= 640px), центр сжимается рядом.
+ * - [DOCK-S2] overlay: узкий экран / тесно (< 640px), страница уезжает целиком.
+ * - [DOCK-T2] SWAP: мгновенная подмена прежней панели на той же стороне.
+ * - [DOCK-T5] VIEWPORT_SETTLED: заморозка при ресайзе и синхронный доезд.
+ * - [DOCK-I1] Монолит без щелей (`0px` gap между панелью и центром на каждом кадре).
+ * - [DOCK-I2] 100% непрозрачность видимой части; обрезка под центром через `.side-panel-clip`.
+ * - [DOCK-I3] Порядок слоёв в корневом stacking context:
+ *     z-12 prepaint ::before/::after
+ *     z-13 .side-panel-clip[data-layer='sheet'] -> .side-panel-sheet
+ *     z-14 .row-slit-glow (внутри Header / center / Footer — скроллится 1:1)
+ *     z-15 .side-panel-clip[data-layer='content'] -> .side-panel--push
+ *     z-18 .side-panel-clip[data-layer='slit'] -> .side-panel-slit-host
+ *     z-19 .footer-bottom + ::after
+ *     z-20 стенки (.header-side, .center-side, [data-slot='center'], .footer-*)
+ *     z-30 .header-center и sticky top
+ * ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+ * 1. Токены, палитра теней и свободное поле (`--side-gutter`)
+ * ---------------------------------------------------------------------------- */
+
+:root {
+  --panel-motion-duration: 520ms;
+  --panel-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --side-panel-left: 0px;
+  --side-panel-right: 0px;
+  /* Фон утопленной панели считается от --color-bg под палитру сайта. */
+  --side-panel-bg: color-mix(in oklab, var(--color-bg) 98%, var(--color-ink));
+  /* Тени глубины щели всегда тёмные (rgb 0 0 0): --color-ink в dark-теме белый. */
+  --side-panel-shadow-strong: rgb(0 0 0 / 0.18);
+  --side-panel-shadow-mid: rgb(0 0 0 / 0.07);
+  --side-panel-shadow-soft: rgb(0 0 0 / 0.015);
+  --side-panel-pre-strong: rgb(0 0 0 / 0.11);
+  --side-panel-pre-mid: rgb(0 0 0 / 0.04);
+  --side-panel-pre-soft: rgb(0 0 0 / 0.01);
+  --scrim-on-media: rgb(0 0 0 / 0.48);
+  --scrim-on-media-hover: rgb(0 0 0 / 0.72);
+  --scrim-backdrop: rgb(0 0 0 / 0.52);
+  --header-bg: var(--color-page-bg);
+  --footer-bg: var(--color-page-bg);
+  /* Свободное поле сбоку от центрального листа --container-wide. */
+  --side-gutter: calc((var(--vw, 100vw) - min(var(--vw, 100vw), var(--container-wide))) / 2);
+}
+
+:root[data-theme='dark'] {
+  --side-panel-bg: color-mix(in oklab, var(--color-bg) 92%, black);
+  --side-panel-shadow-strong: rgb(0 0 0 / 0.55);
+  --side-panel-shadow-mid: rgb(0 0 0 / 0.24);
+  --side-panel-shadow-soft: rgb(0 0 0 / 0.06);
+  --side-panel-pre-strong: rgb(0 0 0 / 0.38);
+  --side-panel-pre-mid: rgb(0 0 0 / 0.15);
+  --side-panel-pre-soft: rgb(0 0 0 / 0.04);
+  --scrim-backdrop: rgb(0 0 0 / 0.7);
+}
+
+/* ----------------------------------------------------------------------------
+ * 2. [DOCK-S2] Сдвиг каркаса целиком (overlay) и раздвижение крыльев
+ * ---------------------------------------------------------------------------- */
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  --shell-shift: 0px;
+}
+
+body:is([data-side-panel-left], [data-side-panel-right]) {
+  --shell-shift: calc(
+    max(0px, var(--side-panel-left) - var(--side-gutter)) -
+      max(0px, var(--side-panel-right) - var(--side-gutter))
+  );
+}
+
+/* GPU-сдвиг центра, шапки и подвала в [DOCK-S2] (overlay). */
+[data-slot='center'],
+[data-slot='top'] .header-center,
+[data-slot='bottom'] .footer-center {
+  transform: translateX(var(--shell-shift, 0px));
+  transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+  will-change: transform;
+}
+
+/* Боковые крылья всех трёх полос физически раздвигаются панелью. */
+[data-slot='top'] .header-side[data-wing='left'],
+[data-slot-row='center'] .center-side[data-wing='left'],
+[data-slot='bottom'] .footer-side[data-wing='left'] {
+  transform: translateX(calc(var(--shell-shift, 0px) - var(--side-panel-left, 0px)));
+  transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+  will-change: transform;
+}
+
+[data-slot='top'] .header-side[data-wing='right'],
+[data-slot-row='center'] .center-side[data-wing='right'],
+[data-slot='bottom'] .footer-side[data-wing='right'] {
+  transform: translateX(calc(var(--shell-shift, 0px) + var(--side-panel-right, 0px)));
+  transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+  will-change: transform;
+}
+
+/* ----------------------------------------------------------------------------
+ * 3. [DOCK-S1] Режим «рядом» (squeeze) — один источник правды `data-panel-layout`
+ *    Никаких `@media (min-width: 1024px)` здесь нет: во время заморозки ресайза
+ *    режим удерживается до `settle()`, исключая разъезд с `--vw`.
+ * ---------------------------------------------------------------------------- */
+
+body[data-panel-layout='squeeze'] {
+  --sq-width: min(
+    var(--container-wide),
+    calc(var(--vw, 100vw) - var(--side-panel-left, 0px) - var(--side-panel-right, 0px))
+  );
+  --sq-x: min(
+    max(var(--side-gutter), var(--side-panel-left, 0px)),
+    calc(var(--vw, 100vw) - var(--side-panel-right, 0px) - var(--sq-width))
+  );
+  --sq-offset: calc(2 * var(--sq-x) - var(--vw, 100vw) + var(--sq-width));
+  --shell-shift: 0px;
+  --floating-inset-left: var(--sq-x);
+  --floating-inset-right: calc(var(--vw, 100vw) - var(--sq-x) - var(--sq-width));
+}
+
+body[data-panel-layout='squeeze']
+  :is(
+    [data-slot-row='center'] > [data-slot='center'],
+    [data-slot='top'] .header-center,
+    [data-slot='bottom'] .footer-center
+  ) {
+  width: var(--sq-width);
+  min-width: 0;
+  margin-left: max(0px, var(--sq-offset));
+  margin-right: max(0px, calc(-1 * var(--sq-offset)));
+  transform: none;
+  transition:
+    width var(--panel-motion-duration) var(--panel-motion-ease),
+    margin-left var(--panel-motion-duration) var(--panel-motion-ease),
+    margin-right var(--panel-motion-duration) var(--panel-motion-ease);
+  will-change: width, margin-left, margin-right;
+}
+
+body[data-panel-layout='squeeze'] .row-slit-glow[data-side='left'][data-edge='inner'] {
+  left: calc(var(--sq-x) - 220px);
+  transform: none;
+}
+
+body[data-panel-layout='squeeze'] .row-slit-glow[data-side='right'][data-edge='inner'] {
+  right: calc(var(--vw, 100vw) - var(--sq-x) - var(--sq-width) - 220px);
+  transform: none;
+}
+
+/* ----------------------------------------------------------------------------
+ * 4. [DOCK-T5] Заморозка при ресайзе (`viewport-frozen/settling`) и `data-resizing`
+ * ---------------------------------------------------------------------------- */
+
+body[data-resizing]
+  :is(
+    [data-slot='center'],
+    [data-slot='top'] .header-center,
+    [data-slot='top'] .header-side,
+    [data-slot-row='center'] .center-side,
+    [data-slot='bottom'] .footer-center,
+    [data-slot='bottom'] .footer-side,
+    .side-panel-clip,
+    .side-panel--push,
+    .side-panel-sheet,
+    .side-panel-slit-host,
+    .side-panel-slit,
+    .row-slit-glow,
+    .footer-bottom::after,
+    .action-button--floating
+  ) {
+  transition: none;
+}
+
+body[data-viewport-frozen],
+body[data-viewport-settling] {
+  width: var(--vw, 100%);
+  overflow-x: visible;
+  /* Мягкая правая кромка буфера через box-shadow — без коллизии с body::after prepaint. */
+  box-shadow: 24px 0 48px -12px var(--side-panel-shadow-mid);
+}
+
+:root:has(body[data-viewport-frozen]) {
+  scrollbar-width: none;
+}
+
+body[data-viewport-settling] {
+  transition: width var(--panel-motion-duration) var(--panel-motion-ease);
+}
+
+/* ----------------------------------------------------------------------------
+ * 5. Pre-paint подложка (z-12) для прямых ссылок `#d=...` до гидратации React
+ * ---------------------------------------------------------------------------- */
+
+body[data-side-panel-left='prepaint']::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: max(0px, calc(var(--side-gutter) - var(--side-panel-left)));
+  width: var(--side-panel-left);
+  z-index: 12;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      to right,
+      var(--side-panel-pre-strong) 0px,
+      var(--side-panel-pre-mid) 17px,
+      var(--side-panel-pre-soft) 38px,
+      transparent 70px
+    ),
+    linear-gradient(
+      to left,
+      var(--side-panel-pre-strong) 0px,
+      var(--side-panel-pre-mid) 17px,
+      var(--side-panel-pre-soft) 38px,
+      transparent 70px
+    ),
+    var(--side-panel-bg);
+}
+
+body[data-side-panel-right='prepaint']::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(
+    var(--vw, 100vw) - var(--side-panel-right) -
+      max(0px, calc(var(--side-gutter) - var(--side-panel-right)))
+  );
+  right: auto;
+  width: var(--side-panel-right);
+  z-index: 12;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      to right,
+      var(--side-panel-pre-strong) 0px,
+      var(--side-panel-pre-mid) 17px,
+      var(--side-panel-pre-soft) 38px,
+      transparent 70px
+    ),
+    linear-gradient(
+      to left,
+      var(--side-panel-pre-strong) 0px,
+      var(--side-panel-pre-mid) 17px,
+      var(--side-panel-pre-soft) 38px,
+      transparent 70px
+    ),
+    var(--side-panel-bg);
+}
+
+/* ----------------------------------------------------------------------------
+ * 6. [DOCK-I1 / DOCK-I2] Три clip-хоста (z-13 / z-15 / z-18) и 100% непрозрачные слои
+ *    Внутренняя стенка каждого clip-хоста физически совпадает с краем центра:
+ *    - заехавшая под центр часть отрезана `overflow: hidden` (0% видима, без `clip-path`);
+ *    - видимая часть всегда `opacity: 1` (без `mask-image` и полупрозрачности).
+ * ---------------------------------------------------------------------------- */
+
+.side-panel-clip {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.side-panel-clip[data-layer='sheet'] {
+  z-index: 13;
+}
+
+.side-panel-clip[data-layer='content'] {
+  z-index: 15;
+}
+
+.side-panel-clip[data-layer='slit'] {
+  z-index: 18;
+}
+
+/* [DOCK-S1] В squeeze границы clip-хостов = точные кромки центра (--sq-x / --sq-x + --sq-width). */
+body[data-panel-layout='squeeze'] .side-panel-clip[data-side='left'] {
+  left: 0;
+  width: var(--sq-x);
+  transition: width var(--panel-motion-duration) var(--panel-motion-ease);
+}
+
+body[data-panel-layout='squeeze'] .side-panel-clip[data-side='right'] {
+  left: calc(var(--sq-x) + var(--sq-width));
+  width: calc(var(--vw, 100vw) - var(--sq-x) - var(--sq-width));
+  transition:
+    left var(--panel-motion-duration) var(--panel-motion-ease),
+    width var(--panel-motion-duration) var(--panel-motion-ease);
+}
+
+/* [DOCK-S2] В overlay clip-хосты привязаны к краю окна по --vw (устойчиво при ресайзе и свайпе). */
+body:not([data-panel-layout='squeeze']) .side-panel-clip[data-side='left'] {
+  left: 0;
+  width: var(--side-panel-width);
+}
+
+body:not([data-panel-layout='squeeze']) .side-panel-clip[data-side='right'] {
+  left: calc(var(--vw, 100vw) - var(--side-panel-width));
+  width: var(--side-panel-width);
+}
+
+body[data-viewport-settling]:not([data-panel-layout='squeeze']) .side-panel-clip {
+  transition:
+    left var(--panel-motion-duration) var(--panel-motion-ease),
+    width var(--panel-motion-duration) var(--panel-motion-ease);
+}
+
+/* Слои внутри clip-хоста приварены к внутренней стенке (к краю центра). */
+.side-panel-sheet,
+.side-panel--push,
+.side-panel-slit-host {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--side-panel-width);
+  opacity: 1;
+  visibility: hidden;
+  will-change: transform;
+  transition:
+    transform var(--panel-motion-duration) var(--panel-motion-ease),
+    width var(--panel-motion-duration) var(--panel-motion-ease),
+    visibility 0s linear var(--panel-motion-duration);
+}
+
+.side-panel-sheet[data-side='left'],
+.side-panel--push[data-side='left'],
+.side-panel-slit-host[data-side='left'] {
+  right: 0;
+  left: auto;
+}
+
+.side-panel-sheet[data-side='right'],
+.side-panel--push[data-side='right'],
+.side-panel-slit-host[data-side='right'] {
+  left: 0;
+  right: auto;
+}
+
+/* [DOCK-S1] Закрытая панель: при наличии поля (> container-wide) спрятана под центром
+   (+panelW / -panelW), без поля (gutter = 0) — стоит за краем окна (0) и выезжает
+   вместе с ростом clip-хоста. Явный [data-open='false'] не перебивает открытое состояние. */
+body[data-panel-layout='squeeze']
+  :is(
+    .side-panel-sheet,
+    .side-panel--push,
+    .side-panel-slit-host
+  )[data-side='left'][data-open='false'] {
+  transform: translateX(clamp(0px, calc(var(--side-gutter) * 9999), var(--side-panel-width)));
+}
+
+body[data-panel-layout='squeeze']
+  :is(
+    .side-panel-sheet,
+    .side-panel--push,
+    .side-panel-slit-host
+  )[data-side='right'][data-open='false'] {
+  transform: translateX(
+    calc(-1 * clamp(0px, calc(var(--side-gutter) * 9999), var(--side-panel-width)))
+  );
+}
+
+/* [DOCK-S2] Закрытая панель в overlay выезжает из-за края экрана вместе с GPU-сдвигом центра. */
+body:not([data-panel-layout='squeeze'])
+  :is(
+    .side-panel-sheet,
+    .side-panel--push,
+    .side-panel-slit-host
+  )[data-side='left'][data-open='false'] {
+  transform: translateX(-100%);
+}
+
+body:not([data-panel-layout='squeeze'])
+  :is(
+    .side-panel-sheet,
+    .side-panel--push,
+    .side-panel-slit-host
+  )[data-side='right'][data-open='false'] {
+  transform: translateX(100%);
+}
+
+/* Открытое положение — единое на всех ширинах и режимах (`translateX(0)`). */
+:is(.side-panel-sheet, .side-panel--push, .side-panel-slit-host)[data-open='true'] {
+  transform: translateX(0);
+  visibility: visible;
+  transition:
+    transform var(--panel-motion-duration) var(--panel-motion-ease),
+    width var(--panel-motion-duration) var(--panel-motion-ease),
+    visibility 0s;
+}
+
+.side-panel-sheet {
+  background-color: var(--side-panel-bg);
+  z-index: 13;
+  pointer-events: none;
+}
+
+/* Деликатная бумажная фактура подложки панели (inline SVG-шум, 0 сетевых запросов). */
+.side-panel-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+.side-panel--push {
+  background: transparent;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.side-panel--push[data-open='true'] {
+  pointer-events: auto;
+}
+
+.side-panel-slit-host {
+  z-index: 18;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* [DOCK-T2] Мгновенное скрытие вытесненной панели и 1-кадровый snap при смене таба. */
+:is(
+    .side-panel-clip,
+    .side-panel--push,
+    .side-panel-sheet,
+    .side-panel-slit-host
+  )[data-open='false'][data-swapped='true'] {
+  visibility: hidden;
+  transition: none;
+}
+
+:is(
+  .side-panel-clip,
+  .side-panel--push,
+  .side-panel-sheet,
+  .side-panel-slit-host
+)[data-swap-in='snap'] {
+  transition: none;
+}
+
+/* Скроллбар и @container внутри тела панели. */
+.side-panel__body {
+  scrollbar-gutter: stable;
+  container-type: inline-size;
+}
+
+.side-panel__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.side-panel__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.side-panel__body::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.side-panel--push[data-open='true'][data-settled='true']
+  .side-panel__body::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--color-ink) 18%, transparent);
+}
+
+.side-panel--push[data-open='true'][data-settled='true']
+  .side-panel__body::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--color-ink) 34%, transparent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .side-panel__body {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .side-panel--push[data-open='true'][data-settled='true'] .side-panel__body {
+    scrollbar-color: color-mix(in oklab, var(--color-ink) 20%, transparent) transparent;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-part='side-panel-tabs'] .action-button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+ * 7. Физичные тени глубины щели (z-18) и цветные засветы RowSlitGlow (z-14)
+ * ---------------------------------------------------------------------------- */
+
+.side-panel-slit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 220px;
+  pointer-events: none;
+  --slit-dir: to right;
+  --slit-origin: left center;
+}
+
+.side-panel-slit__shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.6;
+  transform-origin: var(--slit-origin);
+  transform: scaleX(0.32);
+  background: linear-gradient(
+    var(--slit-dir),
+    var(--side-panel-shadow-strong) 0%,
+    var(--side-panel-shadow-mid) 24%,
+    var(--side-panel-shadow-soft) 54%,
+    transparent 100%
+  );
+}
+
+.side-panel-slit[data-edge='outer'][data-side='left'] {
+  left: 0;
+  right: auto;
+  --slit-dir: to right;
+  --slit-origin: left center;
+}
+
+.side-panel-slit[data-edge='inner'][data-side='left'] {
+  right: 0;
+  left: auto;
+  --slit-dir: to left;
+  --slit-origin: right center;
+}
+
+.side-panel-slit[data-edge='outer'][data-side='right'] {
+  right: 0;
+  left: auto;
+  --slit-dir: to left;
+  --slit-origin: right center;
+}
+
+.side-panel-slit[data-edge='inner'][data-side='right'] {
+  left: 0;
+  right: auto;
+  --slit-dir: to right;
+  --slit-origin: left center;
+}
+
+/* [DOCK-S1] Внутреннюю тень отбрасывает край центра: встречный GPU-сдвиг держит её ровно
+   на границе центра на каждом кадре выезда (без @media 1301px). */
+body[data-panel-layout='squeeze'] .side-panel-slit[data-edge='inner'] {
+  transition: transform var(--panel-motion-duration) var(--panel-motion-ease);
+}
+
+body[data-panel-layout='squeeze']
+  .side-panel-slit[data-edge='inner'][data-side='left'][data-open='false'] {
+  transform: translateX(
+    calc(-1 * clamp(0px, calc(var(--side-gutter) * 9999), var(--side-panel-width)))
+  );
+}
+
+body[data-panel-layout='squeeze']
+  .side-panel-slit[data-edge='inner'][data-side='right'][data-open='false'] {
+  transform: translateX(clamp(0px, calc(var(--side-gutter) * 9999), var(--side-panel-width)));
+}
+
+body[data-panel-layout='squeeze'] .side-panel-slit[data-edge='inner'][data-open='true'] {
+  transform: translateX(0);
+}
+
+/* [DOCK-S2] В overlay панель упирается в край экрана — внешняя тень скрыта. */
+body[data-panel-layout='overlay'] .side-panel-slit[data-edge='outer'],
+body[data-panel-layout='overlay'] .row-slit-glow[data-edge='outer'] {
+  display: none;
+}
+
+/* Цветные засветы от стенок на z-14 (между sheet z-13 и content z-15). */
+.row-slit-glow {
+  position: absolute;
+  top: -48px;
+  bottom: -48px;
+  width: 220px;
+  z-index: 14;
+  pointer-events: none;
+  visibility: hidden;
+  will-change: transform;
+  --glow-dir: to right;
+  --glow-color: transparent;
+  background: linear-gradient(
+    var(--glow-dir),
+    color-mix(in oklab, var(--glow-color) 34%, transparent) 0%,
+    color-mix(in oklab, var(--glow-color) 14%, transparent) 46%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    black 96px,
+    black calc(100% - 96px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    black 96px,
+    black calc(100% - 96px),
+    transparent 100%
+  );
+  transition:
+    transform var(--panel-motion-duration) var(--panel-motion-ease),
+    visibility 0s linear var(--panel-motion-duration);
+}
+
+body[data-side-panel-left] .row-slit-glow[data-side='left'],
+body[data-side-panel-right] .row-slit-glow[data-side='right'],
+body:is([data-side-panel-left], [data-side-panel-right]) .row-slit-glow[data-edge='bottom'] {
+  visibility: visible;
+  transition:
+    transform var(--panel-motion-duration) var(--panel-motion-ease),
+    visibility 0s;
+}
+
+.row-slit-glow[data-side='left'][data-edge='outer'] {
+  left: var(--side-gutter);
+  transform: translateX(calc(var(--shell-shift, 0px) - var(--side-panel-left, 0px)));
+  --glow-dir: to right;
+  --glow-color: var(--row-glow-outer);
+}
+
+.row-slit-glow[data-side='left'][data-edge='inner'] {
+  left: calc(var(--side-gutter) - 220px);
+  transform: translateX(var(--shell-shift, 0px));
+  --glow-dir: to left;
+  --glow-color: var(--row-glow-inner);
+}
+
+.row-slit-glow[data-side='right'][data-edge='outer'] {
+  right: var(--side-gutter);
+  transform: translateX(calc(var(--shell-shift, 0px) + var(--side-panel-right, 0px)));
+  --glow-dir: to left;
+  --glow-color: var(--row-glow-outer);
+}
+
+.row-slit-glow[data-side='right'][data-edge='inner'] {
+  right: calc(var(--side-gutter) - 220px);
+  transform: translateX(var(--shell-shift, 0px));
+  --glow-dir: to right;
+  --glow-color: var(--row-glow-inner);
+}
+
+.row-slit-glow[data-edge='bottom'] {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 200px;
+  mask-image: none;
+  -webkit-mask-image: none;
+  --glow-dir: to top;
+  --glow-color: var(--row-glow-bottom);
+}
+
+.footer-bottom::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 96px;
+  pointer-events: none;
+  transform-origin: bottom center;
+  opacity: 0;
+  transform: scaleY(0);
+  background: linear-gradient(
+    to top,
+    var(--side-panel-shadow-strong) 0%,
+    var(--side-panel-shadow-mid) 32%,
+    transparent 100%
+  );
+  transition:
+    transform var(--panel-motion-duration) var(--panel-motion-ease),
+    opacity var(--panel-motion-duration) var(--panel-motion-ease);
+}
+
+body:is([data-side-panel-left], [data-side-panel-right]) .footer-bottom::after {
+  opacity: 0.6;
+  transform: scaleY(0.32);
+}
+
+/* ----------------------------------------------------------------------------
+ * 8. Стенки каркаса (z-20 / z-30), шапка и режим с фоновым фото `[data-backdrop]`
+ * ---------------------------------------------------------------------------- */
+
+.center-side {
+  position: relative;
+  z-index: 20;
+  background: var(--color-page-bg);
+}
+
+.header-center {
+  position: relative;
+  z-index: 30;
+  background: color-mix(in oklab, var(--header-bg) 80%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+[data-site-shell]:has([data-part='context-nav-toggle'][data-side='left'])
+  [data-slot='top']
+  .header-center {
+  padding-left: 4rem;
+}
+
+[data-site-shell]:has([data-part='context-nav-toggle'][data-side='right'])
+  [data-slot='top']
+  .header-center {
+  padding-right: 7rem;
+}
+
+[data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left'])
+  [data-part='context-nav-toggle'][data-side='left'] {
+  left: calc(
+    var(--floating-inset-left, var(--side-gutter, 0px)) + 16px +
+      var(--action-button-size, 2.25rem) + 12px
+  );
+}
+
+[data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left']):has(
+    [data-part='context-nav-toggle'][data-side='left']
+  )
+  [data-slot='top']
+  .header-center {
+  padding-left: 7rem;
+}
+
+@media (min-width: 768px) {
+  [data-site-shell]:has([data-part='context-nav-toggle'][data-side='left'])
+    [data-slot='top']
+    .header-center {
+    padding-left: 5rem;
+  }
+
+  [data-site-shell]:has([data-part='context-nav-toggle'][data-side='right'])
+    [data-slot='top']
+    .header-center {
+    padding-right: 8rem;
+  }
+
+  [data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left'])
+    [data-part='context-nav-toggle'][data-side='left'] {
+    left: calc(
+      var(--floating-inset-left, var(--side-gutter, 0px)) + 24px +
+        var(--action-button-size, 2.25rem) + 12px
+    );
+  }
+
+  [data-site-shell]:has([data-part='nav-drawer-toggle'][data-side='left']):has(
+      [data-part='context-nav-toggle'][data-side='left']
+    )
+    [data-slot='top']
+    .header-center {
+    padding-left: 8rem;
+  }
+}
+
+.header-side {
+  position: relative;
+  z-index: 20;
+  background: color-mix(in oklab, var(--header-bg) 80%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.footer-center,
+.footer-side {
+  position: relative;
+  z-index: 20;
+  background: var(--footer-bg);
+}
+
+[data-slot='center'] {
+  position: relative;
+  z-index: 20;
+}
+
+[data-slot='top'][data-sticky] + [data-slot='center'],
+[data-slot='top'][data-sticky] + [data-slot-row='center'] {
+  margin-top: calc(-1 * var(--header-height));
+  padding-top: var(--header-height);
+}
+
+@media (max-width: 1023px) {
+  [data-site-shell]:not(:has([data-slot='top'] header)):has(
+      [data-part='context-nav-toggle'],
+      [data-part='nav-drawer-toggle']
+    )
+    [data-slot='center'] {
+    padding-top: var(--header-height);
+  }
+}
+
+[data-slot='top'] {
+  position: relative;
+}
+
+[data-slot='top'][data-sticky] {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+[data-slot='bottom'] {
+  position: relative;
+}
+
+/* Фоновое фото страницы (`[data-backdrop]`): центр на матовом стекле, крылья прозрачные. */
+[data-site-shell][data-backdrop] [data-slot='center'] {
+  background-color: transparent;
+}
+
+[data-site-shell][data-backdrop] [data-slot='center']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  backdrop-filter: blur(22px) saturate(1.15);
+}
+
+[data-site-shell][data-backdrop] .center-side {
+  background: transparent;
+}
+
+[data-site-shell][data-backdrop] .row-slit-glow,
+[data-site-shell][data-backdrop] .footer-bottom::after {
+  display: none;
+}
+
+:root[data-theme='dark'] [data-site-shell][data-backdrop] [data-slot='center']::before {
+  background-color: color-mix(in oklab, var(--color-bg) 55%, transparent);
+}
+
+[data-part='page-backdrop'] .page-backdrop-dark {
+  display: none;
+}
+
+:root[data-theme='dark'] [data-part='page-backdrop'] .page-backdrop-light {
+  display: none;
+}
+
+:root[data-theme='dark'] [data-part='page-backdrop'] .page-backdrop-dark {
+  display: block;
+}
+
+.page-backdrop-veil {
+  opacity: var(--veil);
+}
+
+:root[data-theme='dark'] .page-backdrop-veil {
+  opacity: var(--veil-dark);
+}
+
+[data-site-shell][data-backdrop] [data-slot='center'] section.bg-bg {
+  background-color: transparent;
+}

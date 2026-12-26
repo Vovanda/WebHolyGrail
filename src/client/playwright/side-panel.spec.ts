@@ -908,7 +908,7 @@ test.describe('SidePanel — правая панель (каталог/плей�
     });
   }
 
-  test('кнопка ContextNavPanel скрывается при открытии панели и возвращается после Назад без pageerror', async ({
+  test('[DOCK-T6] кнопка ContextNavPanel скрывается при открытии панели и возвращается после закрытия без pageerror', async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -921,16 +921,160 @@ test.describe('SidePanel — правая панель (каталог/плей�
     if ((await toggle.count()) === 0) return;
 
     await expect(toggle).toBeVisible();
+    // Читаем data-side до клика: после клика кнопка мгновенно скрывается из DOM.
+    const side = (await toggle.getAttribute('data-side')) ?? 'left';
     await toggle.click();
 
-    const side = (await toggle.getAttribute('data-side').catch(() => 'left')) ?? 'left';
     const panel = page.locator(`.side-panel--push[data-side="${side}"][data-open="true"]`);
     await expect(panel).toBeVisible();
     await expect(page.locator('[data-part="context-nav-toggle"]')).toHaveCount(0);
 
-    await page.goBack();
+    // ContextNavPanel работает с manageHistory={false}, чтобы клики по #якорям не дёргали роутер;
+    // закрытие крестиком возвращает кнопку открытия и оставляет страницу на месте.
+    await panel.locator('button[aria-label="Закрыть"]').click();
     await expect(panel).toHaveCount(0);
     await expect(page.locator('[data-part="context-nav-toggle"]')).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/');
     expect(pageErrors).toEqual([]);
   });
+
+  test('[DOCK-I1 / DOCK-I2 / DOCK-T5] резкий ресайз через брейкпоинты (2500->900, 2500->1150, 1440->820, 900->1600): монолит 0px и opacity=1', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 2500, height: 900 });
+    await page.goto('/shop', { waitUntil: 'networkidle' });
+    await page
+      .getByRole('button', { name: /Все фильтры/i })
+      .first()
+      .click();
+    await waitSettled(page);
+
+    const transitions: ReadonlyArray<readonly [string, number, number]> = [
+      ['2500->900 (S1->S2)', 2500, 900],
+      ['900->1600 (S2->S1)', 900, 1600],
+      ['2500->1150 (S1->S1)', 2500, 1150],
+      ['1440->820 (S1->S2)', 1440, 820],
+    ];
+
+    for (const [label, fromW, toW] of transitions) {
+      await page.setViewportSize({ width: fromW, height: 900 });
+      await waitSettled(page);
+
+      await page.evaluate(() => {
+        const win = window as unknown as {
+          __monolithSamples: Array<{ gapC: number; gapH: number; op: number; sheetOp: number }>;
+          __monolithRun: boolean;
+        };
+        win.__monolithSamples = [];
+        win.__monolithRun = true;
+        const tick = () => {
+          if (!win.__monolithRun) return;
+          const aside = document.querySelector('aside[data-side="left"][data-open="true"]');
+          const sheet = document.querySelector(
+            '.side-panel-sheet[data-side="left"][data-open="true"]',
+          );
+          const clip = document.querySelector(
+            '.side-panel-clip[data-layer="content"][data-side="left"]',
+          );
+          const center = document.querySelector('[data-slot="center"]');
+          const header = document.querySelector('.header-center');
+          if (aside && sheet && clip && center && header) {
+            const ar = aside.getBoundingClientRect();
+            const clr = clip.getBoundingClientRect();
+            const visRight = Math.min(ar.right, clr.right);
+            const cr = center.getBoundingClientRect();
+            const hr = header.getBoundingClientRect();
+            win.__monolithSamples.push({
+              gapC: Math.round(Math.abs(cr.left - visRight)),
+              gapH: Math.round(Math.abs(hr.left - visRight)),
+              op: parseFloat(getComputedStyle(aside).opacity),
+              sheetOp: parseFloat(getComputedStyle(sheet).opacity),
+            });
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+
+      await page.setViewportSize({ width: toW, height: 900 });
+      await page.waitForTimeout(260);
+      await waitSettled(page);
+
+      const samples = await page.evaluate(() => {
+        const win = window as unknown as {
+          __monolithSamples: Array<{ gapC: number; gapH: number; op: number; sheetOp: number }>;
+          __monolithRun: boolean;
+        };
+        win.__monolithRun = false;
+        return win.__monolithSamples;
+      });
+
+      expect(samples.length, `${label}: нет кадров`).toBeGreaterThan(0);
+      const maxGapC = Math.max(...samples.map((s) => s.gapC));
+      const maxGapH = Math.max(...samples.map((s) => s.gapH));
+      const minOp = Math.min(...samples.map((s) => Math.min(s.op, s.sheetOp)));
+      expect(maxGapC, `${label}: щель центр maxGapC=${maxGapC}`).toBeLessThanOrEqual(2);
+      expect(maxGapH, `${label}: щель шапка maxGapH=${maxGapH}`).toBeLessThanOrEqual(2);
+      expect(minOp, `${label}: полупрозрачность minOp=${minOp}`).toBe(1);
+    }
+  });
+
+  for (const vw of [1440, 2500]) {
+    test(`[DOCK-I1 / DOCK-I2] открытие панели на ПК (${vw}px): 100% непрозрачность и 0px щели между clip-хостом и центром на каждом кадре`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: vw, height: 900 });
+      await page.goto('/shop', { waitUntil: 'networkidle' });
+
+      await page.evaluate(() => {
+        const win = window as unknown as {
+          __openSamples: Array<{ clipGap: number; op: number; sheetOp: number }>;
+          __openRun: boolean;
+        };
+        win.__openSamples = [];
+        win.__openRun = true;
+        const tick = () => {
+          if (!win.__openRun) return;
+          const aside = document.querySelector('aside[data-side="left"][data-open="true"]');
+          const sheet = document.querySelector(
+            '.side-panel-sheet[data-side="left"][data-open="true"]',
+          );
+          const clip = document.querySelector(
+            '.side-panel-clip[data-layer="content"][data-side="left"]',
+          );
+          const center = document.querySelector('[data-slot="center"]');
+          if (aside && sheet && clip && center) {
+            const clr = clip.getBoundingClientRect();
+            const cr = center.getBoundingClientRect();
+            win.__openSamples.push({
+              clipGap: Math.round(Math.abs(cr.left - clr.right)),
+              op: parseFloat(getComputedStyle(aside).opacity),
+              sheetOp: parseFloat(getComputedStyle(sheet).opacity),
+            });
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+
+      await page
+        .getByRole('button', { name: /Все фильтры/i })
+        .first()
+        .click();
+      await waitSettled(page);
+
+      const samples = await page.evaluate(() => {
+        const win = window as unknown as {
+          __openSamples: Array<{ clipGap: number; op: number; sheetOp: number }>;
+          __openRun: boolean;
+        };
+        win.__openRun = false;
+        return win.__openSamples;
+      });
+
+      expect(samples.length).toBeGreaterThan(0);
+      expect(Math.max(...samples.map((s) => s.clipGap))).toBeLessThanOrEqual(2);
+      expect(Math.min(...samples.map((s) => Math.min(s.op, s.sheetOp)))).toBe(1);
+    });
+  }
 });

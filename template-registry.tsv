@@ -583,6 +583,7 @@ overlay	src/client/src/lib/video-ui.test.ts
 overlay	src/client/src/lib/video-ui.ts
 mirror	src/client/src/middleware.ts
 mirror	src/client/src/styles/globals.css
+mirror	src/client/src/styles/side-panel.css
 mirror	src/client/src/styles/tokens.css
 mirror	src/client/src/ui/README.md
 mirror	src/client/tailwind.config.ts
