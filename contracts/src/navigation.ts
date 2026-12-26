@@ -621,6 +621,18 @@ export function extractLexicalHeadings(value: unknown): NavNode[] {
 
 const VALID_SECTION_ANCHOR_RE = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 
+/** Блоки, для которых авто-якорь не генерируется без явного `anchor`/`blockName`. */
+const AUTO_ANCHOR_EXCLUDED_TYPES = new Set([
+  'request-form',
+  'hero',
+  'hero-split',
+  'hero-cinematic',
+  'separator',
+  'spacer',
+  'divider',
+  'cta-banner',
+]);
+
 function pickString(block: Readonly<Record<string, unknown>>, keys: readonly string[]): string {
   for (const key of keys) {
     const val = block[key];
@@ -632,39 +644,90 @@ function pickString(block: Readonly<Record<string, unknown>>, keys: readonly str
   return '';
 }
 
+function explicitSectionAnchor(block: Readonly<Record<string, unknown>>): string | null {
+  const rawAnchor = block['anchor'] ?? block['blockName'];
+  if (typeof rawAnchor !== 'string') return null;
+  const trimmed = rawAnchor.trim();
+  return VALID_SECTION_ANCHOR_RE.test(trimmed) ? trimmed : null;
+}
+
+export interface ResolvedPageSectionAnchor {
+  /** Индекс блока в массиве `page.blocks`. */
+  readonly index: number;
+  /** Уникальный валидный латинский HTML `id` (без `#`). */
+  readonly anchor: string;
+  /** Подпись для меню «На этой странице». */
+  readonly label: string;
+}
+
 /**
- * Извлекает якоря секций страницы (`anchor` или `blockName`) в `NavNode[]`.
+ * Вычисляет стабильные `id` для всех содержательных секций страницы.
  *
  * @remarks
- * Повторяет контракт `blockAnchor()` на клиенте: пропускает `request-form` и
- * принимает только валидные латинские идентификаторы.
+ * Один и тот же алгоритм используется в CMS (`extractPageSectionHeadings`) и при
+ * рендере страницы (`[[...slug]]/page.tsx`), чтобы пункты «На этой странице» всегда
+ * совпадали с DOM `id`. Явный `anchor`/`blockName` имеет приоритет над авто-якорем.
+ */
+export function resolvePageSectionAnchors(
+  blocks: readonly Record<string, unknown>[] | null | undefined,
+): ResolvedPageSectionAnchor[] {
+  if (!Array.isArray(blocks) || blocks.length === 0) return [];
+
+  // Сначала резервируем явные латинские якоря, чтобы авто-генерация не перебивала их.
+  const reservedExplicit = new Set<string>();
+  for (const block of blocks) {
+    if (!block || typeof block !== 'object') continue;
+    if (block['blockType'] === 'request-form') continue;
+    const explicit = explicitSectionAnchor(block);
+    if (explicit) reservedExplicit.add(explicit);
+  }
+
+  const seen = new Set<string>();
+  const out: ResolvedPageSectionAnchor[] = [];
+
+  for (let index = 0; index < blocks.length; index++) {
+    const block = blocks[index];
+    if (!block || typeof block !== 'object') continue;
+    const blockType = typeof block['blockType'] === 'string' ? block['blockType'] : '';
+    if (blockType === 'request-form') continue;
+
+    const explicit = explicitSectionAnchor(block);
+    if (explicit) {
+      if (seen.has(explicit)) continue;
+      seen.add(explicit);
+      const label = pickString(block, ['heading', 'title', 'eyebrow']) || explicit;
+      out.push({ index, anchor: explicit, label });
+      continue;
+    }
+
+    if (AUTO_ANCHOR_EXCLUDED_TYPES.has(blockType)) continue;
+    const headingText = pickString(block, ['heading', 'title']);
+    if (!headingText) continue;
+
+    const rawBase = slugifyHeading(headingText);
+    const base = /^[a-zA-Z]/.test(rawBase) ? rawBase : `s-${rawBase}`;
+    let candidate = base;
+    let suffix = 2;
+    while (seen.has(candidate) || reservedExplicit.has(candidate)) {
+      candidate = `${base}-${suffix++}`;
+    }
+    seen.add(candidate);
+    out.push({ index, anchor: candidate, label: headingText });
+  }
+
+  return out;
+}
+
+/**
+ * Извлекает якоря секций страницы (`anchor`/`blockName` и авто-якоря по заголовку) в `NavNode[]`.
  */
 export function extractPageSectionHeadings(
   blocks: readonly Record<string, unknown>[] | null | undefined,
 ): NavNode[] {
-  if (!Array.isArray(blocks) || blocks.length === 0) return [];
-
-  const seen = new Set<string>();
-  const out: NavNode[] = [];
-
-  for (const block of blocks) {
-    if (!block || typeof block !== 'object') continue;
-    if (block['blockType'] === 'request-form') continue;
-
-    const rawAnchor = block['anchor'] ?? block['blockName'];
-    if (typeof rawAnchor !== 'string') continue;
-    const anchor = rawAnchor.trim();
-    if (!VALID_SECTION_ANCHOR_RE.test(anchor) || seen.has(anchor)) continue;
-    seen.add(anchor);
-
-    const label = pickString(block, ['heading', 'title', 'eyebrow']) || anchor;
-    out.push({
-      id: `section:${anchor}`,
-      label,
-      href: `#${anchor}`,
-      sitemap: { include: false },
-    });
-  }
-
-  return out;
+  return resolvePageSectionAnchors(blocks).map(({ anchor, label }) => ({
+    id: `section:${anchor}`,
+    label,
+    href: `#${anchor}`,
+    sitemap: { include: false },
+  }));
 }

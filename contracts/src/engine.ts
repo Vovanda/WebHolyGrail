@@ -107,6 +107,7 @@ export type {
   PageNavigationOverrides,
   PageSlotMode,
   ResolvedContextPanel,
+  ResolvedPageSectionAnchor,
   ResolvedSiteNavigation,
   ResolvedSlot,
   SimpleContextMode,
@@ -128,6 +129,7 @@ export {
   pageSlugFromPath,
   renderHrefTemplate,
   resolveNavSlot,
+  resolvePageSectionAnchors,
   slugifyHeading,
 } from './navigation';
 

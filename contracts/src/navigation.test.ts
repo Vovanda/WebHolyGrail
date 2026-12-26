@@ -341,13 +341,18 @@ describe('extractLexicalHeadings', () => {
 });
 
 describe('extractPageSectionHeadings', () => {
-  it('извлекает валидные якоря с подписями, пропускает request-form и дубликаты', () => {
+  it('извлекает явные якоря, генерирует авто-якоря по заголовку с дедупликацией и пропускает декоративные блоки', () => {
     const blocks = [
       { blockType: 'hero', blockName: 'top', heading: 'Начало' },
+      { blockType: 'hero-split', heading: 'Хиро без ручного якоря не попадает' },
       { blockType: 'features', anchor: 'features', title: 'Возможности' },
-      { blockType: 'prose', blockName: 'features', title: 'Дубль' },
-      { blockType: 'prose', blockName: 'Русское имя', title: 'Кириллица не id' },
+      { blockType: 'prose', blockName: 'features', title: 'Дубль явного' },
+      { blockType: 'prose', blockName: 'Русское имя', title: 'Сайты, которые уже работают' },
+      { blockType: 'prose', heading: 'Сайты, которые уже работают' },
+      { blockType: 'prose', heading: '5 причин выбрать нас' },
+      { blockType: 'prose', heading: 'Stack' },
       { blockType: 'request-form', blockName: 'contact', title: 'Форма' },
+      { blockType: 'separator', title: 'Разделитель' },
       { blockType: 'prose', blockName: 'stack', eyebrow: 'Технологии' },
       { blockType: 'prose', blockName: 'growth' },
     ];
@@ -358,6 +363,30 @@ describe('extractPageSectionHeadings', () => {
         id: 'section:features',
         label: 'Возможности',
         href: '#features',
+        sitemap: { include: false },
+      },
+      {
+        id: 'section:sayty-kotorye-uzhe-rabotayut',
+        label: 'Сайты, которые уже работают',
+        href: '#sayty-kotorye-uzhe-rabotayut',
+        sitemap: { include: false },
+      },
+      {
+        id: 'section:sayty-kotorye-uzhe-rabotayut-2',
+        label: 'Сайты, которые уже работают',
+        href: '#sayty-kotorye-uzhe-rabotayut-2',
+        sitemap: { include: false },
+      },
+      {
+        id: 'section:s-5-prichin-vybrat-nas',
+        label: '5 причин выбрать нас',
+        href: '#s-5-prichin-vybrat-nas',
+        sitemap: { include: false },
+      },
+      {
+        id: 'section:stack-2',
+        label: 'Stack',
+        href: '#stack-2',
         sitemap: { include: false },
       },
       { id: 'section:stack', label: 'Технологии', href: '#stack', sitemap: { include: false } },
