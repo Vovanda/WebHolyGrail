@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { classifyChanges } from '../../../../scripts/lib/ci-scope.mjs';
+
 /**
  * Трёхветочная схема CI: где бегут гейты и как устроен перенос.
  *
@@ -104,11 +106,45 @@ describe('живые файлы шаблона', () => {
 
   // ci.yml ездит в инстансы (mirror), поэтому живой файл есть везде.
   const ci = readFileSync(resolve(WORKFLOWS, 'ci.yml'), 'utf8');
-  it('ci.yml: гейты на месте и гоняют тесты пакетов', () => {
+  it('ci.yml: гейты на месте и гоняют тесты пакетов, сборку, Bruno и Playwright', () => {
     expect(branches(ci, 'pull_request')).toEqual(['dev', 'trunk', 'main']);
     expect(branches(ci, 'push')).toEqual(['main']);
+    expect(ci).toContain('changes:');
     expect(ci).toContain('typecheck-test:');
-    expect(ci).toContain('pnpm -r test');
+    expect(ci).toContain('build-api-e2e:');
+    expect(ci).toContain('gitleaks');
+    expect(ci).toContain('prettier --check');
+    expect(ci).toContain('pnpm -r test -- --coverage');
+    expect(ci).toContain('pnpm --filter client run build');
+    expect(ci).toContain('pnpm test:api:ci');
+    expect(ci).toContain('PLAYWRIGHT_WEBKIT=1');
+  });
+
+  it.each([
+    { files: ['docs/whg/61-ci-pipeline.md', 'README.md'], code: false, matched: [] },
+    { files: ['docs\\кириллица.md', '.vscode/settings.json', 'LICENSE'], code: false, matched: [] },
+    { files: ['.agents/skills/whg-plan/SKILL.md', 'design/mock.png'], code: false, matched: [] },
+    {
+      files: ['docs/whg/61-ci-pipeline.md', 'src/client/src/app/page.tsx'],
+      code: true,
+      matched: ['src/client/src/app/page.tsx'],
+    },
+    { files: ['docs-extra/a.ts'], code: true, matched: ['docs-extra/a.ts'] },
+    { files: ['README.md.ts'], code: true, matched: ['README.md.ts'] },
+    { files: ['.github/workflows/ci.yml'], code: true, matched: ['.github/workflows/ci.yml'] },
+    { files: ['package.json'], code: true, matched: ['package.json'] },
+    {
+      files: ['tests/api/01-smoke/01-client-health.bru'],
+      code: true,
+      matched: ['tests/api/01-smoke/01-client-health.bru'],
+    },
+    { files: [], code: true, matched: [] },
+    { files: ['   '], code: true, matched: [] },
+  ])('classifyChanges($files) -> code=$code', ({ files, code, matched }) => {
+    const res = classifyChanges(files);
+    expect(res.code).toBe(code);
+    expect(res.docsOnly).toBe(!code);
+    expect(res.matchedCodeFiles).toEqual(matched);
   });
 
   const promote = real('promote.yml');

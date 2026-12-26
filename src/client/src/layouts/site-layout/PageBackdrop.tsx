@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import type { PageBackgroundSettings } from 'contracts';
 
 import { MediaImage } from '@/blocks/primitives/Media';
@@ -61,7 +61,7 @@ export function PageBackdrop({
     >
       {light && layer(light, dark ? 'page-backdrop-light' : '')}
       {dark && layer(dark, light ? 'page-backdrop-dark' : '')}
-      {children}
+      {children != null ? <Suspense fallback={null}>{children}</Suspense> : null}
       <div
         data-part="page-backdrop-veil"
         className="page-backdrop-veil absolute inset-0 bg-page-bg"

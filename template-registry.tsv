@@ -159,11 +159,14 @@ overlay	docs/whg/55-faq.md
 overlay	docs/whg/58-observability.md
 overlay	docs/whg/59-qa-stand.md
 overlay	docs/whg/60-api-tests-bruno.md
+overlay	docs/whg/61-ci-pipeline.md
 mirror	pnpm-workspace.yaml
 mirror	scripts/bootstrap-site-on-vps.sh
+mirror	scripts/ci-scope.mjs
 mirror	scripts/encrypt-db.mjs
 mirror	scripts/infisical-template.ts
 mirror	scripts/lib/bruno-args.mjs
+mirror	scripts/lib/ci-scope.mjs
 mirror	scripts/lib/limits-merge.sh
 mirror	scripts/lib/zones.mjs
 mirror	scripts/README.md

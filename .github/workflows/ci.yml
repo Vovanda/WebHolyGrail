@@ -11,11 +11,74 @@ on:
   pull_request:
     branches: [dev, trunk, main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Отменяем устаревший прогон только на PR; push в main всегда доходит до конца.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Scope-гейт (ADR-008): docs-only PR завершается за ~1 минуту без тяжёлых
+  # шагов, при этом обязательный чек `typecheck-test` остаётся зелёным.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Classify PR scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git fetch -q origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+            node scripts/ci-scope.mjs "origin/$BASE_REF"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
   typecheck-test:
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Сканирование утечек секретов открытым CLI gitleaks (MIT, с проверкой SHA256).
+      - name: Secret scan (gitleaks)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          GITLEAKS_VER="8.24.2"
+          GITLEAKS_SHA256="fa0500f6b7e41d28791ebc680f5dd9899cd42b58629218a5f041efa899151a8e"
+          curl -fsSL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git fetch -q origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+            if [ "$(git rev-list --count "origin/$BASE_REF..HEAD")" -gt 0 ]; then
+              /tmp/gitleaks detect --source . --config .gitleaks.toml --no-banner --redact --log-opts="origin/$BASE_REF..HEAD"
+            else
+              echo "gitleaks: нет новых коммитов в диапазоне origin/$BASE_REF..HEAD"
+            fi
+          else
+            /tmp/gitleaks detect --source . --config .gitleaks.toml --no-banner --redact --log-opts="-n 50"
+          fi
 
       # pnpm version берётся из package.json:packageManager (без явного override)
       - uses: pnpm/action-setup@v4
@@ -27,12 +90,53 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # На PR проверяем форматирование изменённых файлов (быстро и R10-безопасно
+      # для инстансов со старым доменным кодом); на push проверяем весь шаблон.
+      - name: Prettier formatting check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git fetch -q origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+            mapfile -d '' CHANGED < <(
+              git -c core.quotepath=false diff --name-only --diff-filter=ACMR -z "origin/$BASE_REF...HEAD" -- \
+                '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.json' '*.css' '*.md' '*.yml' '*.yaml'
+            )
+            if [ "${#CHANGED[@]}" -gt 0 ]; then
+              pnpm exec prettier --check --ignore-unknown "${CHANGED[@]}"
+            else
+              echo "prettier: нет изменённых проверяемых файлов"
+            fi
+          else
+            pnpm exec prettier --check \
+              "contracts/src/**/*.{ts,tsx}" \
+              "src/cms/src/**/*.{ts,tsx}" \
+              "src/client/src/**/*.{ts,tsx}" \
+              "scripts/**/*.{mjs,js}"
+          fi
+
+      # Разметка файлов шаблона должна совпадать с деревом: иначе добавленное
+      # не доедет до сайтов, и узнается это через прогон обновления на живом.
+      - name: Template zones registry
+        run: node scripts/zones.mjs --check
+
+      # Отставание от шаблона ничем не заметно: сборка зелёная, прогон зелёный,
+      # а привезённое не подключено. Шаг говорит разрыв словами и прогон не
+      # роняет - отставший сайт не сломан, он отстал. В самом шаблоне молчит.
+      - name: Template drift
+        env:
+          TEMPLATE_TOKEN: ${{ secrets.TEMPLATE_READ_TOKEN }}
+        run: node scripts/template-drift.mjs
+
       # payload-types.ts и importMap.js gitignored (генерируются на dev/build) —
       # в чистом checkout их нет, tsc падает. Dummy env: конфиг только грузится,
       # коннекта к S3/DB нет.
       - name: Generate Payload artifacts
+        if: needs.changes.outputs.code == 'true'
         env:
-          PAYLOAD_SECRET: ci-dummy-not-used
+          PAYLOAD_SECRET: PLACEHOLDER_CI_SECRET_EXAMPLE_32CH
           DATABASE_URI: file:/tmp/ci.db
           S3_BUCKET: ci-dummy
           S3_REGION: us-east-1
@@ -55,8 +159,9 @@ jobs:
       # push: false — схема попадает в БД только миграцией. Коллекция/поле без
       # migrate:create = деплой встаёт со старой схемой и падает в рантайме.
       - name: Schema vs migrations drift
+        if: needs.changes.outputs.code == 'true'
         env:
-          PAYLOAD_SECRET: ci-dummy-not-used
+          PAYLOAD_SECRET: PLACEHOLDER_CI_SECRET_EXAMPLE_32CH
           DATABASE_URI: file:/tmp/ci.db
           S3_BUCKET: ci-dummy
           S3_REGION: us-east-1
@@ -65,19 +170,137 @@ jobs:
           S3_SECRET_ACCESS_KEY: ci-dummy
         run: pnpm --filter cms run check:schema
 
-      # Разметка файлов шаблона должна совпадать с деревом: иначе добавленное
-      # не доедет до сайтов, и узнается это через прогон обновления на живом.
-      - name: Template zones registry
-        run: node scripts/zones.mjs --check
+      - name: Typecheck packages
+        if: needs.changes.outputs.code == 'true'
+        run: pnpm -r lint
 
-      # Отставание от шаблона ничем не заметно: сборка зелёная, прогон зелёный,
-      # а привезённое не подключено. Шаг говорит разрыв словами и прогон не
-      # роняет - отставший сайт не сломан, он отстал. В самом шаблоне молчит.
-      - name: Template drift
-        env:
-          TEMPLATE_TOKEN: ${{ secrets.TEMPLATE_READ_TOKEN }}
-        run: node scripts/template-drift.mjs
+      # R10: в downstream-инстансах package.json в зоне skip и может не содержать
+      # @vitest/coverage-v8 — проверяем наличие пакета перед флагом --coverage.
+      - name: Unit tests + coverage
+        if: needs.changes.outputs.code == 'true'
+        run: |
+          if node -e "const { createRequire } = require('node:module'); createRequire(process.cwd() + '/package.json').resolve('@vitest/coverage-v8')" 2>/dev/null; then
+            pnpm -r test -- --coverage --coverage.reporter=text-summary
+          else
+            echo "::notice::@vitest/coverage-v8 не установлен — запускаю unit-тесты без coverage (R10)"
+            pnpm -r test
+          fi
 
-      - run: pnpm -r lint
+  # Продакшн-сборка client, Bruno API-коллекция и Playwright (3 ширины × 2 темы × Chromium/WebKit).
+  # ВАЖНО: в GitHub rulesets обязательным должен оставаться только `typecheck-test`,
+  # иначе docs-only PR (где эта джоба `skipped`) будет заблокирован promote.yml.
+  build-api-e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URI: file:./data/qa.db
+      PAYLOAD_SECRET: PLACEHOLDER_QA_SECRET_EXAMPLE_32CH
+      S3_BUCKET: ''
+      DATABASE_ENCRYPTION_KEY: ''
+      VIDEO_MASTER_KEY: ''
+      PAYLOAD_PUBLIC_SERVER_URL: http://localhost:3001
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      CMS_URL: http://localhost:3001
+      NEXT_PUBLIC_CMS_URL: http://localhost:3001
+      SMOKE_CMS_URL: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
 
-      - run: pnpm -r test
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Production client build (next build)
+        run: pnpm --filter client run build
+
+      - name: Prepare QA database (seed:qa without MinIO)
+        id: qa_check
+        run: |
+          if [ -f src/cms/src/seed/qa/index.ts ]; then
+            echo "has_qa_seed=true" >> "$GITHUB_OUTPUT"
+            pnpm --filter cms run generate:types
+            pnpm --filter cms run generate:importmap
+            pnpm qa:prepare
+          else
+            echo "has_qa_seed=false" >> "$GITHUB_OUTPUT"
+            echo "seed:qa отсутствует в инстансе — пропускаю QA-стенд (R10)"
+          fi
+
+      - name: Cache Playwright browsers
+        if: steps.qa_check.outputs.has_qa_seed == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Install Playwright Chromium & WebKit
+        if: steps.qa_check.outputs.has_qa_seed == 'true'
+        run: |
+          pnpm --filter client exec playwright install --with-deps chromium webkit
+
+      - name: Run Bruno API + Playwright E2E against live QA stand
+        if: steps.qa_check.outputs.has_qa_seed == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp test-results
+
+          pnpm --dir src/cms exec cross-env NODE_OPTIONS=--no-deprecation PORT=3001 next dev > .tmp/ci-cms.log 2>&1 &
+          CMS_PID=$!
+          pnpm --dir src/client exec cross-env PORT=3000 next start > .tmp/ci-client.log 2>&1 &
+          CLIENT_PID=$!
+
+          cleanup() {
+            pkill -P "$CLIENT_PID" 2>/dev/null || true
+            pkill -P "$CMS_PID" 2>/dev/null || true
+            kill "$CLIENT_PID" "$CMS_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          READY=0
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3001/api/health >/dev/null \
+               && curl -sf http://localhost:3000/api/health >/dev/null; then
+              echo "QA stand ready after $((i * 2))s"
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "::error::QA stand failed to start"
+            tail -n 50 .tmp/ci-cms.log || true
+            tail -n 50 .tmp/ci-client.log || true
+            exit 1
+          fi
+
+          echo "=== Bruno API suite (01-smoke + 02-security + 03-scenarios) ==="
+          pnpm test:api:ci -- --reporter-junit "$GITHUB_WORKSPACE/test-results/bruno.xml"
+
+          echo "=== Playwright QA stand (390/820/1440px x light/dark, Chromium + WebKit) ==="
+          QA_STAND=1 PLAYWRIGHT_WEBKIT=1 pnpm --filter client exec playwright test playwright/qa-stand.spec.ts --workers=2
+
+          echo "=== Playwright Observability & SidePanel (Chromium) ==="
+          pnpm --filter client exec playwright test playwright/observability.spec.ts playwright/side-panel.spec.ts --project=chromium --workers=2
+
+      - name: Upload CI failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-e2e-diagnostics
+          path: |
+            .tmp/ci-cms.log
+            .tmp/ci-client.log
+            test-results/
+            src/client/playwright-report/
+            src/client/test-results/
+          if-no-files-found: ignore

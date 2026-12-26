@@ -36,15 +36,18 @@ test.describe('QA stand smoke (seed:qa without MinIO)', () => {
   test('все опубликованные маршруты открываются с 200 и 0 ошибок консоли/runtime', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     const errors: string[] = [];
+    let currentRoute = '';
     page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+      if (msg.type() === 'error') errors.push(`[${currentRoute}] console.error: ${msg.text()}`);
     });
     page.on('pageerror', (err) => {
-      errors.push(`pageerror: ${err.message}`);
+      errors.push(`[${currentRoute}] pageerror: ${err.message}`);
     });
 
     for (const route of PUBLISHED_ROUTES) {
+      currentRoute = route;
       const response = await page.goto(route, { waitUntil: 'networkidle' });
       expect(response?.status(), `HTTP status for ${route}`).toBe(200);
       const bodyText = await page.locator('body').innerText();
@@ -123,4 +126,58 @@ test.describe('QA stand smoke (seed:qa without MinIO)', () => {
     const keyBytes = await granted.body();
     expect(keyBytes.length).toBe(16);
   });
+
+  // Матрица ADR-008: 3 ширины (390/820/1440) × 2 темы (light/dark) без горизонтального скролла и ошибок.
+  const MATRIX_WIDTHS = [390, 820, 1440] as const;
+  const MATRIX_THEMES = ['light', 'dark'] as const;
+  const MATRIX_ROUTES = ['/', '/docs', '/blog/qa-long-guide', '/shop', '/qa-media'] as const;
+
+  for (const width of MATRIX_WIDTHS) {
+    for (const theme of MATRIX_THEMES) {
+      test(`матрица ${width}px × ${theme}: 0 ошибок консоли/runtime и без горизонтального скролла`, async ({
+        page,
+      }) => {
+        test.setTimeout(90_000);
+        const errors: string[] = [];
+        let currentRoute = '';
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') {
+            errors.push(`[${currentRoute}] console.error: ${msg.text()}`);
+          }
+        });
+        page.on('pageerror', (err) => {
+          errors.push(`[${currentRoute}] pageerror: ${err.message}`);
+        });
+
+        await page.setViewportSize({ width, height: 900 });
+        await page.addInitScript((chosenTheme) => {
+          window.localStorage.setItem('hg-theme', chosenTheme);
+        }, theme);
+
+        for (const route of MATRIX_ROUTES) {
+          currentRoute = route;
+          const response = await page.goto(route, { waitUntil: 'networkidle' });
+          expect(response?.status(), `HTTP status for ${route} (${width}/${theme})`).toBe(200);
+
+          const metrics = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            dataTheme: document.documentElement.getAttribute('data-theme'),
+          }));
+
+          expect(
+            metrics.scrollWidth,
+            `horizontal overflow on ${route} at ${width}px (${theme})`,
+          ).toBeLessThanOrEqual(metrics.innerWidth + 1);
+          expect(metrics.dataTheme, `active theme on ${route}`).toBe(
+            theme === 'dark' ? 'dark' : null,
+          );
+        }
+
+        expect(errors, `runtime/console errors (${width}/${theme}):\n${errors.join('\n')}`).toEqual(
+          [],
+        );
+      });
+    }
+  }
 });

@@ -10,3 +10,5 @@ package-lock.json
 yarn.lock
 *.min.js
 *.min.css
+src/cms/src/payload-types.ts
+src/cms/src/app/(payload)/admin/importMap.js
