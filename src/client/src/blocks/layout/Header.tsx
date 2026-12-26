@@ -52,6 +52,12 @@ export function Header({
   // Пункт каталога появляется сам, пока магазин включён (siteNav).
   const fallbackNav = siteNav(settings);
   const slot = resolveNavSlot(settings.navigation, 'header', fallbackNav);
+  const drawerSlot = resolveNavSlot(settings.navigation, 'drawer', fallbackNav);
+  const hasDrawer =
+    drawerSlot.visible &&
+    (drawerSlot.items.length > 0 ||
+      Boolean(settings.contacts?.phone || settings.contacts?.email || settings.contacts?.hours) ||
+      (settings.social?.length ?? 0) > 0);
   const showThemeToggle = settings.theme?.userToggle ?? true;
   const githubUrl = data.githubUrl;
   const cta = data.primaryCta;
@@ -92,16 +98,16 @@ export function Header({
           {/* Wordmark — inline SVG mark + siteName */}
           <Link
             href="/"
-            className="flex items-center gap-3 shrink-0 group"
+            className="flex min-w-0 shrink items-center gap-2.5 sm:gap-3 group"
             aria-label={settings.siteName ?? 'На главную'}
           >
             <BrandMark
               logo={settings.logo}
               siteName={settings.siteName ?? 'Сайт'}
               size={36}
-              className="group-hover:opacity-90 transition-opacity"
+              className="shrink-0 group-hover:opacity-90 transition-opacity"
             />
-            <span className="font-display text-base md:text-lg font-semibold tracking-tight text-ink whitespace-nowrap">
+            <span className="truncate font-display text-base md:text-lg font-semibold tracking-tight text-ink">
               {settings.siteName ?? 'Сайт'}
             </span>
           </Link>
@@ -116,21 +122,33 @@ export function Header({
             <HeaderNav items={slot.items} liveSlot="header" fallbackItems={fallbackNav} />
           </nav>
 
-          {/* Right — GitHub · заказы · корзина · ThemeToggle · CTA */}
+          {/* Right — GitHub · заказы · корзина · ThemeToggle · CTA.
+              Когда на сайте включён NavDrawer, незапиненные дубли (GitHub, ThemeToggle + доменная искра)
+              скрываются на узкой мобилке (< 640px), чтобы не толкаться с логотипом и бургером. */}
           <div className="ml-auto lg:ml-0 flex shrink-0 items-center gap-1 md:gap-2">
-            {githubUrl && (
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="GitHub repository"
-                className="icon-button"
-              >
-                <Github size={18} />
-              </a>
-            )}
             {shop && <HeaderCart cartHref={shopSettings(settings.shop).cartHref} />}
-            {showThemeToggle && <ThemeToggle />}
+            {(githubUrl || showThemeToggle) && (
+              <div
+                className={
+                  hasDrawer
+                    ? 'hidden sm:inline-flex items-center gap-1 md:gap-2'
+                    : 'inline-flex items-center gap-1 md:gap-2'
+                }
+              >
+                {githubUrl && (
+                  <a
+                    href={githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub repository"
+                    className="icon-button"
+                  >
+                    <Github size={18} />
+                  </a>
+                )}
+                {showThemeToggle && <ThemeToggle />}
+              </div>
+            )}
             {cta && (
               <Link
                 href={cta.href}

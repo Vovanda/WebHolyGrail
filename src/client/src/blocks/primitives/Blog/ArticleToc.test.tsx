@@ -116,16 +116,19 @@ describe('SideTreePanel TreeNodes — сепарация групп, раскр�
       />,
     );
 
-    // 1. Вторая корневая группа отделена разделителем
-    expect(html).toContain('border-t border-border/80');
+    // 1. Вторая корневая группа отделена мягким разделителем без сломанного /80
+    expect(html).toContain('border-t border-border');
+    expect(html).not.toContain('border-border/80');
     // 2. Текстовая группа «Содержание» оформлена как заголовок группы
     expect(html).toContain('data-part="context-nav-group"');
     expect(html).toContain('uppercase');
     // 3. Подзаголовок h3 раскрыт и виден сразу
     expect(html).toContain('Подзаголовок');
-    // 4. Активный якорь и активная статья выделены фоном
+    // 4. Активный якорь и активная статья выделены фоном и контрастным акцентным текстом
     expect(html).toContain('aria-current="location"');
     expect(html).toContain('aria-current="page"');
-    expect(html).toContain('bg-accent-soft/70');
+    expect(html).toContain('bg-accent-soft');
+    expect(html).toContain('text-accent-ink');
+    expect(html).not.toContain('bg-accent-soft/70');
   });
 });

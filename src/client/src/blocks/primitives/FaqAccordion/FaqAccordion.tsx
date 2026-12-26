@@ -268,7 +268,7 @@ function renderLex(node: LexNode, i: number): React.ReactNode {
         href={node.url ?? '#'}
         target="_blank"
         rel="noopener"
-        className="text-accent underline hover:text-accent-hover hover:no-underline"
+        className="text-accent-ink underline hover:no-underline"
       >
         {(node.children ?? []).map(renderLex)}
       </a>

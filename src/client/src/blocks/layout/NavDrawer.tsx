@@ -97,8 +97,8 @@ export function NavDrawer({
           'action-button action-button--floating yarl__no_scroll_padding z-50',
           open ? 'invisible pointer-events-none' : '',
           isLeft
-            ? 'left-[calc(var(--floating-inset-left,var(--side-gutter,0px))+24px)]'
-            : 'left-[calc(var(--vw,100vw)-var(--floating-inset-right,var(--side-gutter,0px))-24px-var(--action-button-size,2.25rem))]',
+            ? 'left-[calc(var(--floating-inset-left,var(--side-gutter,0px))+16px)] md:left-[calc(var(--floating-inset-left,var(--side-gutter,0px))+24px)]'
+            : 'left-[calc(var(--vw,100vw)-var(--floating-inset-right,var(--side-gutter,0px))-16px-var(--action-button-size,2.25rem))] md:left-[calc(var(--vw,100vw)-var(--floating-inset-right,var(--side-gutter,0px))-24px-var(--action-button-size,2.25rem))]',
         ].join(' ')}
       >
         <IconBurger />
@@ -185,69 +185,88 @@ export function NavDrawer({
             className={isLeft ? 'ml-auto' : undefined}
             style={{ width }}
           >
-            {/* Nav-пункты — разделители с отступом от краёв, выраженный hover */}
+            {/* Nav-пункты — разделители с отступом от краёв, выраженный hover и подсветка текущей страницы */}
             <nav>
               <ul>
-                {nav.map((item) => (
-                  <li
-                    key={item.id}
-                    className="relative after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border last:after:hidden"
-                  >
-                    {item.href ? (
-                      <Link
-                        href={item.href}
-                        target={item.external ? '_blank' : undefined}
-                        rel={item.external ? 'noopener noreferrer' : undefined}
-                        onClick={() => setOpen(false)}
-                        className="
-                      group relative flex items-center px-6 py-4
-                      font-display text-lg text-ink
-                      hover:bg-accent/10 hover:text-accent
-                      transition-colors
-                    "
-                      >
-                        <span
-                          aria-hidden
-                          className="
-                        absolute left-0 top-0 bottom-0 w-1 bg-accent
-                        opacity-0 group-hover:opacity-100 transition-opacity
-                      "
-                        />
-                        <span>{item.label}</span>
-                      </Link>
-                    ) : (
-                      <div className="px-6 py-4 font-display text-lg text-ink">{item.label}</div>
-                    )}
+                {nav.map((item) => {
+                  const normCurrent = normalizeDrawerPath(currentPath);
+                  const isSelfActive =
+                    normalizeDrawerPath(item.href) === normCurrent && normCurrent !== null;
+                  const hasActiveChild = Boolean(
+                    item.children?.some(
+                      (c) => normalizeDrawerPath(c.href) === normCurrent && normCurrent !== null,
+                    ),
+                  );
+                  return (
+                    <li
+                      key={item.id}
+                      className="relative after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border last:after:hidden"
+                    >
+                      {item.href ? (
+                        <Link
+                          href={item.href}
+                          aria-current={isSelfActive ? 'page' : undefined}
+                          target={item.external ? '_blank' : undefined}
+                          rel={item.external ? 'noopener noreferrer' : undefined}
+                          onClick={() => setOpen(false)}
+                          className={[
+                            'group relative flex items-center px-6 py-4 font-display text-lg transition-colors',
+                            'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+                            isSelfActive
+                              ? 'bg-accent-soft font-semibold text-accent-ink'
+                              : hasActiveChild
+                                ? 'font-semibold text-ink'
+                                : 'text-ink',
+                          ].join(' ')}
+                        >
+                          <span
+                            aria-hidden
+                            className={[
+                              'absolute left-0 top-0 bottom-0 w-1 bg-accent transition-opacity',
+                              isSelfActive || hasActiveChild
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover:opacity-100',
+                            ].join(' ')}
+                          />
+                          <span>{item.label}</span>
+                        </Link>
+                      ) : (
+                        <div className="px-6 py-4 font-display text-lg text-ink">{item.label}</div>
+                      )}
 
-                    {/* Подпункты открыты сразу. Прятать их за раскрытием — требовать
-                    лишнее касание ради того, что и так помещается, а для раздела
-                    из девяти направлений это основной способ попасть внутрь. */}
-                    {item.children && item.children.length > 0 && (
-                      <ul className="pb-2">
-                        {item.children.map((child) =>
-                          child.href ? (
-                            <li key={child.id}>
-                              <Link
-                                href={child.href}
-                                target={child.external ? '_blank' : undefined}
-                                rel={child.external ? 'noopener noreferrer' : undefined}
-                                onClick={() => setOpen(false)}
-                                className="
-                              block py-2 pl-10 pr-6
-                              font-display text-sm text-muted
-                              hover:bg-accent/10 hover:text-accent
-                              transition-colors
-                            "
-                              >
-                                {child.label}
-                              </Link>
-                            </li>
-                          ) : null,
-                        )}
-                      </ul>
-                    )}
-                  </li>
-                ))}
+                      {item.children && item.children.length > 0 && (
+                        <ul className="pb-2">
+                          {item.children.map((child) => {
+                            if (!child.href) return null;
+                            const isChildActive =
+                              normalizeDrawerPath(child.href) === normCurrent &&
+                              normCurrent !== null;
+                            return (
+                              <li key={child.id}>
+                                <Link
+                                  href={child.href}
+                                  aria-current={isChildActive ? 'page' : undefined}
+                                  target={child.external ? '_blank' : undefined}
+                                  rel={child.external ? 'noopener noreferrer' : undefined}
+                                  onClick={() => setOpen(false)}
+                                  className={[
+                                    'relative block py-2 pl-10 pr-6 font-display text-sm transition-colors',
+                                    'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+                                    isChildActive
+                                      ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1 before:w-1 before:bg-accent"
+                                      : 'text-muted',
+                                  ].join(' ')}
+                                >
+                                  {child.label}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </nav>
 
@@ -257,7 +276,7 @@ export function NavDrawer({
                 {phone && (
                   <a
                     href={`tel:${phone.replace(/[^+\d]/g, '')}`}
-                    className="block font-display text-accent text-lg font-semibold hover:text-accent-hover transition-colors"
+                    className="block font-display text-accent-ink text-lg font-semibold hover:underline underline-offset-4 transition-colors"
                   >
                     {phone}
                   </a>
@@ -265,7 +284,7 @@ export function NavDrawer({
                 {email && (
                   <a
                     href={`mailto:${email}`}
-                    className="block text-sm text-ink/85 hover:text-accent transition-colors"
+                    className="block text-sm text-ink/85 hover:text-accent-ink transition-colors"
                   >
                     {email}
                   </a>
@@ -294,6 +313,14 @@ export function NavDrawer({
       </aside>
     </div>
   );
+}
+
+function normalizeDrawerPath(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const clean = raw.split('?')[0]?.split('#')[0]?.trim() ?? '';
+  if (!clean || !clean.startsWith('/')) return null;
+  if (clean === '/' || clean === '/home') return '/';
+  return clean.replace(/\/+$/, '') || '/';
 }
 
 function IconBurger() {

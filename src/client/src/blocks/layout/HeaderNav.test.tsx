@@ -4,6 +4,7 @@ import type { NavNode, SiteSettings } from 'contracts';
 
 import { Header } from './Header';
 import { HeaderNav } from './HeaderNav';
+import { NavigationProvider } from './NavigationProvider';
 
 const ITEMS: NavNode[] = [
   { id: 'flat', label: 'Видео', href: '/video' },
@@ -77,5 +78,58 @@ describe('Header', () => {
       <Header node={{ blockType: 'header', id: 'h1', data: {} }} settings={settings} />,
     );
     expect(html).toBe('');
+  });
+
+  it('подсвечивает текущую страницу и родительский пункт с активным подпунктом в HeaderNav', () => {
+    const html = renderToStaticMarkup(
+      <NavigationProvider initialNavigation={null} initialPathname="/shop/tools">
+        <HeaderNav items={ITEMS} />
+      </NavigationProvider>,
+    );
+    // Каталог — родитель активного /shop/tools, должен получить активную полоску after:bg-accent
+    expect(html).toContain('after:bg-accent');
+    const htmlExact = renderToStaticMarkup(
+      <NavigationProvider initialNavigation={null} initialPathname="/video">
+        <HeaderNav items={ITEMS} />
+      </NavigationProvider>,
+    );
+    expect(htmlExact).toContain('aria-current="page"');
+  });
+
+  it.each([
+    {
+      name: 'при включённом NavDrawer прячет дубли ThemeToggle/GitHub на <sm',
+      drawerVisible: true,
+      expectHidden: true,
+    },
+    {
+      name: 'при выключенном NavDrawer оставляет ThemeToggle/GitHub видными на мобилке',
+      drawerVisible: false,
+      expectHidden: false,
+    },
+  ])('$name', ({ drawerVisible, expectHidden }) => {
+    const settings = {
+      siteName: 'Web Holy Grail',
+      contacts: {},
+      mainNav: [{ label: 'Главная', href: '/' }],
+      navigation: {
+        header: { visible: true, items: [{ id: '1', label: 'Главная', href: '/' }] },
+        drawer: { visible: drawerVisible, items: [{ id: '1', label: 'Главная', href: '/' }] },
+        footer: { visible: true, items: [] },
+      },
+    } as unknown as SiteSettings;
+
+    const html = renderToStaticMarkup(
+      <Header
+        node={{
+          blockType: 'header',
+          id: 'h1',
+          data: { githubUrl: 'https://github.com/Vovanda/WebHolyGrail' },
+        }}
+        settings={settings}
+      />,
+    );
+    if (expectHidden) expect(html).toContain('hidden sm:inline-flex');
+    else expect(html).not.toContain('hidden sm:inline-flex');
   });
 });

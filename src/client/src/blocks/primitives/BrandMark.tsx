@@ -44,6 +44,8 @@ export function BrandMark({
           place={`${size}px`}
           alt={siteName}
           fit="contain"
+          loading="eager"
+          fetchPriority="high"
           className="block h-full w-full bg-transparent object-contain"
           zoom={false}
         />

@@ -33,8 +33,10 @@ const config: Config = {
         ink: 'var(--color-ink)',
         muted: 'var(--color-muted)',
         border: 'var(--color-border)',
+        'border-strong': 'var(--color-border-strong)',
 
         accent: 'var(--color-accent)',
+        'accent-ink': 'var(--color-accent-ink)',
         'accent-hover': 'var(--color-accent-hover)',
         'accent-soft': 'var(--color-accent-soft)',
         'accent-fg': 'var(--color-accent-fg)',

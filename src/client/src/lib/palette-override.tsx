@@ -1,6 +1,6 @@
 import type { ThemeConfig } from 'contracts';
 
-import { readableTextOn } from './contrast';
+import { readableAccentOn, readableTextOn } from './contrast';
 import { findPreset, type PaletteColors } from './palette-presets';
 
 /**
@@ -50,10 +50,11 @@ function merge(base: PaletteColors | null, overrides: Palette): PaletteColors | 
   return hasAny ? result : null;
 }
 
-function buildVars(p: PaletteColors): string {
+function buildVars(p: PaletteColors, fallbackBg: string): string {
   const lines: string[] = [];
   if (p.primary) {
     lines.push(`--color-accent: ${p.primary};`);
+    lines.push(`--color-accent-ink: ${readableAccentOn(p.primary, p.background || fallbackBg)};`);
     lines.push(`--color-selection-bg: ${p.primary};`);
     // Текст на кнопках считаем от самого акцента: на золотой палитре белая
     // надпись не читается, на синей — не читается тёмная (#64).
@@ -82,14 +83,15 @@ function buildVars(p: PaletteColors): string {
     lines.push(`--color-danger: ${p.danger};`);
     lines.push(`--color-danger-soft: color-mix(in srgb, ${p.danger} 18%, var(--color-bg));`);
   }
-  // Граница — не самостоятельный цвет палитры, а текст, разбавленный фоном:
-  // отдельным полем её пришлось бы подбирать вручную под каждую тему, и она
-  // осталась бы серой на любом бренде, как это и было.
+  // Граница и hover — не самостоятельные цвета, а текст, разбавленный фоном:
+  // без пересчёта --color-surface-hover на тёмной теме почти сливается с --color-paper.
   if (p.foreground && p.background) {
     lines.push(
       `--color-border: color-mix(in srgb, ${p.foreground} 14%, ${p.background});`,
+      `--color-border-strong: color-mix(in srgb, ${p.foreground} 28%, ${p.background});`,
       // Плашка поверх surface: на светлой теме светлее фона, на тёмной — темнее.
       `--color-paper: color-mix(in srgb, ${p.foreground} 4%, ${p.background});`,
+      `--color-surface-hover: color-mix(in srgb, ${p.foreground} 11%, ${p.background});`,
     );
   }
   return lines.join(' ');
@@ -106,8 +108,8 @@ export function PaletteOverride({ config }: { readonly config: ThemeConfig }) {
   const light = merge(preset?.light ?? null, c.paletteLight ?? {});
   const dark = merge(preset?.dark ?? null, c.paletteDark ?? {});
 
-  const lightVars = light ? buildVars(light) : '';
-  const darkVars = dark ? buildVars(dark) : '';
+  const lightVars = light ? buildVars(light, '#ffffff') : '';
+  const darkVars = dark ? buildVars(dark, '#0f0f0f') : '';
 
   // Тёмный блок (обложка, врезка с цитатой, сниппет кода) остаётся тёмным в
   // обеих темах — в этом его смысл. Но цвет берём из тёмной половины палитры,

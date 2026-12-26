@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { findActiveTrail, type NavNode } from 'contracts';
 
@@ -222,14 +223,13 @@ function TreeBranch({
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Свернуть' : 'Развернуть'}: ${node.label}`}
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex h-8 w-6 shrink-0 items-center justify-center rounded text-muted transition-transform hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex h-8 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-ink active:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
         >
-          <span
+          <ChevronRight
+            size={14}
             aria-hidden="true"
-            className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`}
-          >
-            ›
-          </span>
+            className={`transition-transform ${expanded ? 'rotate-90' : ''}`}
+          />
         </button>
         {labelNode}
       </div>
@@ -269,7 +269,11 @@ export function TreeNodes({
   const normalizedActive = normalizeTreePath(activeHref);
 
   return (
-    <ul className={depth > 0 ? 'ml-3 mt-1 space-y-0.5 border-l border-border pl-2' : 'space-y-1'}>
+    <ul
+      className={
+        depth > 0 ? 'ml-[11.5px] mt-1 space-y-0.5 border-l border-border pl-2.5' : 'space-y-1'
+      }
+    >
       {nodes.map((node, index) => {
         const isAnchor = Boolean(node.href?.startsWith('#'));
         const normalizedHref = isAnchor ? undefined : normalizeTreePath(node.href);
@@ -290,9 +294,9 @@ export function TreeNodes({
         );
         const rowClass = isGroupHeading
           ? 'flex min-h-9 flex-1 items-center justify-between gap-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted'
-          : `flex min-h-10 flex-1 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent ${
+          : `relative flex min-h-10 flex-1 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-surface-hover active:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent ${
               isActive
-                ? 'bg-accent-soft/70 font-semibold text-accent'
+                ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-accent"
                 : isRootGroup
                   ? 'font-semibold text-ink'
                   : 'text-ink'
@@ -329,7 +333,7 @@ export function TreeNodes({
         );
 
         const groupSeparatorClass =
-          isRootGroup && index > 0 ? 'mt-3 border-t border-border/80 pt-3' : undefined;
+          isRootGroup && index > 0 ? 'mx-1 mt-3 border-t border-border pt-3' : undefined;
 
         return (
           <li key={node.id} className={groupSeparatorClass}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrastRatio, DARK_FG, LIGHT_FG, readableTextOn } from './contrast';
+import { contrastRatio, DARK_FG, LIGHT_FG, readableAccentOn, readableTextOn } from './contrast';
 import { PALETTE_PRESETS } from './palette-presets';
 
 describe('contrastRatio', () => {
@@ -35,4 +35,27 @@ describe('текст на акцентной кнопке читается во 
       );
     }
   });
+});
+
+describe('readableAccentOn', () => {
+  it('оставляет читаемый акцент без изменений', () => {
+    expect(readableAccentOn('#2563eb', '#ffffff')).toBe('#2563eb');
+    expect(readableAccentOn('#facc15', '#0f0e0d')).toBe('#facc15');
+  });
+
+  it('затемняет светло-жёлтый бренд на белом фоне до WCAG AA >= 4.5', () => {
+    const ink = readableAccentOn('#ffcb19', '#ffffff');
+    expect(ink).not.toBe('#ffcb19');
+    expect(contrastRatio(ink, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(PALETTE_PRESETS.map((p) => [p.id, p] as const))(
+    'акцентный текст читается поверх фона в пресете %s',
+    (_id, preset) => {
+      for (const scheme of [preset.light, preset.dark]) {
+        const ink = readableAccentOn(scheme.primary, scheme.background);
+        expect(contrastRatio(ink, scheme.background)).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 });

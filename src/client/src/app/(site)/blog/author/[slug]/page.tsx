@@ -106,7 +106,7 @@ export default async function AuthorPage({
                 <li key={link.url}>
                   <a
                     href={link.url}
-                    className="text-accent hover:underline underline-offset-4"
+                    className="text-accent-ink hover:underline underline-offset-4"
                     rel="me noopener"
                   >
                     {link.label}

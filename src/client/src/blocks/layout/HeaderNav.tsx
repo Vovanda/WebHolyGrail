@@ -14,6 +14,21 @@ import { useSiteNavigation } from './NavigationProvider';
  * Поддерживает клик, клавиатуру (`Enter`/`Space`, `Escape` с возвратом фокуса,
  * `ArrowDown`/`ArrowUp` по ссылкам подменю) и закрытие по клику снаружи.
  */
+function normalizeNavPath(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const clean = raw.split('?')[0]?.split('#')[0]?.trim() ?? '';
+  if (!clean || !clean.startsWith('/')) return null;
+  if (clean === '/' || clean === '/home') return '/';
+  return clean.replace(/\/+$/, '') || '/';
+}
+
+function isNavHrefActive(href: string | undefined, currentPath: string): boolean {
+  const target = normalizeNavPath(href);
+  const current = normalizeNavPath(currentPath);
+  if (!target || !current) return false;
+  return target === current;
+}
+
 export function HeaderNav({
   items: initialItems,
   liveSlot,
@@ -23,7 +38,7 @@ export function HeaderNav({
   readonly liveSlot?: 'header' | undefined;
   readonly fallbackItems?: readonly NavItem[] | undefined;
 }) {
-  const { navigation } = useSiteNavigation();
+  const { navigation, currentPath } = useSiteNavigation();
   const items =
     liveSlot && navigation
       ? resolveNavSlot(navigation, liveSlot, fallbackItems ?? []).items
@@ -72,12 +87,25 @@ export function HeaderNav({
   };
 
   return (
-    <div ref={navRef} className="mx-auto flex w-max items-center gap-7">
+    <div ref={navRef} className="mx-auto flex w-max items-center gap-4 xl:gap-5">
       {items.map((item, idx) => {
         const validChildren = (item.children ?? []).filter((child) => Boolean(child.href));
         const hasChildren = validChildren.length > 0;
         const isOpen = openId === item.id;
         const alignRight = idx === items.length - 1;
+        const isSelfActive = isNavHrefActive(item.href, currentPath);
+        const hasActiveChild = validChildren.some((child) =>
+          isNavHrefActive(child.href, currentPath),
+        );
+        const isBranchActive = isSelfActive || hasActiveChild;
+        const topLinkClass = [
+          'relative inline-flex items-center rounded-md px-2 py-1.5 transition-colors whitespace-nowrap',
+          'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          isBranchActive
+            ? "font-semibold text-ink after:content-[''] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
+            : 'text-muted',
+        ].join(' ');
 
         if (!hasChildren) {
           if (!item.href) return null;
@@ -85,9 +113,10 @@ export function HeaderNav({
             <Link
               key={item.id}
               href={item.href}
+              aria-current={isSelfActive ? 'page' : undefined}
               target={item.external ? '_blank' : undefined}
               rel={item.external ? 'noopener noreferrer' : undefined}
-              className="text-muted hover:text-ink transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className={topLinkClass}
             >
               {item.label}
             </Link>
@@ -97,7 +126,7 @@ export function HeaderNav({
         return (
           <div
             key={item.id}
-            className="relative flex items-center"
+            className="relative flex items-center gap-0.5"
             onBlur={(event) => {
               if (isOpen && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
                 setOpenId(null);
@@ -125,9 +154,10 @@ export function HeaderNav({
               <>
                 <Link
                   href={item.href}
+                  aria-current={isSelfActive ? 'page' : undefined}
                   target={item.external ? '_blank' : undefined}
                   rel={item.external ? 'noopener noreferrer' : undefined}
-                  className="text-muted hover:text-ink transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className={topLinkClass}
                 >
                   {item.label}
                 </Link>
@@ -141,7 +171,12 @@ export function HeaderNav({
                   aria-haspopup="menu"
                   aria-label={`Раскрыть раздел ${item.label}`}
                   onClick={() => setOpenId((prev) => (prev === item.id ? null : item.id))}
-                  className="ml-0.5 inline-flex items-center justify-center rounded p-1.5 text-muted hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+                  className={[
+                    'inline-flex h-8 w-7 items-center justify-center rounded-md transition-colors',
+                    'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+                    'focus-visible:outline-2 focus-visible:outline-accent',
+                    isOpen || isBranchActive ? 'text-ink' : 'text-muted',
+                  ].join(' ')}
                 >
                   <ChevronDown
                     size={14}
@@ -160,7 +195,7 @@ export function HeaderNav({
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
                 onClick={() => setOpenId((prev) => (prev === item.id ? null : item.id))}
-                className="inline-flex items-center gap-1 text-muted hover:text-ink transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className={`${topLinkClass} gap-1`}
               >
                 <span>{item.label}</span>
                 <ChevronDown
@@ -179,20 +214,29 @@ export function HeaderNav({
                 }}
                 role="menu"
                 className={[
-                  'absolute top-full z-30 mt-2 min-w-52 rounded-lg border border-border bg-paper py-1.5 shadow-[var(--shadow-overlay)]',
+                  'absolute top-full z-30 mt-2 min-w-52 max-h-[70dvh] overflow-y-auto rounded-lg border border-border bg-paper py-1.5 shadow-[var(--shadow-overlay)]',
                   alignRight ? 'right-0' : 'left-0',
                 ].join(' ')}
               >
                 {validChildren.map((child) => {
+                  const isChildActive = isNavHrefActive(child.href, currentPath);
                   return (
                     <li key={child.id} role="none">
                       <Link
                         href={child.href!}
                         role="menuitem"
+                        aria-current={isChildActive ? 'page' : undefined}
                         target={child.external ? '_blank' : undefined}
                         rel={child.external ? 'noopener noreferrer' : undefined}
                         onClick={() => setOpenId(null)}
-                        className="flex min-h-10 items-center px-4 py-2 text-sm text-ink hover:bg-surface-hover transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent"
+                        className={[
+                          'relative flex min-h-10 items-center px-4 py-2 text-sm transition-colors whitespace-nowrap',
+                          'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+                          'focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent',
+                          isChildActive
+                            ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-accent"
+                            : 'text-ink',
+                        ].join(' ')}
                       >
                         {child.label}
                       </Link>

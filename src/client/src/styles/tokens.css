@@ -43,6 +43,7 @@
 
   /* Primary accent — deep blue (royal indigo). CTA-кнопки, ссылки. */
   --color-accent: #2563eb;
+  --color-accent-ink: #2563eb;
   --color-accent-hover: #1d4ed8;
   --color-accent-soft: #dbeafe; /* очень бледный для бейджей/hover-state'ов */
   /* Текст поверх accent. Палитру задают в админке, и на светлом акценте
@@ -204,6 +205,7 @@
 
   /* Accent — slightly lighter blue для контраста на тёмном. */
   --color-accent: #3b82f6;
+  --color-accent-ink: #60a5fa;
   --color-accent-hover: #60a5fa;
   --color-accent-soft: #1e3a8a; /* deep navy — для soft-backgrounds в dark */
   /* Светлее accent, чем в light-теме, — поверх него читается тёмный текст. */
