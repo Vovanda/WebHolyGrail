@@ -13,7 +13,6 @@ import {
   createBurnRunner,
   loadCachedImage,
   nextEntropySeed,
-  warmImageUrls,
   type BurnRunner,
 } from './backdrop-burn-engine';
 import {
@@ -42,6 +41,24 @@ const SHOWCASE_TEMPO_SCALE = 1.15;
 const SHOWCASE_HOLD_END_MS = 360;
 const SHOWCASE_ATTR = 'data-backdrop-showcase';
 const SEEN_STORAGE_KEY = 'whg-backdrop-seen';
+const STYLE_SESSION_KEY = 'whg-backdrop-style';
+
+function readStoredStyleKey(): string | null {
+  try {
+    const val = window.sessionStorage.getItem(STYLE_SESSION_KEY)?.trim();
+    return val || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredStyleKey(styleKey: string): void {
+  try {
+    window.sessionStorage.setItem(STYLE_SESSION_KEY, styleKey);
+  } catch {
+    // private mode / CSP
+  }
+}
 
 function readHasSeenShowcase(): boolean {
   try {
@@ -316,19 +333,6 @@ export function BackdropRealityJump({
         rafId = window.requestAnimationFrame(probe);
       });
 
-    const warmRemainingCache = () => {
-      const w = Math.round(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2));
-      const isDarkNow = html.getAttribute('data-theme') === 'dark';
-      const urls: string[] = [];
-      for (const frame of allFrames) {
-        const url = isDarkNow
-          ? pickRenditionUrl(frame.dark, frame.fallbackDark, w)
-          : pickRenditionUrl(frame.light, frame.fallbackLight, w);
-        if (url) urls.push(url);
-      }
-      warmImageUrls(urls);
-    };
-
     const triggerScrollBurn = async (direction: 'up' | 'down') => {
       if (effectDisposed || animBusyRef.current || reducedMotion) return;
       const myRun = ++runId;
@@ -400,6 +404,7 @@ export function BackdropRealityJump({
               currentStyleRef.current = next.styleKey;
               currentUrlRef.current = next.url;
               currentDimRef.current = Boolean(next.dimForDark);
+              writeStoredStyleKey(next.styleKey);
               if (next.styleKey === finalFrame.styleKey) {
                 setSettledOverride(null);
               } else {
@@ -613,24 +618,44 @@ export function BackdropRealityJump({
         });
       }
 
-      const [results] = await Promise.all([
-        Promise.all(
-          effectivePlan.map(async (step): Promise<LoadedStep | null> => {
-            const img = await loadCachedImage(step.url);
-            return img ? { step, img } : null;
-          }),
-        ),
-        uiFadeDone,
-      ]);
+      // Запускаем потоковую подгрузку сценария: для старта ждём только первые 2 кадра,
+      // остальные шаги сценария догружаются параллельно в фоне по мере показа.
+      const loadedSlots: Array<LoadedStep | null> = Array.from(
+        { length: effectivePlan.length },
+        () => null,
+      );
+      const stepDone: boolean[] = Array.from({ length: effectivePlan.length }, () => false);
+      let activeRunnerForPresample: BurnRunner | null = null;
+
+      const loadStepAt = (idx: number): Promise<LoadedStep | null> => {
+        const step = effectivePlan[idx]!;
+        return loadCachedImage(step.url).then((img) => {
+          stepDone[idx] = true;
+          if (!img) return null;
+          const entry: LoadedStep = { step, img };
+          loadedSlots[idx] = entry;
+          if (activeRunnerForPresample && !effectDisposed && myRun === runId) {
+            activeRunnerForPresample.preSample([img]);
+          }
+          return entry;
+        });
+      };
+
+      const headPromises = [loadStepAt(0), loadStepAt(1)];
+      const [headLoaded] = await Promise.all([Promise.all(headPromises), uiFadeDone]);
 
       if (effectDisposed || myRun !== runId) return;
 
-      const loaded = results.filter((x): x is LoadedStep => x !== null);
-      if (loaded.length < 2) {
+      const firstEntry = headLoaded[0];
+      const secondEntry = headLoaded[1];
+      if (!firstEntry || !secondEntry) {
         if (hideUi) finishShowcase();
         else animBusyRef.current = false;
         return;
       }
+
+      // Первые 2 кадра готовы — сразу запускаем параллельную догрузку остальных шагов сценария.
+      const tailPromises = effectivePlan.slice(2).map((_, offset) => loadStepAt(offset + 2));
 
       setCanvasPhase('active');
       const canvasEl = await waitForCanvas(myRun);
@@ -657,11 +682,14 @@ export function BackdropRealityJump({
       if (!isManualShowcase) hasPlayedIntroRef.current = true;
       if (isFirstShowcase) markShowcaseSeen();
       activeRunner = runner;
-      // Предварительно сэмплируем пиксели всех кадров до старта анимации, чтобы убрать GPU->CPU stall в tick.
-      runner.preSample(loaded.map((item) => item.img));
+      activeRunnerForPresample = runner;
+      // Сэмплируем уже загруженные кадры до первого кадра анимации; догружаемые — по приходу.
+      runner.preSample(
+        loadedSlots.filter((item): item is LoadedStep => item !== null).map((item) => item.img),
+      );
 
       const tempoScale = isManualShowcase ? SHOWCASE_TEMPO_SCALE : Math.max(0.5, stepMs / 680);
-      const transitions = loaded.length - 1;
+      const transitions = effectivePlan.length - 1;
       const curve = buildTransitionCurve(transitions, tempoScale);
       const stepEnds: number[] = [];
       let totalAnimMs = 0;
@@ -676,12 +704,21 @@ export function BackdropRealityJump({
         buildBurnNoiseField(NOISE_W, NOISE_H, (sessionSeed + idx * 7919) >>> 0),
       );
 
-      let activeTheme: 'light' | 'dark' = loaded[0]!.step.theme;
+      let activeTheme: 'light' | 'dark' = firstEntry.step.theme;
       setTemporaryTheme(activeTheme);
-      runner.drawStill(loaded[0]!.img, Boolean(loaded[0]!.step.dimForDark));
+      runner.drawStill(firstEntry.img, Boolean(firstEntry.step.dimForDark));
+
+      const findLastLoaded = (upTo: number): LoadedStep => {
+        for (let i = Math.min(upTo, loadedSlots.length - 1); i >= 0; i--) {
+          const entry = loadedSlots[i];
+          if (entry) return entry;
+        }
+        return firstEntry;
+      };
 
       const startedAt = performance.now();
       let lastTick = startedAt;
+      let waitingForTailFinish = false;
 
       const tick = (now: number) => {
         if (effectDisposed || myRun !== runId) return;
@@ -690,7 +727,7 @@ export function BackdropRealityJump({
         const elapsed = now - startedAt;
 
         if (elapsed < holdStartMs) {
-          runner.drawStill(loaded[0]!.img, Boolean(loaded[0]!.step.dimForDark));
+          runner.drawStill(firstEntry.img, Boolean(firstEntry.step.dimForDark));
           rafId = window.requestAnimationFrame(tick);
           return;
         }
@@ -698,7 +735,21 @@ export function BackdropRealityJump({
         const animElapsed = elapsed - holdStartMs;
         if (animElapsed >= totalAnimMs) {
           delete canvasEl.dataset['hyperjump'];
-          const last = loaded.at(-1)!;
+          // Если последний кадр ещё догружается на медленной сети — коротко дожидаемся его без моргания.
+          const lastIdx = effectivePlan.length - 1;
+          if (!stepDone[lastIdx] && !waitingForTailFinish) {
+            waitingForTailFinish = true;
+            void Promise.race([
+              Promise.allSettled(tailPromises),
+              new Promise<void>((r) => window.setTimeout(r, 1500)),
+            ]).then(() => {
+              if (!effectDisposed && myRun === runId) {
+                rafId = window.requestAnimationFrame(tick);
+              }
+            });
+            return;
+          }
+          const last = findLastLoaded(lastIdx);
           restoreStartTheme();
           const lastDim = Boolean(last.step.dimForDark);
           const left = runner.renderTail(last.img, dtMs, lastDim);
@@ -707,6 +758,7 @@ export function BackdropRealityJump({
             runner.drawStill(last.img, lastDim);
             runner.destroy();
             if (activeRunner === runner) activeRunner = null;
+            activeRunnerForPresample = null;
             showcaseCleanup?.();
             showcaseCleanup = null;
             beginShowcaseReturn();
@@ -715,6 +767,7 @@ export function BackdropRealityJump({
             currentStyleRef.current = last.step.styleKey;
             currentUrlRef.current = last.step.url;
             currentDimRef.current = lastDim;
+            writeStoredStyleKey(last.step.styleKey);
             // Закрепляем выпавший финальный стиль и снимаем <canvas> только после его отрисовки на GPU.
             const expectedImgUrl =
               last.step.styleKey === finalFrame.styleKey ? null : last.step.url;
@@ -730,7 +783,6 @@ export function BackdropRealityJump({
               scrollArmed = true;
               gestureDist = 0;
               setCanvasPhase('hidden');
-              warmRemainingCache();
             });
             return;
           }
@@ -749,11 +801,17 @@ export function BackdropRealityJump({
         }
         const segment = curve[stepIdx]!;
         const progress = Math.min(1, (animElapsed - stepStart) / segment.durationMs);
-        const from = loaded[stepIdx]!;
-        const to = loaded[stepIdx + 1]!;
+        const from = findLastLoaded(stepIdx);
+        const to = loadedSlots[stepIdx + 1];
+
+        if (!to) {
+          // Следующий кадр ещё догружается по сети — держим текущий без скачков.
+          runner.renderTail(from.img, dtMs, Boolean(from.step.dimForDark));
+          rafId = window.requestAnimationFrame(tick);
+          return;
+        }
 
         if (segment.kind === 'cut') {
-          // Пик гиперпрыжка: лёгкий GPU-блюр + мгновенные чистые кадры без сгорания и смены темы.
           if (canvasEl.dataset['hyperjump'] !== 'true') {
             canvasEl.dataset['hyperjump'] = 'true';
           }
@@ -788,6 +846,35 @@ export function BackdropRealityJump({
       rafId = window.requestAnimationFrame(tick);
     };
 
+    const applySingleMatrixStep = () => {
+      if (hasPlayedIntroRef.current) return;
+      hasPlayedIntroRef.current = true;
+      const isDarkNow = html.getAttribute('data-theme') === 'dark';
+      const baseStyle = readStoredStyleKey() ?? currentStyleRef.current;
+      const next = pickNextScrollFrame(
+        allFrames,
+        baseStyle,
+        isDarkNow,
+        targetWidth,
+        nextEntropySeed(),
+      );
+      if (!next) return;
+      prevStyleRef.current = baseStyle;
+      currentStyleRef.current = next.styleKey;
+      currentUrlRef.current = next.url;
+      currentDimRef.current = Boolean(next.dimForDark);
+      writeStoredStyleKey(next.styleKey);
+      if (next.styleKey === finalFrame.styleKey) {
+        setSettledOverride(null);
+      } else {
+        setSettledOverride({
+          styleKey: next.styleKey,
+          url: next.url,
+          dimForDark: Boolean(next.dimForDark),
+        });
+      }
+    };
+
     triggerShowcaseRef.current = () => {
       void playSeries('showcase');
     };
@@ -798,8 +885,11 @@ export function BackdropRealityJump({
       reducedMotion,
       stepCount: allFrames.length,
       hasSeenShowcase: readHasSeenShowcase(),
+      viewportWidth: window.innerWidth,
     });
-    if (initialMode !== 'none') {
+    if (initialMode === 'single-step') {
+      applySingleMatrixStep();
+    } else if (initialMode !== 'none') {
       void playSeries(initialMode);
     }
 

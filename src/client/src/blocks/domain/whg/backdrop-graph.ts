@@ -34,11 +34,19 @@ export interface JumpEligibilityInput {
   readonly stepCount: number;
 }
 
-export type InitialJumpMode = 'none' | 'intro' | 'first-showcase';
+export type InitialJumpMode = 'none' | 'intro' | 'single-step' | 'first-showcase';
+
+/**
+ * Порог ширины экрана, ниже или равно которому центральный лист перекрывает
+ * боковые поля фона (на повторном входе вместо серии берём 1 шаг по матрице).
+ */
+export const BACKDROP_COMPACT_MAX_WIDTH = 1360;
 
 export interface InitialJumpModeInput extends JumpEligibilityInput {
   /** Видел ли уже этот браузер первый полноэкранный кинорежим (`localStorage`). */
   readonly hasSeenShowcase: boolean;
+  /** Текущая ширина окна браузера в CSS px (опциональна; по умолчанию считается широким ПК). */
+  readonly viewportWidth?: number | undefined;
 }
 
 /** Один сегмент темпа серии: плавное сгорание (`burn`) или резкий кадр гиперпрыжка (`cut`). */
@@ -140,7 +148,11 @@ export function isShowcaseSeen(
 
 export function resolveInitialJumpMode(input: InitialJumpModeInput): InitialJumpMode {
   if (!shouldRunJump(input)) return 'none';
-  return input.hasSeenShowcase ? 'intro' : 'first-showcase';
+  if (!input.hasSeenShowcase) return 'first-showcase';
+  if (input.viewportWidth !== undefined && input.viewportWidth <= BACKDROP_COMPACT_MAX_WIDTH) {
+    return 'single-step';
+  }
+  return 'intro';
 }
 
 /**
