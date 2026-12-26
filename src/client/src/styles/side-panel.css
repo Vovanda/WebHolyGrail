@@ -145,6 +145,32 @@ body[data-panel-layout='squeeze']
   will-change: width, margin-left, margin-right;
 }
 
+body[data-panel-layout='squeeze']
+  :is(
+    [data-slot='top'] .header-side[data-wing='left'],
+    [data-slot-row='center'] .center-side[data-wing='left'],
+    [data-slot='bottom'] .footer-side[data-wing='left']
+  ) {
+  transform: translateX(calc(max(0px, var(--sq-offset)) - var(--side-panel-left, 0px)));
+}
+
+body[data-panel-layout='squeeze']
+  :is(
+    [data-slot='top'] .header-side[data-wing='right'],
+    [data-slot-row='center'] .center-side[data-wing='right'],
+    [data-slot='bottom'] .footer-side[data-wing='right']
+  ) {
+  transform: translateX(calc(var(--side-panel-right, 0px) - max(0px, calc(-1 * var(--sq-offset)))));
+}
+
+body[data-panel-layout='squeeze'] .row-slit-glow[data-side='left'][data-edge='outer'] {
+  transform: translateX(calc(max(0px, var(--sq-offset)) - var(--side-panel-left, 0px)));
+}
+
+body[data-panel-layout='squeeze'] .row-slit-glow[data-side='right'][data-edge='outer'] {
+  transform: translateX(calc(var(--side-panel-right, 0px) - max(0px, calc(-1 * var(--sq-offset)))));
+}
+
 body[data-panel-layout='squeeze'] .row-slit-glow[data-side='left'][data-edge='inner'] {
   left: calc(var(--sq-x) - 220px);
   transform: none;
@@ -156,28 +182,10 @@ body[data-panel-layout='squeeze'] .row-slit-glow[data-side='right'][data-edge='i
 }
 
 /* ----------------------------------------------------------------------------
- * 4. [DOCK-T5] Заморозка при ресайзе (`viewport-frozen/settling`) и `data-resizing`
+ * 4. [DOCK-T5] Заморозка при ресайзе (`viewport-frozen/settling`)
+ *    Правило мгновенного сброса переходов (`body[data-resizing]`) вынесено в конец
+ *    файла с `!important`, чтобы гарантированно перекрывать `squeeze` и `settling`.
  * ---------------------------------------------------------------------------- */
-
-body[data-resizing]
-  :is(
-    [data-slot='center'],
-    [data-slot='top'] .header-center,
-    [data-slot='top'] .header-side,
-    [data-slot-row='center'] .center-side,
-    [data-slot='bottom'] .footer-center,
-    [data-slot='bottom'] .footer-side,
-    .side-panel-clip,
-    .side-panel--push,
-    .side-panel-sheet,
-    .side-panel-slit-host,
-    .side-panel-slit,
-    .row-slit-glow,
-    .footer-bottom::after,
-    .action-button--floating
-  ) {
-  transition: none;
-}
 
 body[data-viewport-frozen],
 body[data-viewport-settling] {
@@ -431,26 +439,6 @@ body:not([data-panel-layout='squeeze'])
   z-index: 18;
   pointer-events: none;
   overflow: hidden;
-}
-
-/* [DOCK-T2] Мгновенное скрытие вытесненной панели и 1-кадровый snap при смене таба. */
-:is(
-    .side-panel-clip,
-    .side-panel--push,
-    .side-panel-sheet,
-    .side-panel-slit-host
-  )[data-open='false'][data-swapped='true'] {
-  visibility: hidden;
-  transition: none;
-}
-
-:is(
-  .side-panel-clip,
-  .side-panel--push,
-  .side-panel-sheet,
-  .side-panel-slit-host
-)[data-swap-in='snap'] {
-  transition: none;
 }
 
 /* Скроллбар и @container внутри тела панели. */
@@ -873,4 +861,50 @@ body:is([data-side-panel-left], [data-side-panel-right]) .footer-bottom::after {
 
 [data-site-shell][data-backdrop] [data-slot='center'] section.bg-bg {
   background-color: transparent;
+}
+
+/* ----------------------------------------------------------------------------
+ * 10. [DOCK-T2 / DOCK-T5 / DOCK-I1] Высший приоритет мгновенной перестановки
+ *     Стоит в самом конце файла и использует `!important`, чтобы `body[data-resizing]`,
+ *     `[data-swapped='true']` и `[data-swap-in='snap']` гарантированно перекрывали
+ *     переходы `squeeze` (`(0,3,1)`), `settling` и `.row-slit-glow`.
+ * ---------------------------------------------------------------------------- */
+
+body[data-resizing]
+  :is(
+    [data-slot='center'],
+    [data-slot='top'] .header-center,
+    [data-slot='top'] .header-side,
+    [data-slot-row='center'] .center-side,
+    [data-slot='bottom'] .footer-center,
+    [data-slot='bottom'] .footer-side,
+    .side-panel-clip,
+    .side-panel--push,
+    .side-panel-sheet,
+    .side-panel-slit-host,
+    .side-panel-slit,
+    .row-slit-glow,
+    .footer-bottom::after,
+    .action-button--floating
+  ) {
+  transition: none !important;
+}
+
+:is(
+    .side-panel-clip,
+    .side-panel--push,
+    .side-panel-sheet,
+    .side-panel-slit-host
+  )[data-open='false'][data-swapped='true'] {
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+:is(
+  .side-panel-clip,
+  .side-panel--push,
+  .side-panel-sheet,
+  .side-panel-slit-host
+)[data-swap-in='snap'] {
+  transition: none !important;
 }

@@ -446,4 +446,49 @@ describe('panel-machine (конечный автомат дока)', () => {
     expect(afterAnchorPop.state.left.activeId).toBe('context-nav');
     expect(afterAnchorPop.effects).toEqual([]);
   });
+
+  it('15) [DOCK-T4] закрытие панели с manageHistory=true при открытой соседней с manageHistory=false сразу освобождает историю (соседняя не дёргает back)', () => {
+    const step1 = transitionDock(
+      createInitialDockState(),
+      { type: 'OPEN', id: 'filters', side: 'left', width: '22rem', origin: 'user' },
+      WIDE,
+    );
+    expect(step1.state.historyOwned).toBe(true);
+    expect(step1.state.historyDepth).toBe(1);
+
+    const step2 = transitionDock(
+      step1.state,
+      {
+        type: 'OPEN',
+        id: 'context-nav',
+        side: 'right',
+        width: '22rem',
+        origin: 'user',
+        manageHistory: false,
+      },
+      WIDE,
+    );
+    expect(step2.state.historyOwned).toBe(true);
+
+    // Закрываем левую (manageHistory: true): правая не владеет историей -> history-back сразу здесь.
+    const step3 = transitionDock(
+      step2.state,
+      { type: 'CLOSE', side: 'left', reason: 'button' },
+      WIDE,
+    );
+    expect(step3.state.left.status).toBe('closed');
+    expect(step3.state.right.status).toBe('open');
+    expect(step3.state.historyOwned).toBe(false);
+    expect(step3.state.historyDepth).toBe(0);
+    expect(step3.effects).toContainEqual({ type: 'history-back' });
+
+    // Закрываем оставшуюся правую (manageHistory: false): history-back НЕ вызывается.
+    const step4 = transitionDock(
+      step3.state,
+      { type: 'CLOSE', side: 'right', reason: 'button' },
+      WIDE,
+    );
+    expect(step4.state.right.status).toBe('closed');
+    expect(step4.effects).not.toContainEqual({ type: 'history-back' });
+  });
 });

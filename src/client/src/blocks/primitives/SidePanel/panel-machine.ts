@@ -360,22 +360,25 @@ function handleClose(
 
   let historyDepth = state.historyDepth;
   let historyOwned = state.historyOwned;
+  const closedManagesHistory = currentSide.manageHistory !== false;
+  const remainingManagesHistory = otherStillOpen && otherSide.manageHistory !== false;
 
-  if (!otherStillOpen) {
+  if (!remainingManagesHistory) {
     if (reason === 'unmount' || reason === 'link') {
       // Переход по ссылке (<Link> / #anchor) или размонтирование при смене маршрута:
       // браузер/Next.js сам меняет историю на новый URL — back() отменил бы переход.
       historyDepth = 0;
       historyOwned = false;
-    } else if (historyOwned && historyDepth === 1) {
+    } else if (closedManagesHistory && historyOwned && historyDepth === 1) {
       historyDepth = 0;
       historyOwned = false;
       effects.push({ type: 'history-back' });
-    } else if (state.activeHash !== null) {
-      effects.push({ type: 'history-replace', hash: null, clearOwner: true });
+    } else if (state.activeHash !== activeHash) {
+      effects.push({ type: 'history-replace', hash: activeHash, clearOwner: !otherStillOpen });
     }
   } else if (state.activeHash !== activeHash) {
-    // Вторая сторона остаётся открытой, но закрылась hash-панель: снимаем hash без history.back().
+    // Вторая сторона остаётся открытой и управляет историей, но закрылась hash-панель:
+    // снимаем hash без history.back().
     effects.push({ type: 'history-replace', hash: activeHash });
   }
 

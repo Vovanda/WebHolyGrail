@@ -61,6 +61,9 @@ function createFakeEnv(
       get state() {
         return stack[idx]!.state;
       },
+      get length() {
+        return stack.length;
+      },
       scrollRestoration: 'auto',
       pushState(data, _unused, url) {
         stack.splice(idx + 1);
@@ -152,5 +155,21 @@ describe('panel-history', () => {
     expect(fake.getIndex()).toBe(0);
     expect(fake.env.location.hash).toBe('');
     expect(fake.env.location.pathname).toBe('/catalog');
+  });
+
+  it('back при history.length <= 1 (дубликат вкладки с owned state) делает replaceState без зависшего pendingSelfBacks', () => {
+    const fake = createFakeEnv({
+      pathname: '/catalog',
+      hash: '#d=dog:mars',
+      state: { __NA: true, d: 'dog:mars' },
+    });
+    const ctrl = createPanelHistoryController(fake.env);
+
+    ctrl.back();
+    expect(fake.getIndex()).toBe(0);
+    expect(fake.env.location.hash).toBe('');
+    expect(isOwnedPanelHistoryState(fake.env.history.state)).toBe(false);
+    expect(ctrl.consumePendingSelfBack()).toBe(false);
+    expect(fake.env.history.scrollRestoration).toBe('auto');
   });
 });

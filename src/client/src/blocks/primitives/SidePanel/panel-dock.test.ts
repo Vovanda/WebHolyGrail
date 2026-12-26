@@ -279,4 +279,13 @@ describe('[DOCK-I3 / DOCK-T3 / DOCK-T5] проекция FSM в document.body', 
     });
     expect(willDockLayoutChange(885)).toBe(true);
   });
+
+  it('[DOCK-I3] syncInitialDockLayout не перезаписывает data-panel-layout во время prepaint', () => {
+    const { dataset } = stubDom(1040, true);
+    dataset['sidePanelRight'] = 'prepaint';
+    dataset['panelLayout'] = 'overlay';
+
+    syncInitialDockLayout();
+    expect(dataset['panelLayout']).toBe('overlay');
+  });
 });

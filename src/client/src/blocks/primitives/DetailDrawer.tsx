@@ -190,6 +190,9 @@ export function DetailDrawer({
       return h === slug;
     }
 
+    let raf1 = 0;
+    let raf2 = 0;
+
     function check() {
       const shouldOpen = matchHash();
       // На старте страницы с уже открытым `#d=...` в URL (рефреш / прямая ссылка)
@@ -197,10 +200,14 @@ export function DetailDrawer({
       if (!initializedRef.current) {
         initializedRef.current = true;
         if (shouldOpen && isSide && typeof document !== 'undefined') {
-          document.body.dataset['resizing'] = 'true';
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              delete document.body.dataset['resizing'];
+          if (document.body.dataset['resizing'] !== 'true') {
+            document.body.dataset['resizing'] = 'prepaint';
+          }
+          raf1 = requestAnimationFrame(() => {
+            raf2 = requestAnimationFrame(() => {
+              if (document.body.dataset['resizing'] === 'prepaint') {
+                delete document.body.dataset['resizing'];
+              }
             });
           });
         }
@@ -212,6 +219,11 @@ export function DetailDrawer({
     window.addEventListener('hashchange', check);
     window.addEventListener('popstate', check);
     return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      if (typeof document !== 'undefined' && document.body.dataset['resizing'] === 'prepaint') {
+        delete document.body.dataset['resizing'];
+      }
       window.removeEventListener('hashchange', check);
       window.removeEventListener('popstate', check);
     };

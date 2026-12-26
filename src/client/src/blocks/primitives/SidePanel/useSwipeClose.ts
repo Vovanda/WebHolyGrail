@@ -100,11 +100,19 @@ export function useSwipeClose({
 
       if (e.cancelable) e.preventDefault();
       dragPx = Math.max(0, Math.min(panelW, dx * dir));
-      // [DOCK-I1] Все 3 слоя (лист, контент, тени щели) едут за пальцем 1:1.
-      const tx = `translateX(${dir * dragPx}px)`;
-      panel.style.transform = tx;
-      if (sheetRef.current) sheetRef.current.style.transform = tx;
-      if (slitHostRef?.current) slitHostRef.current.style.transform = tx;
+      // [DOCK-I1] В `squeeze` сам `.side-panel-clip` сжимается вслед за `--side-panel-*`,
+      // а слои прижаты к его внутренней стенке — дополнительный `translateX` дал бы двойной сдвиг.
+      // В `overlay` clip-хост фиксированной ширины, поэтому все 3 слоя едут через `transform`.
+      if (document.body.dataset['panelLayout'] === 'squeeze') {
+        panel.style.removeProperty('transform');
+        sheetRef.current?.style.removeProperty('transform');
+        slitHostRef?.current?.style.removeProperty('transform');
+      } else {
+        const tx = `translateX(${dir * dragPx}px)`;
+        panel.style.transform = tx;
+        if (sheetRef.current) sheetRef.current.style.transform = tx;
+        if (slitHostRef?.current) slitHostRef.current.style.transform = tx;
+      }
       document.body.style.setProperty(cssKey, `max(0px, calc(${width} - ${dragPx}px))`);
     };
 

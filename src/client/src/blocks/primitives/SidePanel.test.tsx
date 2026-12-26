@@ -23,13 +23,14 @@ describe('[DOCK-I1 / DOCK-I2 / DOCK-I3] SidePanel — инварианты ге�
     expect(right).not.toMatch(/\b(fixed|left-0|right-0|shadow-)/);
   });
 
-  it('SidePanelBootstrap выставляет prepaint и panelLayout, чтобы body::before/::after не конфликтовали с порталом', () => {
+  it('SidePanelBootstrap выставляет prepaint, panelLayout и таймер-страховку без конфликта с порталом', () => {
     const html = renderToStaticMarkup(
       <SidePanelBootstrap side="right" hashKinds={['item', 'video']} />,
     );
     expect(html).toContain("b.dataset.sidePanelRight='prepaint'");
-    expect(html).toContain("b.dataset.resizing='true'");
+    expect(html).toContain("b.dataset.resizing='prepaint'");
     expect(html).toContain('b.dataset.panelLayout=');
+    expect(html).toContain('setTimeout(');
     expect(html).not.toContain("b.dataset.sidePanelRight='open'");
   });
 
@@ -60,6 +61,22 @@ describe('[DOCK-I1 / DOCK-I2 / DOCK-I3] SidePanel — инварианты ге�
     expect(cssCode).not.toMatch(/\.side-panel--(push|sheet)[^{]*\{[^}]*opacity:\s*0\b/s);
     expect(cssCode).not.toMatch(/@media\s*\([^)]*130[01]px/);
     expect(GLOBALS_CSS).toContain("@import './side-panel.css';");
+
+    // Секция 10 (data-resizing / swapped / swap-in) идёт в самом конце файла с !important,
+    // чтобы не проигрывать правилам squeeze (0,3,1) и settling.
+    const squeezeClipIdx = cssCode.indexOf("body[data-panel-layout='squeeze'] .side-panel-clip");
+    const resizingIdx = cssCode.indexOf('body[data-resizing]');
+    const swapInIdx = cssCode.indexOf("[data-swap-in='snap']");
+    expect(resizingIdx).toBeGreaterThan(squeezeClipIdx);
+    expect(swapInIdx).toBeGreaterThan(squeezeClipIdx);
+    expect(cssCode.slice(resizingIdx)).toContain('transition: none !important;');
+    // Точная формула squeeze-крыльев без дыры между крылом и панелью на 1366–1920px.
+    expect(cssCode).toContain('calc(max(0px, var(--sq-offset)) - var(--side-panel-left, 0px))');
+  });
+
+  it('[DOCK-I3] SidePanel инициализирует prevOpenRef=false (маунт с open=true регистрируется в автомате) и отслеживает смену side', () => {
+    expect(SIDEPANEL_TSX).toContain('const prevOpenRef = useRef(false);');
+    expect(SIDEPANEL_TSX).toContain('const prevSideRef = useRef(side);');
   });
 
   it('тело панели .side-panel__body не добавляет искусственный pb-16, вызывающий лишний скролл', () => {

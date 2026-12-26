@@ -195,7 +195,7 @@ test.describe('SidePanel — правая панель (каталог/плей�
       await page.evaluate(() =>
         (document.querySelector('[data-part="catalog-toggle"]') as HTMLElement).click(),
       );
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(950);
 
       const both = await page.evaluate(() => {
         const rectOf = (sel: string) => {
@@ -1019,8 +1019,8 @@ test.describe('SidePanel — правая панель (каталог/плей�
     }
   });
 
-  for (const vw of [1440, 2500]) {
-    test(`[DOCK-I1 / DOCK-I2] открытие панели на ПК (${vw}px): 100% непрозрачность и 0px щели между clip-хостом и центром на каждом кадре`, async ({
+  for (const vw of [1440, 1900, 2500]) {
+    test(`[DOCK-I1 / DOCK-I2] открытие панели на ПК (${vw}px): 100% непрозрачность, 0px щели у центра и внешнего края крыла на каждом кадре`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: vw, height: 900 });
@@ -1028,7 +1028,7 @@ test.describe('SidePanel — правая панель (каталог/плей�
 
       await page.evaluate(() => {
         const win = window as unknown as {
-          __openSamples: Array<{ clipGap: number; op: number; sheetOp: number }>;
+          __openSamples: Array<{ clipGap: number; wingGap: number; op: number; sheetOp: number }>;
           __openRun: boolean;
         };
         win.__openSamples = [];
@@ -1043,11 +1043,18 @@ test.describe('SidePanel — правая панель (каталог/плей�
             '.side-panel-clip[data-layer="content"][data-side="left"]',
           );
           const center = document.querySelector('[data-slot="center"]');
-          if (aside && sheet && clip && center) {
+          const wing = document.querySelector(
+            "[data-slot-row='center'] .center-side[data-wing='left']",
+          );
+          if (aside && sheet && clip && center && wing) {
+            const ar = aside.getBoundingClientRect();
             const clr = clip.getBoundingClientRect();
             const cr = center.getBoundingClientRect();
+            const wr = wing.getBoundingClientRect();
+            const wingGap = ar.left > 1 ? Math.round(Math.abs(ar.left - wr.right)) : 0;
             win.__openSamples.push({
               clipGap: Math.round(Math.abs(cr.left - clr.right)),
+              wingGap,
               op: parseFloat(getComputedStyle(aside).opacity),
               sheetOp: parseFloat(getComputedStyle(sheet).opacity),
             });
@@ -1061,11 +1068,13 @@ test.describe('SidePanel — правая панель (каталог/плей�
         .getByRole('button', { name: /Все фильтры/i })
         .first()
         .click();
+      // Ждём полную длительность 520ms анимации + запас, чтобы сэмплер снял все кадры выезда.
+      await page.waitForTimeout(650);
       await waitSettled(page);
 
       const samples = await page.evaluate(() => {
         const win = window as unknown as {
-          __openSamples: Array<{ clipGap: number; op: number; sheetOp: number }>;
+          __openSamples: Array<{ clipGap: number; wingGap: number; op: number; sheetOp: number }>;
           __openRun: boolean;
         };
         win.__openRun = false;
@@ -1074,6 +1083,7 @@ test.describe('SidePanel — правая панель (каталог/плей�
 
       expect(samples.length).toBeGreaterThan(0);
       expect(Math.max(...samples.map((s) => s.clipGap))).toBeLessThanOrEqual(2);
+      expect(Math.max(...samples.map((s) => s.wingGap))).toBeLessThanOrEqual(2);
       expect(Math.min(...samples.map((s) => Math.min(s.op, s.sheetOp)))).toBe(1);
     });
   }

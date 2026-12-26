@@ -160,6 +160,12 @@ function syncBodyFromDockState(
 export function syncInitialDockLayout(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
   if (machineState.left.status === 'open' || machineState.right.status === 'open') return;
+  if (
+    document.body.dataset['sidePanelLeft'] === 'prepaint' ||
+    document.body.dataset['sidePanelRight'] === 'prepaint'
+  ) {
+    return;
+  }
   const desktop =
     typeof window.matchMedia === 'function'
       ? window.matchMedia(`(min-width: ${DESKTOP_MIN_PX}px)`).matches

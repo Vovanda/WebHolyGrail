@@ -93,8 +93,8 @@ export function useViewportSync(options?: {
     /** Свободный `body`: его ширина и есть ширина листа (без полосы прокрутки). */
     function publishFree(): void {
       const sheet = body.clientWidth || root.clientWidth;
-      if (body.clientWidth > 0 && root.clientWidth >= body.clientWidth) {
-        lastGutter = root.clientWidth - body.clientWidth;
+      if (root.clientWidth > 0 && window.innerWidth >= root.clientWidth) {
+        lastGutter = window.innerWidth - root.clientWidth;
       }
       publish(sheet);
     }

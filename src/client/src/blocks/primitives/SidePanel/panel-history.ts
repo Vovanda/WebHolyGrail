@@ -16,6 +16,7 @@ const PANEL_STATE_KEY = '__whgPanel';
 
 export interface HistoryLike {
   readonly state: unknown;
+  readonly length?: number;
   scrollRestoration?: ScrollRestoration;
   pushState(data: unknown, unused: string, url?: string | URL | null): void;
   replaceState(data: unknown, unused: string, url?: string | URL | null): void;
@@ -123,13 +124,15 @@ export function createPanelHistoryController(env: WindowHistoryEnv): PanelHistor
 
     back() {
       try {
-        if (!isOwnedPanelHistoryState(env.history.state)) {
-          // Текущая запись уже не принадлежит доку (например, сменился маршрут) -
-          // безопасно снимаем только `#d=`, не уводя пользователя со страницы.
-          if (readDetailHash(env.location.hash)) {
-            const nextState = mergePanelState(env.history.state, null, null);
-            env.history.replaceState(nextState, '', buildUrl(env.location, null));
-          }
+        if (
+          !isOwnedPanelHistoryState(env.history.state) ||
+          (typeof env.history.length === 'number' && env.history.length <= 1)
+        ) {
+          // Текущая запись уже не принадлежит доку или вкладка продублирована с length <= 1 -
+          // безопасно очищаем state и `#d=` через replaceState без вызова back().
+          const nextState = mergePanelState(env.history.state, null, null);
+          const nextHash = readDetailHash(env.location.hash) ? null : env.location.hash || null;
+          env.history.replaceState(nextState, '', buildUrl(env.location, nextHash));
           return;
         }
         const prevX = env.scrollX;

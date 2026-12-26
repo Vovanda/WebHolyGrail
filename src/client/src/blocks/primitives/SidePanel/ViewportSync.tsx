@@ -29,7 +29,7 @@ function useSafePathname(): string | null {
  * @remarks
  * Живёт в `SiteLayout`, а не в каждой панели: на странице может быть несколько панелей
  * или ни одной, а `--vw` нужен центру, шапке и бургеру всегда. Один слушатель - одно
- * решение о раскладке и одна уступка (`side-panel:yield`) на каждое отпускание окна.
+ * решение о раскладке и одна уступка в `panel-machine` на каждое отпускание окна.
  */
 export function ViewportSync(): null {
   useViewportSync({ shouldSnapSettle: willDockLayoutChange });

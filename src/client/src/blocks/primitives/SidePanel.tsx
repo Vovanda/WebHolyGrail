@@ -40,9 +40,11 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
  * На узком экране страница отъезжает целиком, на широком — ужимается: место
  * есть, и выталкивать правый край за экран незачем.
  *
- * Заботы разнесены по хукам в `./SidePanel/`: открытие, монтирование портала,
- * оседание, верх от кнопки, публикация на `body`, ширина окна, закрытие по
- * клику/Esc, свайп. Сам компонент собирает их и рендерит слои.
+ * Заботы разнесены по модулям в `./SidePanel/`: чистый конечный автомат
+ * `panel-machine.ts`, синхронный адаптер дока `panel-dock.ts` (публикация на `body`
+ * и 1-слотная история), синхронизация ширины окна `useViewportSync.ts`, открытие,
+ * монтирование портала, оседание, закрытие по клику/Esc и свайп. Сам компонент
+ * собирает их и рендерит три clip-хоста.
  */
 export interface SidePanelProps {
   /**
@@ -113,9 +115,12 @@ export function SidePanel({
   const { open, setOpen, close } = usePanelOpen(openFromOutside, onOpenChange);
   const [swapped, setSwapped] = useState(false);
   const [swapInWidth, setSwapInWidth] = useState<string | null>(null);
-  const prevOpenRef = useRef(open);
+  const prevOpenRef = useRef(false);
+  const prevSideRef = useRef(side);
   const prevHashRef = useRef(hash);
   const prevWidthRef = useRef(width);
+  const keepOpenRef = useRef(keepOpenOnDesktop);
+  keepOpenRef.current = keepOpenOnDesktop;
   const userActionRef = useRef(false);
   const dockClosingRef = useRef(false);
   const mounted = usePanelMount();
@@ -133,10 +138,13 @@ export function SidePanel({
 
   const requestClose = useCallback(
     (reason: CloseReason) => {
+      dockClosingRef.current = false;
       const closed = notifyPanelClosed({ id: panelId, side, reason, keepOpenOnDesktop });
-      if (!closed && reason === 'escape') return;
-      dockClosingRef.current = true;
-      close();
+      if (!closed) return;
+      if (!dockClosingRef.current) {
+        dockClosingRef.current = true;
+        close();
+      }
     },
     [panelId, side, keepOpenOnDesktop, close],
   );
@@ -180,9 +188,11 @@ export function SidePanel({
   */
   useIsomorphicLayoutEffect(() => {
     const wasOpen = prevOpenRef.current;
+    const prevSide = prevSideRef.current;
     const prevHash = prevHashRef.current;
     const prevWidthVal = prevWidthRef.current;
     prevOpenRef.current = open;
+    prevSideRef.current = side;
     prevHashRef.current = hash;
     prevWidthRef.current = width;
 
@@ -192,16 +202,31 @@ export function SidePanel({
         const fromDock = dockClosingRef.current;
         dockClosingRef.current = false;
         if (!fromDock) {
-          notifyPanelClosed({ id: panelId, side, reason: 'button', keepOpenOnDesktop });
+          notifyPanelClosed({
+            id: panelId,
+            side: prevSide,
+            reason: 'button',
+            keepOpenOnDesktop: keepOpenRef.current,
+          });
         }
       }
       return;
     }
 
+    const sideChanged = wasOpen && prevSide !== side;
+    if (sideChanged) {
+      notifyPanelClosed({
+        id: panelId,
+        side: prevSide,
+        reason: 'unmount',
+        keepOpenOnDesktop: keepOpenRef.current,
+      });
+    }
+
     setSwapped(false);
     dockClosingRef.current = false;
 
-    if (!wasOpen) {
+    if (!wasOpen || sideChanged) {
       const isUser = userActionRef.current;
       userActionRef.current = false;
       const origin: PanelOpenOrigin = hash ? 'hash' : isUser ? 'user' : 'initial';
@@ -215,20 +240,13 @@ export function SidePanel({
         manageHistory,
       });
       const startWidth = swapFromWidth ?? fallbackWidth;
-      if (!startWidth || startWidth === width) return;
+      if (!startWidth || startWidth === width) {
+        setSwapInWidth(null);
+        return;
+      }
       setSwapInWidth(startWidth);
       setBodySwapWidth(side, startWidth);
-      let raf2 = 0;
-      const raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => {
-          setSwapInWidth(null);
-          setBodySwapWidth(side, width);
-        });
-      });
-      return () => {
-        cancelAnimationFrame(raf1);
-        if (raf2) cancelAnimationFrame(raf2);
-      };
+      return;
     }
 
     if (prevHash !== hash || prevWidthVal !== width) {
@@ -241,8 +259,26 @@ export function SidePanel({
         manageHistory,
       });
     }
-    return undefined;
-  }, [open, side, panelId, width, hash, manageHistory, keepOpenOnDesktop]);
+  }, [open, side, panelId, width, hash, manageHistory]);
+
+  /*
+    [DOCK-T2] Отдельный эффект для 2-rAF сброса `swapInWidth`, чтобы изменение
+    `hash`/`manageHistory` в течение первых двух кадров не отменяло возврат ширины.
+  */
+  useEffect(() => {
+    if (!swapInWidth || !open) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setSwapInWidth(null);
+        setBodySwapWidth(side, width);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, [swapInWidth, open, side, width]);
 
   const effectiveWidth = swapInWidth ?? width;
 
