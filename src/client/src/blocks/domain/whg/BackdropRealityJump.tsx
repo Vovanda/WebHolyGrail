@@ -215,6 +215,7 @@ export function BackdropRealityJump({
       beginShowcaseReturn(immediateUiReturn);
       animBusyRef.current = false;
       setShowcaseRunning(false);
+      setCanvasPhase('hidden');
     };
 
     const syncOverrideToTheme = (isDarkNow: boolean) => {
@@ -235,11 +236,9 @@ export function BackdropRealityJump({
       } else {
         currentStyleRef.current = finalFrame.styleKey;
         currentDimRef.current = false;
-        currentUrlRef.current = pickRenditionUrl(
-          finalFrame.dark,
-          finalFrame.fallbackDark,
-          targetWidth,
-        );
+        currentUrlRef.current = isDarkNow
+          ? pickRenditionUrl(finalFrame.dark, finalFrame.fallbackDark, targetWidth)
+          : pickRenditionUrl(finalFrame.light, finalFrame.fallbackLight, targetWidth);
         setSettledOverride(null);
       }
     };
@@ -252,7 +251,6 @@ export function BackdropRealityJump({
         userOverrodeTheme = true;
         hasTemporaryTheme = false;
         stopCurrentAnimation();
-        setCanvasPhase('hidden');
       }
       syncOverrideToTheme(nowAttr === 'dark');
     });
@@ -935,6 +933,12 @@ export function BackdropRealityJump({
             src={settledOverride.url}
             alt=""
             decoding="sync"
+            onLoad={(e) => {
+              e.currentTarget.style.opacity = '';
+            }}
+            onError={(e) => {
+              e.currentTarget.style.opacity = '0';
+            }}
             data-part="page-backdrop-settled"
             data-style-key={settledOverride.styleKey}
             data-dim-dark={settledOverride.dimForDark ? 'true' : undefined}

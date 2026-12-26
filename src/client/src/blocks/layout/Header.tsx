@@ -9,7 +9,7 @@ import {
   type SiteSettings,
 } from 'contracts';
 
-import { HeaderNav } from './HeaderNav';
+import { HeaderDrawerAwareGroup, HeaderNav } from './HeaderNav';
 import { NavSlotVisibility } from './NavigationProvider';
 import { ThemeToggle } from './ThemeToggle';
 import { BrandMark } from '@/blocks/primitives/BrandMark';
@@ -53,11 +53,10 @@ export function Header({
   const fallbackNav = siteNav(settings);
   const slot = resolveNavSlot(settings.navigation, 'header', fallbackNav);
   const drawerSlot = resolveNavSlot(settings.navigation, 'drawer', fallbackNav);
-  const hasDrawer =
-    drawerSlot.visible &&
-    (drawerSlot.items.length > 0 ||
-      Boolean(settings.contacts?.phone || settings.contacts?.email || settings.contacts?.hours) ||
-      (settings.social?.length ?? 0) > 0);
+  const hasContactsOrSocial =
+    Boolean(settings.contacts?.phone || settings.contacts?.email || settings.contacts?.hours) ||
+    (settings.social?.length ?? 0) > 0;
+  const hasDrawer = drawerSlot.visible && (drawerSlot.items.length > 0 || hasContactsOrSocial);
   const showThemeToggle = settings.theme?.userToggle ?? true;
   const githubUrl = data.githubUrl;
   const cta = data.primaryCta;
@@ -128,12 +127,10 @@ export function Header({
           <div className="ml-auto lg:ml-0 flex shrink-0 items-center gap-1 md:gap-2">
             {shop && <HeaderCart cartHref={shopSettings(settings.shop).cartHref} />}
             {(githubUrl || showThemeToggle) && (
-              <div
-                className={
-                  hasDrawer
-                    ? 'hidden sm:inline-flex items-center gap-1 md:gap-2'
-                    : 'inline-flex items-center gap-1 md:gap-2'
-                }
+              <HeaderDrawerAwareGroup
+                initialHasDrawer={hasDrawer}
+                fallbackItems={fallbackNav}
+                hasContactsOrSocial={hasContactsOrSocial}
               >
                 {githubUrl && (
                   <a
@@ -147,7 +144,7 @@ export function Header({
                   </a>
                 )}
                 {showThemeToggle && <ThemeToggle />}
-              </div>
+              </HeaderDrawerAwareGroup>
             )}
             {cta && (
               <Link

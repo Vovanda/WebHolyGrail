@@ -2,6 +2,9 @@ import type { ThemeConfig } from 'contracts';
 
 const STORAGE_KEY = 'hg-theme';
 
+/** Событие синхронизации всех инстансов `ThemeToggle` на странице (Header + NavDrawer). */
+export const THEME_CHANGE_EVENT = 'whg:theme-change';
+
 /**
  * Inline-script который **синхронно** (до first paint) проставляет
  * `data-theme` на `<html>` чтобы избежать FOUC.
@@ -56,6 +59,7 @@ export function setTheme(theme: 'light' | 'dark' | 'auto'): void {
     } catch {
       // localStorage может быть недоступен (private mode / CSP) — молча игнорируем.
     }
+    window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { mode: theme } }));
     return;
   }
   if (theme === 'light') {
@@ -68,6 +72,7 @@ export function setTheme(theme: 'light' | 'dark' | 'auto'): void {
   } catch {
     // localStorage может быть недоступен (private mode / CSP) — молча игнорируем.
   }
+  window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { mode: theme } }));
 }
 
 /**

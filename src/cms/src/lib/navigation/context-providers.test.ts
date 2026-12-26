@@ -33,12 +33,20 @@ function matchesClause(doc: Record<string, unknown>, clause: Record<string, unkn
     return (clause['or'] as Array<Record<string, unknown>>).some((c) => matchesClause(doc, c));
   }
   for (const [key, rawCond] of Object.entries(clause)) {
-    const cond = rawCond as { equals?: unknown; exists?: boolean };
+    const cond = rawCond as { equals?: unknown; exists?: boolean; in?: readonly unknown[] };
     if (!cond) continue;
     const rawVal = doc[key];
     if ('exists' in cond) {
       const exists = rawVal !== undefined && rawVal !== null;
       if (exists !== cond.exists) return false;
+      continue;
+    }
+    if ('in' in cond && Array.isArray(cond.in)) {
+      const actual =
+        rawVal && typeof rawVal === 'object' && 'id' in rawVal
+          ? (rawVal as { id?: unknown }).id
+          : rawVal;
+      if (!cond.in.includes(actual)) return false;
       continue;
     }
     if (!('equals' in cond)) continue;
@@ -95,19 +103,28 @@ function makeStub({
     find: async ({
       collection,
       where,
+      limit,
+      page = 1,
     }: {
       collection: string;
       where?: Record<string, unknown>;
+      limit?: number;
+      page?: number;
     }) => {
-      const filterDocs = (docs: Array<Record<string, unknown>>) =>
-        where ? docs.filter((d) => matchesClause(d, where)) : docs;
+      const paginate = (docs: Array<Record<string, unknown>>) => {
+        const filtered = where ? docs.filter((d) => matchesClause(d, where)) : docs;
+        if (!limit) return { docs: filtered, hasNextPage: false };
+        const start = (page - 1) * limit;
+        const slice = filtered.slice(start, start + limit);
+        return { docs: slice, hasNextPage: start + limit < filtered.length };
+      };
 
-      if (collection === 'pages') return { docs: filterDocs(pages) };
-      if (collection === 'articles') return { docs: filterDocs(articles) };
-      if (collection === 'threads') return { docs: filterDocs(threads) };
-      if (collection === 'authors') return { docs: filterDocs(authors) };
-      if (collection === 'tags') return { docs: filterDocs(tags) };
-      return { docs: [] };
+      if (collection === 'pages') return paginate(pages);
+      if (collection === 'articles') return paginate(articles);
+      if (collection === 'threads') return paginate(threads);
+      if (collection === 'authors') return paginate(authors);
+      if (collection === 'tags') return paginate(tags);
+      return { docs: [], hasNextPage: false };
     },
   } as unknown as Payload;
 }
@@ -487,7 +504,7 @@ describe('resolveSiteNavigation.contextPanel', () => {
   it('показывает статьи на /blog, /blog/author/* (с сериями и без), /blog/tag/*, /blog/authors, /blog/tags и одиночной статье', async () => {
     const authorWithSeries = { id: 1, slug: 'alice', name: 'Алиса' };
     const authorSolo = { id: 2, slug: 'vladimir', name: 'Владимир' };
-    const tagArch = { id: 5, slug: 'arch', name: 'Архитектура' };
+    const tagArch = { id: 5, slug: 'arch', label: 'Архитектура' };
     const pubThread = {
       id: 10,
       slug: 'series-1',
@@ -503,6 +520,13 @@ describe('resolveSiteNavigation.contextPanel', () => {
       status: 'published',
       author: authorWithSeries,
       hideFromBlogFeed: true,
+    };
+    const draftAuthorThread = {
+      id: 12,
+      slug: 'draft-author-series',
+      title: 'Черновая серия',
+      status: 'draft',
+      author: authorSolo,
     };
     const articles = [
       {
@@ -524,6 +548,15 @@ describe('resolveSiteNavigation.contextPanel', () => {
         body: lexicalWithHeadings([]),
       },
       {
+        slug: 'v-draft-thread-leak',
+        title: 'Статья из черновой серии не утекает',
+        status: 'published',
+        author: authorSolo,
+        thread: draftAuthorThread,
+        tags: [tagArch],
+        body: lexicalWithHeadings([]),
+      },
+      {
         slug: 'v-solo-1',
         title: 'Одиночная статья Владимира',
         status: 'published',
@@ -538,7 +571,7 @@ describe('resolveSiteNavigation.contextPanel', () => {
     const payload = makeStub({
       authors: [authorWithSeries, authorSolo],
       tags: [tagArch],
-      threads: [pubThread, hiddenThread],
+      threads: [pubThread, hiddenThread, draftAuthorThread],
       articles,
     });
 
@@ -635,5 +668,28 @@ describe('resolveSiteNavigation.contextPanel', () => {
     expect(soloArticleRes.contextPanel?.items[1]?.children?.map((a) => a.href)).toEqual([
       '/blog/a-in-series',
     ]);
+
+    // 7) Percent-encoded URL-slug декодируется в articleSlugFromPath и /blog/tag/<encoded>.
+    expect(articleSlugFromPath('/blog/%D0%BF%D0%BE%D1%81%D1%82')).toBe('пост');
+    expect(threadSlugFromPath('/blog/thread/%D1%81%D0%B5%D1%80%D0%B8%D1%8F')).toBe('серия');
+    const encodedTagPayload = makeStub({
+      tags: [{ id: 9, slug: 'архитектура', label: 'Архитектура' }],
+      articles: [
+        {
+          slug: 'rus-post',
+          title: 'Запись',
+          status: 'published',
+          tags: [{ id: 9 }],
+          body: lexicalWithHeadings([]),
+        },
+      ],
+    });
+    const encodedTagRes = await resolveSiteNavigation({
+      payload: encodedTagPayload,
+      pathname: '/blog/tag/%D0%B0%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D1%83%D1%80%D0%B0',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(encodedTagRes.contextPanel?.title).toBe('Тема: Архитектура');
   });
 });

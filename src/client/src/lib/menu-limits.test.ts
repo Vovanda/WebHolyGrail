@@ -7,6 +7,7 @@ import {
   isMenuHrefActive,
   sliceSubmenuItems,
   SUBMENU_MAX_ITEMS,
+  toSamePageHashHref,
 } from './menu-limits';
 
 function makeItems(count: number): NavNode[] {
@@ -84,5 +85,18 @@ describe('menu-limits', () => {
     expect(isMenuHrefActive('/#features', '/')).toBe(false);
     expect(isMenuHrefActive('/#stack', '/')).toBe(false);
     expect(isMenuHrefActive('#intro', '/')).toBe(false);
+  });
+
+  it.each([
+    { href: '#growth', current: '/', expected: '#growth' },
+    { href: '/#growth', current: '/', expected: '#growth' },
+    { href: '/home#growth', current: '/', expected: '#growth' },
+    { href: '/docs#api', current: '/docs/', expected: '#api' },
+    { href: '/#growth', current: '/docs', expected: null },
+    { href: '/docs?tab=1#api', current: '/docs', expected: null },
+    { href: '/blog', current: '/blog', expected: null },
+    { href: '#', current: '/', expected: null },
+  ])('toSamePageHashHref($href на $current) -> $expected', ({ href, current, expected }) => {
+    expect(toSamePageHashHref(href, current)).toBe(expected);
   });
 });

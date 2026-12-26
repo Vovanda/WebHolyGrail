@@ -1,4 +1,4 @@
-import type { NavNode } from 'contracts';
+import { countNavNodes, type NavNode } from 'contracts';
 
 /** Максимум пунктов во вложенном подменю (2-й уровень и глубже): подменю не должно становиться полотном. */
 export const SUBMENU_MAX_ITEMS = 12;
@@ -31,6 +31,29 @@ export function isMenuHrefActive(
 }
 
 /**
+ * Если ссылка ведёт на якорь на текущей странице (`#section` или `/#section` на `/`),
+ * возвращает короткий фрагмент `#section` для нативного `<a>` (без лишнего Next.js RSC-запроса).
+ * Для ссылок на другие маршруты или без якоря возвращает `null`.
+ */
+export function toSamePageHashHref(
+  href: string | undefined,
+  currentPath: string | undefined,
+): string | null {
+  if (!href) return null;
+  const trimmed = href.trim();
+  const hashIdx = trimmed.indexOf('#');
+  if (hashIdx === -1 || hashIdx === trimmed.length - 1) return null;
+  const fragment = trimmed.slice(hashIdx);
+  if (hashIdx === 0) return fragment;
+  const beforeHash = trimmed.slice(0, hashIdx);
+  if (beforeHash.includes('?')) return null;
+  const targetPath = normalizeMenuPath(beforeHash);
+  const activePath = normalizeMenuPath(currentPath);
+  if (!targetPath || !activePath || targetPath !== activePath) return null;
+  return fragment;
+}
+
+/**
  * Ограничивает длину вложенного подменю по правилу «полотном может быть только меню 1-го уровня».
  *
  * @remarks
@@ -54,17 +77,8 @@ export function sliceSubmenuItems(
   };
 }
 
-/** Рекурсивно считает общее число узлов в дереве `NavNode[]`. */
-export function countTreeNodes(nodes: readonly NavNode[]): number {
-  let total = 0;
-  for (const node of nodes) {
-    total += 1;
-    if (node.children && node.children.length > 0) {
-      total += countTreeNodes(node.children);
-    }
-  }
-  return total;
-}
+/** Рекурсивно считает общее число узлов в дереве `NavNode[]` (единый канон из `contracts`). */
+export const countTreeNodes = countNavNodes;
 
 /**
  * Фильтрует дерево `NavNode[]` по подстроке (без учёта регистра).

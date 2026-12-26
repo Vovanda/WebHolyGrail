@@ -88,7 +88,8 @@ export function readableAccentOn(accent: string, background: string): string {
   const bg = HEX.test(background) ? background : '#ffffff';
   if (contrastRatio(accent, bg) >= AA_NORMAL) return accent;
 
-  const target = luminance(bg) > 0.5 ? '#000000' : '#ffffff';
+  const target =
+    contrastRatio(bg, '#000000') >= contrastRatio(bg, '#ffffff') ? '#000000' : '#ffffff';
   let lo = 0;
   let hi = 1;
   let best = target;

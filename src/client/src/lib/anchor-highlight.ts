@@ -14,8 +14,10 @@ let clearTimer: ReturnType<typeof setTimeout> | null = null;
  */
 export function findJumpHighlightTarget(
   anchorId: string,
-  root: Pick<Document, 'getElementById'> = document,
+  root?: Pick<Document, 'getElementById'>,
 ): HTMLElement | null {
+  const doc = root ?? (typeof document !== 'undefined' ? document : undefined);
+  if (!doc) return null;
   const cleanId = anchorId.replace(/^#/, '').trim();
   if (!cleanId) return null;
 
@@ -26,7 +28,7 @@ export function findJumpHighlightTarget(
     decoded = cleanId;
   }
 
-  const el = root.getElementById(decoded) ?? root.getElementById(cleanId);
+  const el = doc.getElementById(decoded) ?? doc.getElementById(cleanId);
   if (!el) return null;
   if (HEADING_TAGS.has(el.tagName) || el.id.startsWith('faq-')) {
     return el;
@@ -41,9 +43,9 @@ export function findJumpHighlightTarget(
 export function triggerAnchorJumpHighlight(
   href: string,
   durationMs = 1550,
-  root: Pick<Document, 'getElementById'> = document,
+  root?: Pick<Document, 'getElementById'>,
 ): boolean {
-  if (typeof document === 'undefined' || !href.startsWith('#') || href.length < 2) {
+  if ((typeof document === 'undefined' && !root) || !href.startsWith('#') || href.length < 2) {
     return false;
   }
   const target = findJumpHighlightTarget(href, root);

@@ -121,6 +121,7 @@ export {
   MAX_NAV_DEPTH,
   buildParentTree,
   collectSitemapEntries,
+  countNavNodes,
   createHeadingIdResolver,
   extractLexicalHeadings,
   extractPageSectionHeadings,

@@ -1395,7 +1395,7 @@
      навигации, освобождаем под них верхнюю полосу на узких экранах, чтобы кнопки
      не наезжали на заголовок Hero. */
   @media (max-width: 1023px) {
-    [data-site-shell]:not(:has(header)):has(
+    [data-site-shell]:not(:has([data-slot='top'] header)):has(
         [data-part='context-nav-toggle'],
         [data-part='nav-drawer-toggle']
       )

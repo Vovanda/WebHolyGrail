@@ -225,7 +225,11 @@ export function MediaImage({
               'absolute inset-0 h-full w-full [[data-failed]_&]:opacity-0',
               fit === 'contain' ? 'object-contain object-center' : 'object-cover',
             )
-          : cn('max-w-full', fit === 'contain' && 'object-contain object-center', className),
+          : cn(
+              'max-w-full data-[failed]:opacity-0',
+              fit === 'contain' && 'object-contain object-center',
+              className,
+            ),
         zoom && 'cursor-zoom-in',
       )}
     />

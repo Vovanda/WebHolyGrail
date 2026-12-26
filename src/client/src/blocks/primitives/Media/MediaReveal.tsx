@@ -65,6 +65,7 @@ export function applyMediaOutcome(
   cap: number | null,
 ): void {
   if (outcome === 'error') {
+    img.dataset['failed'] = '';
     if (frameDataset) {
       delete frameDataset['slow'];
       frameDataset['failed'] = '';
@@ -74,10 +75,12 @@ export function applyMediaOutcome(
 
   if (outcome === 'init') {
     if (img.complete && img.naturalWidth > 0) {
+      delete img.dataset['failed'];
       if (frameDataset) frameDataset['ready'] = 'now';
       return;
     }
     if (img.complete && img.naturalWidth === 0 && img.currentSrc) {
+      img.dataset['failed'] = '';
       if (frameDataset) {
         delete frameDataset['slow'];
         frameDataset['failed'] = '';
@@ -89,6 +92,7 @@ export function applyMediaOutcome(
   }
 
   // outcome === 'load': первая ступень пришла — поднимаем sizes и гасим блур.
+  delete img.dataset['failed'];
   const place = img.dataset['place'];
   if (place && !(cap !== null && cap < FIRST_STEP)) {
     delete img.dataset['place'];

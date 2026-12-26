@@ -64,8 +64,6 @@ function buildVars(p: PaletteColors, fallbackBg: string): string {
     // Подложка иконок и бейджей — тот же акцент, разбавленный фоном. Без этого
     // она остаётся синей из дефолтных токенов и спорит с палитрой сайта.
     lines.push(`--color-accent-soft: color-mix(in srgb, ${p.primary} 22%, var(--color-bg));`);
-  }
-  if (p.primary) {
     // Текст на выделении считаем от акцента по той же причине, что и на кнопке.
     lines.push(`--color-selection-fg: ${readableTextOn(p.primary)};`);
   }

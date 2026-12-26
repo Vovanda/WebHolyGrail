@@ -40,7 +40,8 @@ export function Timeline({
   const heading = node.data?.heading?.trim() || 'Наш путь';
 
   const entries = sortTimeline(rawEntries, sort);
-  const visibleCount = rawVisibleCount <= 0 ? entries.length : rawVisibleCount;
+  const visibleCount =
+    !Number.isFinite(rawVisibleCount) || rawVisibleCount <= 0 ? entries.length : rawVisibleCount;
 
   const [expanded, setExpanded] = useState(false);
 

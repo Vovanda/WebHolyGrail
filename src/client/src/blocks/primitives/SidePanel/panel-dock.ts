@@ -372,7 +372,8 @@ export function usePanelDock(entry: DockPanelEntry): readonly DockPanelEntry[] {
       pinTab,
       activate: () => callbacksRef.current.activate(),
       deactivate: () => callbacksRef.current.deactivate(),
-      deactivateFromDock: () => callbacksRef.current.deactivateFromDock?.(),
+      deactivateFromDock: () =>
+        (callbacksRef.current.deactivateFromDock ?? callbacksRef.current.deactivate)(),
       onSuperseded: () => callbacksRef.current.onSuperseded?.(),
     });
   }, [id, side, title, width, open, pinTab]);

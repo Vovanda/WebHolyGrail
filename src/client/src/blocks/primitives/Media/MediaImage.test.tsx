@@ -303,12 +303,15 @@ describe('показ ступенями', () => {
     expect(tagOf(html, 'data-part="media-image-blur"')).toContain('background-position:50% 0%');
   });
 
-  it('при ошибке загрузки скрывает сломанный img, оставляя блур-заготовку и подпись', () => {
+  it('при ошибке загрузки скрывает сломанный img, оставляя блур-заготовку и подпись, а без рамки скрывает сам img', () => {
     const html = renderToStaticMarkup(
       <MediaImage media={{ ...photo, blurData: 'data:image/webp;base64,AAA' } as MediaDoc} />,
     );
     expect(tagOf(html, 'data-part="media-image"')).toContain('[[data-failed]_&amp;]:opacity-0');
     expect(html).toContain('Кадр не догрузился');
+
+    const bareHtml = renderToStaticMarkup(<MediaImage media={bare} />);
+    expect(tagOf(bareHtml, 'data-part="media-image"')).toContain('data-[failed]:opacity-0');
   });
 
   it('подсказка о состоянии сети скрыта от поисковиков и ассистивных технологий', () => {
@@ -369,6 +372,23 @@ describe('MediaReveal (applyMediaOutcome)', () => {
     expect(frameDataset['ready']).toBe('fade');
     expect('slow' in frameDataset).toBe(false);
     expect('failed' in frameDataset).toBe(false);
+    expect('failed' in img.dataset).toBe(false);
     expect(img.sizes).toBe('(max-width: 768px) 100vw, 768px');
+  });
+
+  it('без рамки (PageBackdrop без blurData) помечает data-failed на самом img и снимает при load', () => {
+    const img = {
+      complete: true,
+      naturalWidth: 0,
+      currentSrc: 'http://localhost:9000/local-media/media/backgrounds/glass-light.png',
+      sizes: '100vw',
+      dataset: {} as Record<string, string | undefined>,
+    };
+
+    applyMediaOutcome(img, null, 'error', 400, null);
+    expect(img.dataset['failed']).toBe('');
+
+    applyMediaOutcome(img, null, 'load', 400, null);
+    expect('failed' in img.dataset).toBe(false);
   });
 });

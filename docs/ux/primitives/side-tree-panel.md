@@ -29,7 +29,7 @@
 
 - При пустом `nodes` компонент ничего не рисует (`null`).
 - Разметка частей строится через `partPrefix`: `<nav data-part="${partPrefix}-tree">` и ссылки/заголовки `<data-part="${partPrefix}-node">`.
-- Активный пункт получает `aria-current="page"`, а его предки `<details open>` — через `findActiveTrail` из `contracts`.
+- Активный пункт получает `aria-current="page"` (или `aria-current="location"` для `#`-якорей), а ветки предков раскрываются через `findActiveTrail` из `contracts` и управляемые кнопки `aria-expanded`.
 - Ссылки вида `#...` рендерятся нативным `<a href="#...">`, внешние — с `target="_blank" rel="noopener noreferrer"`, остальные — через `next/link`.
 - На экранах уже `1024px` клик по ссылке внутри дерева закрывает панель; на ПК при `keepOpenOnDesktop` панель остаётся открытой.
 

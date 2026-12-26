@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { resolveNavSlot, type NavItem, type NavNode } from 'contracts';
 
-import { isMenuHrefActive, sliceSubmenuItems } from '@/lib/menu-limits';
+import { isMenuHrefActive, sliceSubmenuItems, toSamePageHashHref } from '@/lib/menu-limits';
 
 import { useSiteNavigation } from './NavigationProvider';
 
@@ -99,6 +99,14 @@ export function HeaderNav({
 
         if (!hasChildren) {
           if (!item.href) return null;
+          const samePageHash = !item.external ? toSamePageHashHref(item.href, currentPath) : null;
+          if (samePageHash) {
+            return (
+              <a key={item.id} href={samePageHash} className={topLinkClass}>
+                {item.label}
+              </a>
+            );
+          }
           return (
             <Link
               key={item.id}
@@ -210,26 +218,41 @@ export function HeaderNav({
               >
                 {visibleChildren.map((child) => {
                   const isChildActive = isMenuHrefActive(child.href, currentPath);
+                  const childSamePageHash = !child.external
+                    ? toSamePageHashHref(child.href, currentPath)
+                    : null;
+                  const childClass = [
+                    'relative flex min-h-10 items-center px-4 py-2 text-sm transition-colors whitespace-nowrap',
+                    'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+                    'focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent',
+                    isChildActive
+                      ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-accent"
+                      : 'text-ink',
+                  ].join(' ');
                   return (
                     <li key={child.id} role="none">
-                      <Link
-                        href={child.href!}
-                        role="menuitem"
-                        aria-current={isChildActive ? 'page' : undefined}
-                        target={child.external ? '_blank' : undefined}
-                        rel={child.external ? 'noopener noreferrer' : undefined}
-                        onClick={() => setOpenId(null)}
-                        className={[
-                          'relative flex min-h-10 items-center px-4 py-2 text-sm transition-colors whitespace-nowrap',
-                          'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
-                          'focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent',
-                          isChildActive
-                            ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-accent"
-                            : 'text-ink',
-                        ].join(' ')}
-                      >
-                        {child.label}
-                      </Link>
+                      {childSamePageHash ? (
+                        <a
+                          href={childSamePageHash}
+                          role="menuitem"
+                          onClick={() => setOpenId(null)}
+                          className={childClass}
+                        >
+                          {child.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={child.href!}
+                          role="menuitem"
+                          aria-current={isChildActive ? 'page' : undefined}
+                          target={child.external ? '_blank' : undefined}
+                          rel={child.external ? 'noopener noreferrer' : undefined}
+                          onClick={() => setOpenId(null)}
+                          className={childClass}
+                        >
+                          {child.label}
+                        </Link>
+                      )}
                     </li>
                   );
                 })}
@@ -250,6 +273,43 @@ export function HeaderNav({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Клиентская обёртка для второстепенных кнопок шапки (`GitHub`, `ThemeToggle`):
+ * скрывает их на узкой мобилке (`< 640px`), только пока на текущем маршруте
+ * действительно активен `NavDrawer` (учитывает `drawerMode: 'hide'` при SPA-переходах).
+ */
+export function HeaderDrawerAwareGroup({
+  initialHasDrawer,
+  fallbackItems,
+  hasContactsOrSocial,
+  children,
+}: {
+  readonly initialHasDrawer: boolean;
+  readonly fallbackItems: readonly NavItem[];
+  readonly hasContactsOrSocial: boolean;
+  readonly children: ReactNode;
+}) {
+  const { navigation } = useSiteNavigation();
+  const hasDrawer = navigation
+    ? (() => {
+        const drawerSlot = resolveNavSlot(navigation, 'drawer', fallbackItems);
+        return drawerSlot.visible && (drawerSlot.items.length > 0 || hasContactsOrSocial);
+      })()
+    : initialHasDrawer;
+
+  return (
+    <div
+      className={
+        hasDrawer
+          ? 'hidden sm:inline-flex items-center gap-1 md:gap-2'
+          : 'inline-flex items-center gap-1 md:gap-2'
+      }
+    >
+      {children}
     </div>
   );
 }

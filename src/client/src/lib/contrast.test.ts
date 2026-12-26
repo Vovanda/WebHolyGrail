@@ -80,4 +80,12 @@ describe('readableAccentOn', () => {
       }
     },
   );
+
+  it.each(['#9ca3af', '#a8a29e', '#c4b5fd', '#93c5fd'])(
+    'на средне-светлых фонах (0.179 < L <= 0.5) затемняет к чёрному до WCAG AA >= 4.5 (%s)',
+    (midBg) => {
+      const ink = readableAccentOn('#6b7280', midBg);
+      expect(contrastRatio(ink, midBg)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

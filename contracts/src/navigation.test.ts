@@ -393,4 +393,18 @@ describe('extractPageSectionHeadings', () => {
       { id: 'section:growth', label: 'growth', href: '#growth', sitemap: { include: false } },
     ]);
   });
+
+  it('пропускает wave-divider и блоки выключенных модулей при переданных toggles', () => {
+    const blocks = [
+      { blockType: 'wave-divider', heading: 'Волна' },
+      { blockType: 'shop-showcase', anchor: 'catalog', heading: 'Каталог' },
+      { blockType: 'articles-section', heading: 'Блог' },
+      { blockType: 'prose', heading: 'О проекте' },
+    ];
+    expect(
+      extractPageSectionHeadings(blocks, { 'module.shop': false, 'module.blog': true }).map(
+        (n) => n.href,
+      ),
+    ).toEqual(['#blog', '#o-proekte']);
+  });
 });

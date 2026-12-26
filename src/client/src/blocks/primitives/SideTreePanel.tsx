@@ -9,10 +9,11 @@ import { triggerAnchorJumpHighlight } from '@/lib/anchor-highlight';
 import {
   countTreeNodes,
   filterTreeNodes,
+  normalizeMenuPath,
   TREE_FILTER_MIN_NODES,
   TREE_FLAT_PAGE_SIZE,
 } from '@/lib/menu-limits';
-import { SMOOTH_JUMP_EVENT } from '@/lib/smooth-jump';
+import { SMOOTH_JUMP_EVENT } from './SmoothJump';
 
 import { SidePanel } from './SidePanel';
 import { notifyLinkNavigation } from './SidePanel/panel-dock';
@@ -54,19 +55,33 @@ function useActiveAnchor(
       return;
     }
 
+    const resolveMatchingAnchor = (rawHash: string): string | null => {
+      if (!rawHash || rawHash.length < 2) return null;
+      const rawId = rawHash.slice(1);
+      if (anchorIds.includes(rawId)) return `#${rawId}`;
+      try {
+        const decoded = decodeURIComponent(rawId);
+        if (anchorIds.includes(decoded)) return `#${decoded}`;
+      } catch {
+        // некорректный percent-encoding — игнорируем
+      }
+      return null;
+    };
+
     const syncHash = (highlight: boolean) => {
-      const hash = window.location.hash;
-      if (hash && anchorIds.includes(hash.slice(1))) {
-        selectAnchor(hash);
-        if (highlight) triggerAnchorJumpHighlight(hash);
+      const matched = resolveMatchingAnchor(window.location.hash);
+      if (matched) {
+        selectAnchor(matched);
+        if (highlight) triggerAnchorJumpHighlight(matched);
       }
     };
     syncHash(false);
     const onHashChange = () => syncHash(true);
     const onSmoothJump = (e: Event) => {
       const hash = (e as CustomEvent<{ hash?: string }>).detail?.hash;
-      if (hash && anchorIds.includes(hash.slice(1))) {
-        selectAnchor(hash);
+      const matched = hash ? resolveMatchingAnchor(hash) : null;
+      if (matched) {
+        selectAnchor(matched);
       }
     };
     window.addEventListener('hashchange', onHashChange);
@@ -160,6 +175,12 @@ export function SideTreePanel({
   const [ownOpen, setOwnOpen] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
   const [activeAnchor, selectActiveAnchor] = useActiveAnchor(nodes);
+
+  // При переходе на другой маршрут сбрасываем локальный фильтр, чтобы новая страница
+  // не открывалась с отфильтрованным деревом от предыдущего раздела.
+  useEffect(() => {
+    setFilterQuery('');
+  }, [activeHref]);
   const isControlled = open !== undefined;
   const currentOpen = isControlled ? open : ownOpen;
   const handleOpenChange = useCallback(
@@ -269,14 +290,6 @@ export function SideTreePanel({
   );
 }
 
-function normalizeTreePath(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  const clean = raw.split('?')[0]?.split('#')[0]?.trim() ?? '';
-  if (!clean) return undefined;
-  if (clean === '/' || clean === '/home') return '/';
-  return clean.replace(/\/+$/, '') || '/';
-}
-
 function TreeBranch({
   node,
   labelNode,
@@ -301,17 +314,17 @@ function TreeBranch({
   const isAnchorBranch =
     Boolean(node.href?.startsWith('#')) ||
     Boolean(node.children?.some((child) => child.href?.startsWith('#')));
-  const shouldOpen =
-    forceExpand || (defaultOpenRoots && (depth === 0 || isAnchorBranch)) || trail.has(node.id);
+  const shouldOpen = (defaultOpenRoots && (depth === 0 || isAnchorBranch)) || trail.has(node.id);
   const [expanded, setExpanded] = useState(shouldOpen);
 
   // При клиентском переходе по <Link> на другую страницу/статью раскрываем
-  // активную ветку (убираем залипание начального useState).
+  // активную ветку (убираем залипание начального useState). `forceExpand` намеренно
+  // не записываем в `expanded`, чтобы после очистки поиска ветки возвращались в исходное состояние.
   useEffect(() => {
-    if (forceExpand || trail.has(node.id) || (defaultOpenRoots && isAnchorBranch)) {
+    if (trail.has(node.id) || (defaultOpenRoots && isAnchorBranch)) {
       setExpanded(true);
     }
-  }, [activeHref, trail, node.id, defaultOpenRoots, isAnchorBranch, forceExpand]);
+  }, [activeHref, trail, node.id, defaultOpenRoots, isAnchorBranch]);
 
   const effectiveExpanded = forceExpand || expanded;
 
@@ -369,7 +382,7 @@ export function TreeNodes({
   readonly defaultOpenRoots?: boolean | undefined;
   readonly forceExpand?: boolean | undefined;
 }) {
-  const normalizedActive = normalizeTreePath(activeHref);
+  const normalizedActive = normalizeMenuPath(activeHref);
   const isFlatLeafList =
     depth > 0 && !forceExpand && nodes.every((n) => !n.children || n.children.length === 0);
   const activeIdx = useMemo(
@@ -377,7 +390,7 @@ export function TreeNodes({
       isFlatLeafList
         ? nodes.findIndex((n) => {
             if (n.href?.startsWith('#')) return activeAnchor === n.href;
-            const nh = normalizeTreePath(n.href);
+            const nh = normalizeMenuPath(n.href);
             return Boolean(nh && normalizedActive === nh);
           })
         : -1,
@@ -398,7 +411,7 @@ export function TreeNodes({
     >
       {renderedNodes.map((node, index) => {
         const isAnchor = Boolean(node.href?.startsWith('#'));
-        const normalizedHref = isAnchor ? undefined : normalizeTreePath(node.href);
+        const normalizedHref = isAnchor ? null : normalizeMenuPath(node.href);
         const isActiveRoute = Boolean(normalizedHref && normalizedActive === normalizedHref);
         const isActiveAnchor = Boolean(isAnchor && activeAnchor && node.href === activeAnchor);
         const isActive = isActiveRoute || isActiveAnchor;

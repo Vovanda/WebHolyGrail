@@ -57,4 +57,15 @@ describe('anchor-highlight', () => {
       vi.useRealTimers();
     }
   });
+
+  it('безопасна при вызове в SSR без document и без переданного root', () => {
+    const prevDoc = globalThis.document;
+    (globalThis as unknown as { document: unknown }).document = undefined;
+    try {
+      expect(findJumpHighlightTarget('#intro')).toBeNull();
+      expect(triggerAnchorJumpHighlight('#intro')).toBe(false);
+    } finally {
+      (globalThis as unknown as { document: unknown }).document = prevDoc;
+    }
+  });
 });

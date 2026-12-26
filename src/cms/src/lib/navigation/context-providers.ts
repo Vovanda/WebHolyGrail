@@ -26,14 +26,24 @@ const RESERVED_BLOG_SEGMENTS = new Set([
   'rss.xml',
 ]);
 
+/** Безопасно декодирует сегмент URL (кириллица / percent-encoding без исключения на битых `%`). */
+export function safeDecodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /** Извлекает slug статьи из `/blog/<slug>`, исключая служебные разделы блога. */
 export function articleSlugFromPath(pathname: string | null | undefined): string | null {
   const clean = cleanPathname(pathname);
   if (!clean || !clean.startsWith('/blog/')) return null;
   const rest = clean.slice('/blog/'.length);
   if (!rest || rest.includes('/')) return null;
-  if (RESERVED_BLOG_SEGMENTS.has(rest)) return null;
-  return rest;
+  const decoded = safeDecodeSegment(rest);
+  if (RESERVED_BLOG_SEGMENTS.has(decoded)) return null;
+  return decoded;
 }
 
 /** Извлекает slug серии (треда) из `/blog/thread/<slug>`. */
@@ -42,19 +52,59 @@ export function threadSlugFromPath(pathname: string | null | undefined): string 
   if (!clean || !clean.startsWith('/blog/thread/')) return null;
   const rest = clean.slice('/blog/thread/'.length);
   if (!rest || rest.includes('/')) return null;
-  return rest;
+  return safeDecodeSegment(rest);
 }
 
-/** Считает общее число узлов в дереве навигации (включая вложенные `children`). */
-export function countNavNodes(nodes: readonly NavNode[]): number {
-  let total = 0;
-  for (const node of nodes) {
-    total += 1;
-    if (node.children && node.children.length > 0) {
-      total += countNavNodes(node.children);
+/**
+ * Одним батч-запросом загружает опубликованные статьи для набора тредов (без N+1).
+ */
+export async function loadArticlesByThreadIds(
+  payload: Payload,
+  threadIds: readonly (string | number)[],
+  perThreadLimit = 50,
+): Promise<Map<string, NavNode[]>> {
+  const grouped = new Map<string, NavNode[]>();
+  if (threadIds.length === 0) return grouped;
+
+  try {
+    const found = await payload.find({
+      collection: 'articles',
+      where: {
+        and: [{ thread: { in: [...threadIds] } }, { status: { equals: 'published' } }],
+      },
+      sort: 'publishedAt',
+      limit: Math.min(500, threadIds.length * perThreadLimit),
+      depth: 0,
+      overrideAccess: true,
+    });
+    for (const raw of found.docs ?? []) {
+      const doc = raw as unknown as Record<string, unknown>;
+      const slug = typeof doc['slug'] === 'string' ? doc['slug'].trim() : '';
+      const title = typeof doc['title'] === 'string' ? doc['title'].trim() : slug;
+      if (!slug || !title) continue;
+      const threadRef = doc['thread'];
+      const threadId =
+        typeof threadRef === 'string' || typeof threadRef === 'number'
+          ? String(threadRef)
+          : threadRef && typeof threadRef === 'object' && 'id' in threadRef
+            ? String((threadRef as { id?: string | number }).id ?? '')
+            : '';
+      if (!threadId) continue;
+      const bucket = grouped.get(threadId) ?? [];
+      if (bucket.length < perThreadLimit) {
+        bucket.push({
+          id: `thread-article:${slug}`,
+          label: title,
+          href: `/blog/${slug}`,
+          sitemap: { include: false },
+        });
+        grouped.set(threadId, bucket);
+      }
     }
+    return grouped;
+  } catch {
+    return grouped;
   }
-  return total;
 }
 
 /** Загружает опубликованные статьи серии (треда) в хронологическом порядке. */
@@ -123,58 +173,71 @@ export async function loadPublishedArticleNodes(
   }
   const where: Where = clauses.length === 1 ? clauses[0]! : { and: clauses };
 
+  const batchSize =
+    options.excludeHiddenThreads || options.excludeThreadIds ? Math.max(limit * 2, 40) : limit;
+  const maxPages = 5;
+
   try {
-    const found = await payload.find({
-      collection: 'articles',
-      where,
-      sort: '-publishedAt',
-      limit: options.excludeHiddenThreads || options.excludeThreadIds ? limit * 2 : limit,
-      depth: options.excludeHiddenThreads || options.excludeThreadIds ? 1 : 0,
-      overrideAccess: true,
-    });
-
     const out: NavNode[] = [];
-    for (const raw of found.docs ?? []) {
-      const doc = raw as unknown as Record<string, unknown>;
-      const slug = typeof doc['slug'] === 'string' ? doc['slug'].trim() : '';
-      const title = typeof doc['title'] === 'string' ? doc['title'].trim() : slug;
-      if (!slug || !title) continue;
-      if (options.excludeSlug && slug === options.excludeSlug) continue;
+    const seenSlugs = new Set<string>();
 
-      const threadRef = doc['thread'];
-      if (threadRef && typeof threadRef === 'object') {
-        const threadObj = threadRef as {
-          id?: string | number;
-          status?: string;
-          hideFromBlogFeed?: boolean;
-        };
-        if (options.excludeHiddenThreads) {
-          if (threadObj.hideFromBlogFeed) continue;
+    for (let page = 1; page <= maxPages && out.length < limit; page++) {
+      const found = await payload.find({
+        collection: 'articles',
+        where,
+        sort: '-publishedAt',
+        limit: batchSize,
+        page,
+        depth: 1,
+        overrideAccess: true,
+      });
+
+      const docs = found.docs ?? [];
+      for (const raw of docs) {
+        const doc = raw as unknown as Record<string, unknown>;
+        const slug = typeof doc['slug'] === 'string' ? doc['slug'].trim() : '';
+        const title = typeof doc['title'] === 'string' ? doc['title'].trim() : slug;
+        if (!slug || !title || seenSlugs.has(slug)) continue;
+        if (options.excludeSlug && slug === options.excludeSlug) continue;
+
+        const threadRef = doc['thread'];
+        if (threadRef && typeof threadRef === 'object') {
+          const threadObj = threadRef as {
+            id?: string | number;
+            status?: string;
+            hideFromBlogFeed?: boolean;
+          };
+          // Статьи из чернового/неопубликованного треда не должны утекать в контекстную навигацию.
           if (threadObj.status !== undefined && threadObj.status !== 'published') continue;
-        }
-        if (
+          if (options.excludeHiddenThreads && threadObj.hideFromBlogFeed) continue;
+          if (
+            options.excludeThreadIds &&
+            threadObj.id !== undefined &&
+            options.excludeThreadIds.has(String(threadObj.id))
+          ) {
+            continue;
+          }
+        } else if (
           options.excludeThreadIds &&
-          threadObj.id !== undefined &&
-          options.excludeThreadIds.has(String(threadObj.id))
+          (typeof threadRef === 'string' || typeof threadRef === 'number') &&
+          options.excludeThreadIds.has(String(threadRef))
         ) {
           continue;
         }
-      } else if (
-        options.excludeThreadIds &&
-        (typeof threadRef === 'string' || typeof threadRef === 'number') &&
-        options.excludeThreadIds.has(String(threadRef))
-      ) {
-        continue;
+
+        seenSlugs.add(slug);
+        out.push({
+          id: `ctx-article:${slug}`,
+          label: title,
+          href: `/blog/${slug}`,
+          sitemap: { include: false },
+        });
+        if (out.length >= limit) break;
       }
 
-      out.push({
-        id: `ctx-article:${slug}`,
-        label: title,
-        href: `/blog/${slug}`,
-        sitemap: { include: false },
-      });
-      if (out.length >= limit) break;
+      if (!found.hasNextPage) break;
     }
+
     return out;
   } catch {
     return [];
@@ -287,7 +350,7 @@ export const pageHeadingsProvider: SiteNavigationProvider = {
       const page = found.docs[0] as unknown as
         | { blocks?: readonly Record<string, unknown>[] }
         | undefined;
-      return page ? extractPageSectionHeadings(page.blocks) : [];
+      return page ? extractPageSectionHeadings(page.blocks, ctx.toggles) : [];
     } catch {
       return [];
     }

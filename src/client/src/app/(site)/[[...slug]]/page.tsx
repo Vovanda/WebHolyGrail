@@ -157,15 +157,13 @@ export default async function CatchallPage({ params }: { params: Promise<Params>
           const anchorByIndex = new Map(
             resolvePageSectionAnchors(
               page.blocks as unknown as readonly Record<string, unknown>[],
+              activeSettings.toggles,
             ).map((entry) => [entry.index, entry.anchor]),
           );
           return page.blocks.map((block, index) => {
             const resolvedAnchor = anchorByIndex.get(index);
             const rawData = block as unknown as Record<string, unknown>;
-            const blockData =
-              resolvedAnchor && !rawData['anchor']
-                ? { ...rawData, anchor: resolvedAnchor }
-                : rawData;
+            const blockData = resolvedAnchor ? { ...rawData, anchor: resolvedAnchor } : rawData;
             return (
               <div key={block.id} data-block-index={index} data-block-id={block.id}>
                 {renderBlockNode(

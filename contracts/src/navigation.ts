@@ -8,7 +8,7 @@
  */
 
 import type { NavItem } from './globals';
-import { RESERVED_ROUTES } from './modules';
+import { isModuleEnabled, moduleOfBlock, RESERVED_ROUTES } from './modules';
 
 /** Максимальная глубина вложенности при сборке дерева из плоского списка. */
 export const MAX_NAV_DEPTH = 4;
@@ -251,6 +251,20 @@ export function legacyNavToNodes(items: readonly NavItem[]): NavNode[] {
     });
   });
   return out;
+}
+
+/**
+ * Рекурсивно считает общее число узлов в дереве `NavNode[]` (включая вложенные `children`).
+ */
+export function countNavNodes(nodes: readonly NavNode[]): number {
+  let total = 0;
+  for (const node of nodes) {
+    total += 1;
+    if (node.children && node.children.length > 0) {
+      total += countNavNodes(node.children);
+    }
+  }
+  return total;
 }
 
 /**
@@ -630,6 +644,7 @@ const AUTO_ANCHOR_EXCLUDED_TYPES = new Set([
   'separator',
   'spacer',
   'divider',
+  'wave-divider',
   'cta-banner',
 ]);
 
@@ -670,14 +685,24 @@ export interface ResolvedPageSectionAnchor {
  */
 export function resolvePageSectionAnchors(
   blocks: readonly Record<string, unknown>[] | null | undefined,
+  toggles?: Readonly<Record<string, boolean | undefined>>,
 ): ResolvedPageSectionAnchor[] {
   if (!Array.isArray(blocks) || blocks.length === 0) return [];
+
+  const isBlockSkipped = (block: Record<string, unknown>): boolean => {
+    const blockType = typeof block['blockType'] === 'string' ? block['blockType'] : '';
+    if (blockType === 'request-form') return true;
+    if (toggles && blockType && !isModuleEnabled(toggles, moduleOfBlock(blockType))) {
+      return true;
+    }
+    return false;
+  };
 
   // Сначала резервируем явные латинские якоря, чтобы авто-генерация не перебивала их.
   const reservedExplicit = new Set<string>();
   for (const block of blocks) {
     if (!block || typeof block !== 'object') continue;
-    if (block['blockType'] === 'request-form') continue;
+    if (isBlockSkipped(block)) continue;
     const explicit = explicitSectionAnchor(block);
     if (explicit) reservedExplicit.add(explicit);
   }
@@ -688,8 +713,8 @@ export function resolvePageSectionAnchors(
   for (let index = 0; index < blocks.length; index++) {
     const block = blocks[index];
     if (!block || typeof block !== 'object') continue;
+    if (isBlockSkipped(block)) continue;
     const blockType = typeof block['blockType'] === 'string' ? block['blockType'] : '';
-    if (blockType === 'request-form') continue;
 
     const explicit = explicitSectionAnchor(block);
     if (explicit) {
@@ -723,8 +748,9 @@ export function resolvePageSectionAnchors(
  */
 export function extractPageSectionHeadings(
   blocks: readonly Record<string, unknown>[] | null | undefined,
+  toggles?: Readonly<Record<string, boolean | undefined>>,
 ): NavNode[] {
-  return resolvePageSectionAnchors(blocks).map(({ anchor, label }) => ({
+  return resolvePageSectionAnchors(blocks, toggles).map(({ anchor, label }) => ({
     id: `section:${anchor}`,
     label,
     href: `#${anchor}`,

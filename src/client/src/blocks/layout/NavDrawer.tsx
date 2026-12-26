@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { type BlockNode, resolveNavSlot, siteNav, type SiteSettings } from 'contracts';
 
 import { BrandMark } from '@/blocks/primitives/BrandMark';
-import { isMenuHrefActive, sliceSubmenuItems } from '@/lib/menu-limits';
+import { isMenuHrefActive, sliceSubmenuItems, toSamePageHashHref } from '@/lib/menu-limits';
 
 import { useSiteNavigation } from './NavigationProvider';
 import { ThemeToggle } from './ThemeToggle';
@@ -47,6 +47,7 @@ export function NavDrawer({
   const email = settings.contacts?.email;
   const hours = settings.contacts?.hours;
   const social = settings.social ?? [];
+  const showThemeToggle = settings.theme?.userToggle ?? true;
 
   const [open, setOpen] = useState(false);
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
@@ -168,7 +169,7 @@ export function NavDrawer({
 
           {/* Смена темы и крестик закрытия в шапке drawer: всегда видны поверх полотна на любой ширине. */}
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <ThemeToggle />
+            {showThemeToggle && <ThemeToggle />}
             <button
               type="button"
               data-part="nav-drawer-close"
@@ -228,13 +229,11 @@ export function NavDrawer({
                                 : 'opacity-0 group-hover:opacity-100',
                             ].join(' ')}
                           />
-                          <Link
-                            href={item.href}
-                            aria-current={isSelfActive ? 'page' : undefined}
-                            target={item.external ? '_blank' : undefined}
-                            rel={item.external ? 'noopener noreferrer' : undefined}
-                            onClick={() => setOpen(false)}
-                            className={[
+                          {(() => {
+                            const samePageHash = !item.external
+                              ? toSamePageHashHref(item.href, currentPath)
+                              : null;
+                            const linkClass = [
                               'flex flex-1 min-w-0 items-center py-4 pl-6 font-display text-lg transition-colors',
                               hasChildren ? 'pr-2' : 'pr-6',
                               'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
@@ -243,10 +242,28 @@ export function NavDrawer({
                                 : hasActiveChild
                                   ? 'font-semibold text-ink'
                                   : 'text-ink',
-                            ].join(' ')}
-                          >
-                            <span className="truncate">{item.label}</span>
-                          </Link>
+                            ].join(' ');
+                            return samePageHash ? (
+                              <a
+                                href={samePageHash}
+                                onClick={() => setOpen(false)}
+                                className={linkClass}
+                              >
+                                <span className="truncate">{item.label}</span>
+                              </a>
+                            ) : (
+                              <Link
+                                href={item.href}
+                                aria-current={isSelfActive ? 'page' : undefined}
+                                target={item.external ? '_blank' : undefined}
+                                rel={item.external ? 'noopener noreferrer' : undefined}
+                                onClick={() => setOpen(false)}
+                                className={linkClass}
+                              >
+                                <span className="truncate">{item.label}</span>
+                              </Link>
+                            );
+                          })()}
                           {hasChildren && (
                             <button
                               type="button"
@@ -297,24 +314,38 @@ export function NavDrawer({
                           {visibleChildren.map((child) => {
                             if (!child.href) return null;
                             const isChildActive = isMenuHrefActive(child.href, currentPath);
+                            const childSamePageHash = !child.external
+                              ? toSamePageHashHref(child.href, currentPath)
+                              : null;
+                            const childLinkClass = [
+                              'relative block py-2 pl-10 pr-6 font-display text-sm transition-colors',
+                              'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+                              isChildActive
+                                ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1 before:w-1 before:bg-accent"
+                                : 'text-muted',
+                            ].join(' ');
                             return (
                               <li key={child.id}>
-                                <Link
-                                  href={child.href}
-                                  aria-current={isChildActive ? 'page' : undefined}
-                                  target={child.external ? '_blank' : undefined}
-                                  rel={child.external ? 'noopener noreferrer' : undefined}
-                                  onClick={() => setOpen(false)}
-                                  className={[
-                                    'relative block py-2 pl-10 pr-6 font-display text-sm transition-colors',
-                                    'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
-                                    isChildActive
-                                      ? "bg-accent-soft font-semibold text-accent-ink before:content-[''] before:absolute before:left-0 before:inset-y-1 before:w-1 before:bg-accent"
-                                      : 'text-muted',
-                                  ].join(' ')}
-                                >
-                                  {child.label}
-                                </Link>
+                                {childSamePageHash ? (
+                                  <a
+                                    href={childSamePageHash}
+                                    onClick={() => setOpen(false)}
+                                    className={childLinkClass}
+                                  >
+                                    {child.label}
+                                  </a>
+                                ) : (
+                                  <Link
+                                    href={child.href}
+                                    aria-current={isChildActive ? 'page' : undefined}
+                                    target={child.external ? '_blank' : undefined}
+                                    rel={child.external ? 'noopener noreferrer' : undefined}
+                                    onClick={() => setOpen(false)}
+                                    className={childLinkClass}
+                                  >
+                                    {child.label}
+                                  </Link>
+                                )}
                               </li>
                             );
                           })}

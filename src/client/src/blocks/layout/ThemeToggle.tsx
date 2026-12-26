@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 
-import { setTheme } from '@/lib/theme-bootstrap';
+import { setTheme, THEME_CHANGE_EVENT } from '@/lib/theme-bootstrap';
 
 /**
  * ThemeToggle — циклический переключатель light → dark → auto → light.
@@ -50,6 +50,25 @@ export function ThemeToggle({ className }: { readonly className?: string }) {
 
   useEffect(() => {
     setMode(readCurrentMode());
+    const syncFromEvent = (event: Event) => {
+      const nextModeVal = (event as CustomEvent<{ mode?: Mode }>).detail?.mode;
+      if (nextModeVal === 'light' || nextModeVal === 'dark' || nextModeVal === 'auto') {
+        setMode(nextModeVal);
+      } else {
+        setMode(readCurrentMode());
+      }
+    };
+    const syncFromStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === STORAGE_KEY) {
+        setMode(readCurrentMode());
+      }
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, syncFromEvent);
+    window.addEventListener('storage', syncFromStorage);
+    return () => {
+      window.removeEventListener(THEME_CHANGE_EVENT, syncFromEvent);
+      window.removeEventListener('storage', syncFromStorage);
+    };
   }, []);
 
   const next = nextMode(mode);
