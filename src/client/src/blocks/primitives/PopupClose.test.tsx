@@ -58,6 +58,8 @@ describe('Попапы и выдвижные панели — видимая к�
     const asideHtml = html.slice(asideStart);
     expect(asideHtml).toContain('data-part="nav-drawer-close"');
     expect(asideHtml).toContain('aria-label="Закрыть меню"');
+    expect(asideHtml).toContain('min-w-0 flex-1');
+    expect(asideHtml).toContain('truncate');
   });
 
   it('FeatureModalDialog: крестик закрытия стоит на z-30 с подложкой и 40px тач-целью вне скролла', () => {

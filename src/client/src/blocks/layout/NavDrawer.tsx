@@ -145,10 +145,10 @@ export function NavDrawer({
             href="/"
             onClick={() => setOpen(false)}
             aria-label={settings.siteName ?? 'На главную'}
-            className="flex items-center gap-3 shrink-0"
+            className="flex min-w-0 flex-1 items-center gap-3"
           >
             <BrandMark logo={settings.logo} siteName={settings.siteName ?? 'Сайт'} size={36} />
-            <span className="font-display font-semibold text-ink text-base">
+            <span className="truncate font-display font-semibold text-ink text-base">
               {settings.siteName ?? 'Сайт'}
             </span>
           </Link>
