@@ -240,7 +240,7 @@ function canReach(all: readonly World[], goal: (w: World) => boolean): Set<strin
 }
 
 describe('таблица переходов', () => {
-  it('из конечных состояний выхода нет', () => {
+  it('[SHOP-O4][SHOP-I7] из конечных состояний выхода нет', () => {
     for (const s of ORDER_FINAL) {
       for (const a of ORDER_ACTIONS)
         for (const actor of ACTORS) expect(canOrder(s, a, actor)).toBe(false);
@@ -253,7 +253,7 @@ describe('таблица переходов', () => {
     }
   });
 
-  it('система отменяет только новый заказ, покупатель - и принятый', () => {
+  it('[SHOP-O3] система отменяет только новый заказ, покупатель - и принятый', () => {
     expect(canOrder('new', 'cancel', 'system')).toBe(true);
     expect(canOrder('accepted', 'cancel', 'system')).toBe(false);
     // Принятый - пока нет оплат: это проверяет сценарий по счетам заказа.
@@ -261,7 +261,7 @@ describe('таблица переходов', () => {
     expect(canOrder('done', 'cancel', 'buyer')).toBe(false);
   });
 
-  it('И-7: покупатель со счётом только заявляет оплату или отказывается, и только по счёту на оплату', () => {
+  it('[SHOP-I2][SHOP-I6] И-7: покупатель со счётом только заявляет оплату или отказывается, и только по счёту на оплату', () => {
     for (const s of INVOICE_STATUSES) {
       for (const a of INVOICE_ACTIONS) {
         for (const k of KINDS) {
@@ -272,7 +272,7 @@ describe('таблица переходов', () => {
     }
   });
 
-  it('просрочка - вычисление: выставлен и срок прошёл', () => {
+  it('[SHOP-I7] просрочка - вычисление: выставлен и срок прошёл', () => {
     const now = new Date('2026-10-23T12:00:00Z');
     expect(isOverdue({ status: 'issued', dueAt: '2026-10-22T00:00:00Z' }, now)).toBe(true);
     expect(isOverdue({ status: 'issued', dueAt: '2026-10-24T00:00:00Z' }, now)).toBe(false);
@@ -282,7 +282,7 @@ describe('таблица переходов', () => {
 });
 
 describe('перебор достижимых состояний', () => {
-  it('модель конечна, все состояния заказа и счёта достижимы', () => {
+  it('[SHOP-O1..O4][SHOP-I1..I7] модель конечна, все состояния заказа и счёта достижимы', () => {
     expect(worlds.length).toBeLessThan(20_000);
     for (const s of ORDER_STATUSES) expect(worlds.some((w) => w.order === s)).toBe(true);
     for (const s of INVOICE_STATUSES) {
@@ -297,20 +297,20 @@ describe('перебор достижимых состояний', () => {
     }
   });
 
-  it('И-2: остаток не ниже нуля и возвращается ровно при отмене', () => {
+  it('[SHOP-O5] И-2: остаток не ниже нуля и возвращается ровно при отмене', () => {
     // Остаток за покупателем: корзина - с оформления, заявка - с принятия; отмена возвращает.
     const held = (w: World) => w.order !== 'cancelled' && (w.mode === 'cart' || w.order !== 'new');
     for (const w of worlds) expect(w.stock).toBe(held(w) ? STOCK - 1 : STOCK);
   });
 
-  it('И-6: у отменённого заказа деньги возвращены, живых счетов нет', () => {
+  it('[SHOP-O3] И-6: у отменённого заказа деньги возвращены, живых счетов нет', () => {
     for (const w of worlds.filter((x) => x.order === 'cancelled')) {
       expect(heldAmount(w.invoices)).toBe(0);
       for (const i of w.invoices) expect(INVOICE_FINAL).toContain(i.status);
     }
   });
 
-  it('живые возвраты не превышают сумму счёта', () => {
+  it('[SHOP-I8] живые возвраты не превышают сумму счёта', () => {
     for (const w of worlds) {
       for (const inv of w.invoices.filter((i) => i.kind === 'invoice')) {
         expect(refundable(inv.total, refundsOf(w.invoices, inv.id))).toBeGreaterThanOrEqual(0);
@@ -318,7 +318,7 @@ describe('перебор достижимых состояний', () => {
     }
   });
 
-  it('возврат ссылается только на оплаченный счёт', () => {
+  it('[SHOP-I8] возврат ссылается только на оплаченный счёт', () => {
     for (const w of worlds) {
       for (const r of w.invoices.filter((i) => i.kind === 'refund')) {
         expect(w.invoices.find((i) => i.id === r.of)?.status).toBe('paid');
@@ -326,7 +326,7 @@ describe('перебор достижимых состояний', () => {
     }
   });
 
-  it('отклонённая заявка об оплате оставляет тот же счёт к оплате', () => {
+  it('[SHOP-I4] отклонённая заявка об оплате оставляет тот же счёт к оплате', () => {
     // Покупатель нажал «я оплатил» раньше, чем дошли деньги: отказ не должен
     // хоронить счёт, иначе менеджер выписывает его заново.
     const payable = new Map<string, Set<string>>(
@@ -344,7 +344,7 @@ describe('перебор достижимых состояний', () => {
     }
   });
 
-  it('сделка срывается из любого незавершённого заказа: отмена достижима', () => {
+  it('[SHOP-O3] сделка срывается из любого незавершённого заказа: отмена достижима', () => {
     const cancellable = canReach(worlds, (w) => w.order === 'cancelled');
     const stuck = worlds.filter((w) => !ORDER_FINAL.includes(w.order) && !cancellable.has(key(w)));
     expect(stuck).toEqual([]);

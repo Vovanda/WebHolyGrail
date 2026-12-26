@@ -19,7 +19,7 @@ describe('smooth-jump', () => {
     { toggles: {}, expected: true, label: 'без ключа ui.smoothJump -> включено по умолчанию' },
     { toggles: { [SMOOTH_JUMP_KEY]: true }, expected: true, label: 'явно true -> включено' },
     { toggles: { [SMOOTH_JUMP_KEY]: false }, expected: false, label: 'явно false -> выключено' },
-  ])('isSmoothJumpEnabled: $label', ({ toggles, expected }) => {
+  ])('[JUMP-I3] isSmoothJumpEnabled: $label', ({ toggles, expected }) => {
     expect(isSmoothJumpEnabled(toggles)).toBe(expected);
   });
 
@@ -31,9 +31,12 @@ describe('smooth-jump', () => {
     { distance: 1601, h: 800, expected: true },
     { distance: -2400, h: 800, expected: true },
     { distance: 5000, h: 0, expected: false },
-  ])('shouldUseJumpBlur($distance, $h) -> $expected', ({ distance, h, expected }) => {
-    expect(shouldUseJumpBlur(distance, h)).toBe(expected);
-  });
+  ])(
+    '[JUMP-S2][JUMP-S3] shouldUseJumpBlur($distance, $h) -> $expected',
+    ({ distance, h, expected }) => {
+      expect(shouldUseJumpBlur(distance, h)).toBe(expected);
+    },
+  );
 
   it.each([
     {
@@ -58,11 +61,11 @@ describe('smooth-jump', () => {
       },
       expected: 684,
     },
-  ])('computeElementJumpTop ($name)', ({ input, expected }) => {
+  ])('[JUMP-I1] computeElementJumpTop ($name)', ({ input, expected }) => {
     expect(computeElementJumpTop(input)).toBe(expected);
   });
 
-  it('ограничивает координату прыжка в пределах [0, maxScroll] и держит граничные значения кривых', () => {
+  it('[JUMP-I1] ограничивает координату прыжка в пределах [0, maxScroll] и держит граничные значения кривых', () => {
     expect(clampJumpTarget(-50, 2000)).toBe(0);
     expect(clampJumpTarget(500, 2000)).toBe(500);
     expect(clampJumpTarget(9999, 2000)).toBe(2000);
@@ -77,7 +80,7 @@ describe('smooth-jump', () => {
     expect(easeInOutCubic(1)).toBe(1);
   });
 
-  it('два независимых инстанса createSmoothJumper работают с разными контейнерами без взаимного перебивания', async () => {
+  it('[JUMP-S0][JUMP-S1][JUMP-I2] два независимых инстанса createSmoothJumper работают с разными контейнерами без взаимного перебивания', async () => {
     const makeScroller = () => {
       const state = { scrollTop: 0, scrollHeight: 4000, clientHeight: 500 };
       const el = {
@@ -109,6 +112,11 @@ describe('smooth-jump', () => {
     expect(a.state.scrollTop).toBe(1200);
     expect(b.state.scrollTop).toBe(2800);
 
+    // [JUMP-S0] Повторный прыжок в ту же точку — мгновенный no-op без вызова scrollTo.
+    (a.el.scrollTo as ReturnType<typeof vi.fn>).mockClear();
+    expect(await jumperA.jumpTo(1200)).toBe(true);
+    expect(a.el.scrollTo).not.toHaveBeenCalled();
+
     jumperA.dispose();
     jumperB.dispose();
   });
@@ -137,17 +145,20 @@ describe('smooth-jump', () => {
       expected: null,
     },
     { raw: '#', href: 'http://localhost:3000/#', path: '/', expected: null },
-  ])('resolveSamePageHashFragment($raw на $path) -> $expected', ({ raw, href, path, expected }) => {
-    expect(
-      resolveSamePageHashFragment(raw, href, {
-        origin: 'http://localhost:3000',
-        pathname: path,
-        search: '',
-      }),
-    ).toBe(expected);
-  });
+  ])(
+    '[JUMP-I3] resolveSamePageHashFragment($raw на $path) -> $expected',
+    ({ raw, href, path, expected }) => {
+      expect(
+        resolveSamePageHashFragment(raw, href, {
+          origin: 'http://localhost:3000',
+          pathname: path,
+          search: '',
+        }),
+      ).toBe(expected);
+    },
+  );
 
-  it('отменяет активный прыжок при пользовательском wheel и снимает слушатели', async () => {
+  it('[JUMP-T1] отменяет активный прыжок при пользовательском wheel и снимает слушатели', async () => {
     const listeners = new Map<string, Set<() => void>>();
     const state = { scrollTop: 0, scrollHeight: 4000, clientHeight: 500 };
     const el = {
@@ -201,6 +212,81 @@ describe('smooth-jump', () => {
       scheduledFrames[0]?.(performance.now() + 50);
     } finally {
       (globalThis as unknown as { window: unknown }).window = prevWindow;
+    }
+  });
+
+  it('[JUMP-S3][JUMP-S4] дальний прыжок (> 2H) создаёт вуаль .whg-jump-blur, проходит 2 фазы и удаляет её из DOM', async () => {
+    const state = { scrollTop: 0, scrollHeight: 4000, clientHeight: 500 };
+    const el = {
+      get scrollTop() {
+        return state.scrollTop;
+      },
+      get scrollHeight() {
+        return state.scrollHeight;
+      },
+      get clientHeight() {
+        return state.clientHeight;
+      },
+      scrollTo: vi.fn(({ top }: { top: number }) => {
+        state.scrollTop = top;
+      }),
+      getBoundingClientRect: () => ({ top: 0, left: 0, width: 320, height: 500 }),
+    } as unknown as HTMLElement;
+
+    let veilAppended = false;
+    let veilRemoved = false;
+    const veilStyle: Record<string, unknown> = {
+      setProperty(k: string, v: string) {
+        this[k] = v;
+      },
+    };
+    const fakeVeil = {
+      className: '',
+      style: veilStyle,
+      setAttribute: vi.fn(),
+      remove: vi.fn(() => {
+        veilRemoved = true;
+      }),
+    };
+
+    const frames: Array<(now: number) => void> = [];
+    const prevWindow = globalThis.window;
+    const prevDoc = globalThis.document;
+    (globalThis as unknown as { window: unknown }).window = {
+      requestAnimationFrame: (cb: (now: number) => void) => {
+        frames.push(cb);
+        return frames.length;
+      },
+      cancelAnimationFrame: vi.fn(),
+      matchMedia: () => ({ matches: false }),
+    };
+    (globalThis as unknown as { document: unknown }).document = {
+      hidden: false,
+      createElement: () => fakeVeil,
+      body: {
+        append: () => {
+          veilAppended = true;
+        },
+      },
+    };
+
+    try {
+      const jumper = createSmoothJumper(el, { half: 200 });
+      const pending = jumper.jumpTo(2500);
+      expect(veilAppended).toBe(true);
+      expect(fakeVeil.className).toBe('whg-jump-blur');
+
+      // Завершаем фазу 1 (разгон) -> запускается фаза 2 (посадка).
+      frames.shift()?.(performance.now() + 250);
+      await Promise.resolve();
+      // Завершаем фазу 2 -> цель достигнута и вуаль удалена из DOM.
+      frames.shift()?.(performance.now() + 500);
+      expect(await pending).toBe(true);
+      expect(state.scrollTop).toBe(2500);
+      expect(veilRemoved).toBe(true);
+    } finally {
+      (globalThis as unknown as { window: unknown }).window = prevWindow;
+      (globalThis as unknown as { document: unknown }).document = prevDoc;
     }
   });
 });

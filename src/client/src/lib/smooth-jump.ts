@@ -6,6 +6,17 @@
  * `window.history` или подсветке заголовков — он работает с любым скроллером
  * (`window` или прокручиваемым `HTMLElement`), храня состояние изолированно
  * на инстанс (`createSmoothJumper`) или через `WeakMap` (`jumpTo` / `jumpToElement`).
+ *
+ * Фазы и инварианты конечного автомата (`[JUMP-*]`):
+ * - `[JUMP-S0]` нулевое смещение (`way === 0`) — мгновенный no-op (`true`), без rAF и вуали;
+ * - `[JUMP-S1]` мгновенный переход (`prefers-reduced-motion`, `document.hidden`, `half <= 0`);
+ * - `[JUMP-S2]` короткий путь (`|way| <= 2H`) — прямой `easeInOutCubic` за `2 * half`, без вуали;
+ * - `[JUMP-S3]` дальний путь (`|way| > 2H`), фаза 1 — разгон `easeInCubic` + выезд вуали `.whg-jump-blur`;
+ * - `[JUMP-S4]` дальний путь (`|way| > 2H`), фаза 2 — разрез и посадка `easeOutCubic` + снятие вуали из DOM;
+ * - `[JUMP-T1]` прерывание (`wheel`, `touchstart`, `cancel()`, перекрывающий вызов) — отмена rAF, снятие вуали и слушателей, резолв `false`;
+ * - `[JUMP-I1]` клампинг цели в `[0, maxScroll]` и расчёт `scroll-margin-top` / `fallbackOffset`;
+ * - `[JUMP-I2]` независимость нескольких инстансов `createSmoothJumper` на разных скроллерах;
+ * - `[JUMP-I3]` разбор same-page якоря (`resolveSamePageHashFragment`) и гейт `ui.smoothJump`.
  */
 
 export const SMOOTH_JUMP_DEFAULTS = {
@@ -63,12 +74,12 @@ export interface SmoothJumper {
   dispose(): void;
 }
 
-/** Ограничивает целевую координату прокрутки допустимым диапазоном `[0, maxScroll]`. */
+/** [JUMP-I1] Ограничивает целевую координату прокрутки допустимым диапазоном `[0, maxScroll]`. */
 export function clampJumpTarget(top: number, maxScroll: number): number {
   return Math.max(0, Math.min(top, Math.max(0, maxScroll)));
 }
 
-/** Нужно ли скрывать дальний разрез размытой полосой (путь больше двух экранов `2H`). */
+/** [JUMP-S2][JUMP-S3] Нужно ли скрывать дальний разрез размытой полосой (путь больше двух экранов `2H`). */
 export function shouldUseJumpBlur(distance: number, viewportHeight: number): boolean {
   return viewportHeight > 0 && Math.abs(distance) > 2 * viewportHeight;
 }
@@ -179,6 +190,7 @@ export function createSmoothJumper(
     }
   };
 
+  // [JUMP-T1] Прерывание: инкремент токена прогона, отмена rAF, снятие слушателей и вуали.
   const cancel = (): void => {
     activeRun += 1;
     clearFrame();
@@ -226,8 +238,10 @@ export function createSmoothJumper(
     clearFrame();
     detachUserInterrupt();
     removeLayer();
+    // [JUMP-S0] Нулевое смещение — мгновенный no-op без rAF и DOM-вуали.
     if (!way) return Promise.resolve(true);
 
+    // [JUMP-S1] Мгновенный переход при reduced-motion, скрытой вкладке или half <= 0.
     const reducedMotion =
       typeof window !== 'undefined' &&
       Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -264,7 +278,7 @@ export function createSmoothJumper(
         rafId = window.requestAnimationFrame(frame);
       });
 
-    // Короткий путь (`<= 2H`): плавный разгон и торможение напрямую, без вуали.
+    // [JUMP-S2] Короткий путь (`<= 2H`): плавный разгон и торможение напрямую, без вуали.
     if (!shouldUseJumpBlur(way, H)) {
       return runPhase(2 * half, (t) => writeScrollTop(from + way * easeInOutCubic(t))).then(
         (completed) => {
@@ -274,6 +288,7 @@ export function createSmoothJumper(
       );
     }
 
+    // [JUMP-S3] Дальний путь (`> 2H`), фаза 1: вуаль `.whg-jump-blur` и разгон `easeInCubic`.
     if (!layer) {
       layer = document.createElement('div');
       layer.className = layerClassName;
@@ -312,6 +327,7 @@ export function createSmoothJumper(
       applyThickness(eased);
     })
       .then((completed) => {
+        // [JUMP-S4] Дальний путь (`> 2H`), фаза 2: разрез, посадка `easeOutCubic` и очистка вуали.
         if (!completed || run !== activeRun) return false;
         return runPhase(half, (t) => {
           const remain = 1 - easeOutCubic(t);

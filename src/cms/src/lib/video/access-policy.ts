@@ -63,18 +63,16 @@ export interface AccessPolicy {
 /**
  * Базовая политика: открытое смотрят все, закрытое - никто.
  *
- * @remarks
- * Права, погашенные коды и купленный доступ сюда не входят: этим занимается
- * действующая политика в `entitlements`, а эта остаётся опорой для сайтов,
- * где закрытых записей нет вовсе.
- *
- * Вход зрителя условием не бывает: регистрации зрителей в шаблоне нет, а код
- * доступа затем и придуман, чтобы право получал предъявитель. Своё автор
- * смотрит всегда - иначе он публикует вслепую.
+ * Матрица решений (`[VIDEO-A*]`):
+ * - `[VIDEO-A1]` `access === 'public'` -> `allowed: true` для любого зрителя;
+ * - `[VIDEO-A2]` `access === 'private' && viewer.ownsVideo` -> `allowed: true` (автор);
+ * - `[VIDEO-A3]` `access === 'private' && !viewer.ownsVideo` -> `allowed: false, reason: 'not-entitled'`.
  */
 export const openOnlyPolicy: AccessPolicy = {
   async decide(video, viewer) {
+    // [VIDEO-A1]
     if (video.access === 'public') return { allowed: true };
+    // [VIDEO-A2] / [VIDEO-A3]
     return viewer.ownsVideo ? { allowed: true } : { allowed: false, reason: 'not-entitled' };
   },
 };

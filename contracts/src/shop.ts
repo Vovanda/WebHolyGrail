@@ -57,9 +57,21 @@ export interface Transition<S extends string> {
   readonly actors: readonly Actor[];
 }
 
+/**
+ * Таблица переходов заказа (сквозная разметка сценариев `[SHOP-O*]`).
+ *
+ * - `[SHOP-O1]` `new -> accepted` (`accept`, `manager`)
+ * - `[SHOP-O2]` `accepted -> done` (`complete`, `manager`; требует оплаты или `total <= 0`)
+ * - `[SHOP-O3]` `new|accepted -> cancelled` (`cancel`; `system` только из `new`, `heldAmount === 0`)
+ * - `[SHOP-O4]` конечные состояния `done`/`cancelled` не имеют исходящих переходов
+ * - `[SHOP-O5]` удержание остатка: `cart` с `new`, `request` с `accepted`, `cancelled` возвращает
+ */
 export const ORDER_TRANSITIONS: Readonly<Record<OrderAction, Transition<OrderStatus>>> = {
+  // [SHOP-O1]
   accept: { from: ['new'], to: 'accepted', actors: ['manager'] },
+  // [SHOP-O2]
   complete: { from: ['accepted'], to: 'done', actors: ['manager'] },
+  // [SHOP-O3]
   cancel: { from: ['new', 'accepted'], to: 'cancelled', actors: ['manager', 'buyer', 'system'] },
 };
 
@@ -83,7 +95,7 @@ export const ORDER_TRANSITIONS: Readonly<Record<OrderAction, Transition<OrderSta
 export type HowToBuy = 'cart' | 'request';
 export const HOW_TO_BUY: readonly HowToBuy[] = ['cart', 'request'];
 
-/** Держит ли строка заказа остаток позиции в этом состоянии заказа. */
+/** [SHOP-O5] Держит ли строка заказа остаток позиции в этом состоянии заказа. */
 export function holdsStock(mode: HowToBuy, status: OrderStatus): boolean {
   if (status === 'cancelled') return false;
   return mode === 'cart' || status !== 'new';
@@ -119,14 +131,30 @@ export function stockMoves<L extends { readonly mode: HowToBuy }>(
 export const CANCEL_FROM_NEW_ONLY: readonly Actor[] = ['system'];
 export const STALE_ORDER_HOURS = 72;
 
+/**
+ * Таблица переходов счёта (сквозная разметка сценариев `[SHOP-I*]`).
+ *
+ * - `[SHOP-I1]` `draft -> issued` (`issue`, `manager`)
+ * - `[SHOP-I2]` `issued -> reported` (`report`, `buyer`, только `kind: 'invoice'`)
+ * - `[SHOP-I3]` `issued|reported -> paid` (`confirm`, `manager|system`)
+ * - `[SHOP-I4]` `reported -> issued` (`reject`, `manager`, счёт остаётся оплачиваемым)
+ * - `[SHOP-I5]` `issued|reported -> voided` (`void`, `manager`)
+ * - `[SHOP-I6]` `issued -> voided` (`decline`, `buyer`, только `kind: 'invoice'`)
+ * - `[SHOP-I7]` конечные `paid`/`voided` без выходов; `overdue` вычисляется (`issued && dueAt < now`)
+ * - `[SHOP-I8]` возврат только к оплаченному счёту, сумма живых возвратов `<=` сумме счёта
+ */
 export const INVOICE_TRANSITIONS: Readonly<Record<InvoiceAction, Transition<InvoiceStatus>>> = {
+  // [SHOP-I1]
   issue: { from: ['draft'], to: 'issued', actors: ['manager'] },
+  // [SHOP-I2]
   report: { from: ['issued'], to: 'reported', actors: ['buyer'] },
-  // Деньги нашёл менеджер в выписке или прислал платёжный сервис.
+  // [SHOP-I3] Деньги нашёл менеджер в выписке или прислал платёжный сервис.
   confirm: { from: ['issued', 'reported'], to: 'paid', actors: ['manager', 'system'] },
+  // [SHOP-I4]
   reject: { from: ['reported'], to: 'issued', actors: ['manager'] },
+  // [SHOP-I5]
   void: { from: ['issued', 'reported'], to: 'voided', actors: ['manager'] },
-  // Покупатель отказался от выставленного счёта; заявленную оплату сверяет менеджер.
+  // [SHOP-I6] Покупатель отказался от выставленного счёта; заявленную оплату сверяет менеджер.
   decline: { from: ['issued'], to: 'voided', actors: ['buyer'] },
 };
 
@@ -138,7 +166,7 @@ export const INVOICE_FINAL: readonly InvoiceStatus[] = ['paid', 'voided'];
 /** Счета, которые отмена заказа аннулирует сама; черновики удаляются. */
 export const INVOICE_OPEN: readonly InvoiceStatus[] = ['issued', 'reported'];
 
-/** Можно ли участнику сделать действие с заказом в этом состоянии. */
+/** [SHOP-O1..O4] Можно ли участнику сделать действие с заказом в этом состоянии. */
 export function canOrder(status: OrderStatus, action: OrderAction, actor: Actor): boolean {
   const t = ORDER_TRANSITIONS[action];
   if (!t.from.includes(status) || !t.actors.includes(actor)) return false;
@@ -147,7 +175,7 @@ export function canOrder(status: OrderStatus, action: OrderAction, actor: Actor)
 }
 
 /**
- * Можно ли отметить заказ выполненным (отгружен / передан в доставку / выдан доступ).
+ * [SHOP-O2] Можно ли отметить заказ выполненным (отгружен / передан в доставку / выдан доступ).
  *
  * @remarks
  * Показывается и разрешается только после ручной отметки «Оплата получена» на
@@ -169,7 +197,7 @@ export function canCompleteOrder(
   );
 }
 
-/** Можно ли участнику сделать действие со счётом этого вида в этом состоянии. */
+/** [SHOP-I1..I7] Можно ли участнику сделать действие со счётом этого вида в этом состоянии. */
 export function canInvoice(
   status: InvoiceStatus,
   action: InvoiceAction,
@@ -183,7 +211,7 @@ export function canInvoice(
 }
 
 /**
- * Просрочен ли счёт.
+ * [SHOP-I7] Просрочен ли счёт.
  *
  * @remarks
  * Не состояние, а вычисление, как фильтр Overdue в Odoo и флаг у Shopify:
@@ -215,7 +243,7 @@ export function heldAmount(
 }
 
 /**
- * Сколько ещё можно вернуть по счёту: сумма счёта минус живые возвраты к нему.
+ * [SHOP-I8] Сколько ещё можно вернуть по счёту: сумма счёта минус живые возвраты к нему.
  *
  * @remarks
  * Возвратов может быть несколько - деньги возвращают частями. Аннулированный

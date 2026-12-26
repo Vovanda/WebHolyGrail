@@ -27,7 +27,7 @@ function measureSiteCenterBox(): SmoothJumpBox {
 }
 
 /**
- * Извлекает сырой фрагмент (без `#`), если ссылка ведёт на якорь на текущей странице:
+ * [JUMP-I3] Извлекает сырой фрагмент (без `#`), если ссылка ведёт на якорь на текущей странице:
  * как `#section`, так и `/#section` или `/docs#section` при совпадении текущего пути и query.
  */
 export function resolveSamePageHashFragment(
