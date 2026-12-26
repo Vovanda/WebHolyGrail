@@ -34,16 +34,17 @@ export function Timeline({
   readonly settings: SiteSettings;
 }) {
   const rawEntries: readonly TimelineEntry[] = node.data?.entries ?? [];
-  const visibleCount = node.data?.visibleCount ?? 3;
+  const rawVisibleCount = node.data?.visibleCount ?? 3;
   const sort: TimelineSort = node.data?.sort ?? 'year-desc';
   // Заголовок задаётся в админке; «Наш путь» — только запасной вариант.
   const heading = node.data?.heading?.trim() || 'Наш путь';
 
   const entries = sortTimeline(rawEntries, sort);
+  const visibleCount = rawVisibleCount <= 0 ? entries.length : rawVisibleCount;
 
   const [expanded, setExpanded] = useState(false);
 
-  const hidden = entries.length - visibleCount;
+  const hidden = Math.max(0, entries.length - visibleCount);
 
   return (
     <section className="block-space bg-bg">
