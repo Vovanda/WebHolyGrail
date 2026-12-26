@@ -81,6 +81,8 @@ mirror	deploy/infisical/docker-compose.yml
 mirror	deploy/infisical/README.md
 mirror	deploy/local/docker-compose.yml
 mirror	deploy/local/README.md
+mirror	deploy/observability/k6-smoke.js
+mirror	deploy/observability/vmalert-rules.yml
 mirror	deploy/prod/compose.bluegreen.yml
 mirror	deploy/prod/deploy.sh
 mirror	deploy/prod/README.md
@@ -153,6 +155,7 @@ overlay	docs/whg/46-admin-ui.md
 overlay	docs/whg/47-forms-records.md
 overlay	docs/whg/48-navigation.md
 overlay	docs/whg/55-faq.md
+overlay	docs/whg/58-observability.md
 mirror	pnpm-workspace.yaml
 mirror	scripts/bootstrap-site-on-vps.sh
 mirror	scripts/encrypt-db.mjs

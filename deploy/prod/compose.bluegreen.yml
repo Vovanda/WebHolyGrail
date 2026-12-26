@@ -53,6 +53,17 @@ services:
       # Дальше правится из админки и seed его не трогает.
       SITE_NAME: ${SITE_NAME:-}
       SITE_SLUG: ${SITE_SLUG}
+      WHG_LOG_LEVEL: ${WHG_LOG_LEVEL:-info}
+      WHG_LOG_LEVEL_CMS: ${WHG_LOG_LEVEL_CMS:-}
+      WHG_LOG_FORMAT: ${WHG_LOG_FORMAT:-json}
+      WHG_ALERT_TELEGRAM_BOT_TOKEN: ${WHG_ALERT_TELEGRAM_BOT_TOKEN:-}
+      WHG_ALERT_TELEGRAM_CHAT_ID: ${WHG_ALERT_TELEGRAM_CHAT_ID:-}
+      WHG_ALERT_WEBHOOK_URL: ${WHG_ALERT_WEBHOOK_URL:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
     # Секреты сайта, которых шаблон не знает (соцсети, внешние API), приезжают
     # в контейнер только отсюда: `environment` выше пропускает лишь перечисленное,
     # а переменная из --env-file живёт в подстановке ${...}, не в самом контейнере.
@@ -99,6 +110,19 @@ services:
       NODE_ENV: production
       # Прокидываем COLOR в runtime для /api/health → debug какой цвет сейчас работает.
       COLOR: ${COLOR:?required}
+      SITE_SLUG: ${SITE_SLUG}
+      WHG_LOG_LEVEL: ${WHG_LOG_LEVEL:-info}
+      WHG_LOG_LEVEL_CLIENT_SSR: ${WHG_LOG_LEVEL_CLIENT_SSR:-}
+      WHG_LOG_LEVEL_CLIENT_UX: ${WHG_LOG_LEVEL_CLIENT_UX:-}
+      WHG_LOG_FORMAT: ${WHG_LOG_FORMAT:-json}
+      WHG_ALERT_TELEGRAM_BOT_TOKEN: ${WHG_ALERT_TELEGRAM_BOT_TOKEN:-}
+      WHG_ALERT_TELEGRAM_CHAT_ID: ${WHG_ALERT_TELEGRAM_CHAT_ID:-}
+      WHG_ALERT_WEBHOOK_URL: ${WHG_ALERT_WEBHOOK_URL:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
     ports:
       - '127.0.0.1:${CLIENT_PORT:?required}:3000'
     networks:

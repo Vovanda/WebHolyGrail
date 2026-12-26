@@ -1,0 +1,47 @@
+# Правила алертинга Уровня 2 (флот сайтов Web Holy Grail) для vmalert поверх VictoriaLogs (ADR-009).
+# Подключение: указать файл в `-rule=/etc/vmalert/whg-rules.yml` с datasource `-datasource.url=http://victorialogs:9428`.
+
+groups:
+  - name: whg-observability
+    type: vlogs
+    interval: 30s
+    rules:
+      - alert: WhgLogStorm
+        expr: 'level:in(warn, error) | stats by (site, stream) count() as total | filter total:>=120'
+        for: 1m
+        labels:
+          severity: warn
+        annotations:
+          summary: 'Шторм логов на {{ $labels.site }} ({{ $labels.stream }}): {{ $value }} за окно'
+
+      - alert: WhgErrorSpike
+        expr: 'level:error stream:in(client-ssr, cms) | stats by (site, stream) count() as total | filter total:>=10'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Всплеск серверных ошибок на {{ $labels.site }} ({{ $labels.stream }}): {{ $value }}'
+
+      - alert: WhgHttp5xxSpike
+        expr: 'status:>=500 | stats by (site, route) count() as total | filter total:>=5'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Всплеск HTTP 5xx на {{ $labels.site }} {{ $labels.route }}: {{ $value }}'
+
+      - alert: WhgSlowTtfb
+        expr: 'durationMs:>=1500 | stats by (site, stream, route) count() as total | filter total:>=10'
+        for: 5m
+        labels:
+          severity: warn
+        annotations:
+          summary: 'Медленные ответы (>=1500ms) на {{ $labels.site }} {{ $labels.route }}: {{ $value }}'
+
+      - alert: WhgUxCrashSpike
+        expr: 'stream:client-ux level:error | stats by (site, route) count() as total | filter total:>=5'
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Всплеск падений клиентского UX на {{ $labels.site }} {{ $labels.route }}: {{ $value }}'
