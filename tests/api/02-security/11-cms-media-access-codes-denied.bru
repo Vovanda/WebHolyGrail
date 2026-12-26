@@ -1,0 +1,17 @@
+meta {
+  name: CMS Media Access Codes Denied To Guests
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{cmsUrl}}/api/media-access-codes
+  body: none
+  auth: none
+}
+
+tests {
+  test("access codes list is forbidden for anonymous user", function () {
+    expect([401, 403]).to.include(res.getStatus());
+  });
+}

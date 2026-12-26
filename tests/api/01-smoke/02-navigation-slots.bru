@@ -1,0 +1,29 @@
+meta {
+  name: Navigation Slots Proxy
+  type: http
+  seq: 2
+  tags: [
+    readonly
+  ]
+}
+
+get {
+  url: {{clientUrl}}/internal/navigation/slots?path=/
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("slots payload contains navigation structure", function () {
+    const body = res.getBody();
+    expect(body).to.be.an("object");
+    expect(body.header).to.be.an("object");
+    expect(body.header.items).to.be.an("array");
+    expect(body.footer).to.be.an("object");
+    expect(body.footer.items).to.be.an("array");
+  });
+}

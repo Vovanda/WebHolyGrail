@@ -1,0 +1,30 @@
+meta {
+  name: Video Redeem Valid QA Code
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{clientUrl}}/internal/video/redeem
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "{{accessCode}}"
+  }
+}
+
+tests {
+  test("valid QA access code returns 200 and grants entitlement", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.token).to.be.a("string").and.not.empty;
+    expect(body.accessId).to.not.be.undefined;
+  });
+}

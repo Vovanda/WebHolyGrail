@@ -28,12 +28,16 @@
     "seed:whg-landing": "infisical run --env=dev -- pnpm --filter cms run seed:whg-landing",
     "seed:qa": "pnpm --filter cms run seed:qa",
     "qa:prepare": "cross-env DATABASE_URI=file:./data/qa.db PAYLOAD_SECRET=PLACEHOLDER_QA_SECRET_EXAMPLE_32CH S3_BUCKET= DATABASE_ENCRYPTION_KEY= VIDEO_MASTER_KEY= pnpm --filter cms run migrate && cross-env DATABASE_URI=file:./data/qa.db PAYLOAD_SECRET=PLACEHOLDER_QA_SECRET_EXAMPLE_32CH S3_BUCKET= DATABASE_ENCRYPTION_KEY= VIDEO_MASTER_KEY= pnpm seed:qa",
+    "test:api": "node scripts/run-bruno.mjs --env local",
+    "test:api:ci": "node scripts/run-bruno.mjs --env ci",
+    "test:api:prod": "node scripts/run-bruno.mjs --env prod-readonly",
     "prepare": "husky"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.0.2",
     "@commitlint/config-conventional": "^21.0.2",
     "@types/node": "^22.10.0",
+    "@usebruno/cli": "4.4.0",
     "concurrently": "^10.0.3",
     "cross-env": "^7.0.3",
     "husky": "^9.1.7",

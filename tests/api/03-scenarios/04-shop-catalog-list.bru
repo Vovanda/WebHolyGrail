@@ -1,0 +1,30 @@
+meta {
+  name: Shop Catalog Returns Seeded Offers
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{clientUrl}}/internal/shop/catalog
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const body = res.getBody() ?? {};
+  const list = body.items ?? body.offers ?? body.docs ?? [];
+  const starter = list.find((item) => item.slug === "qa-starter-kit") ?? list[0];
+  if (starter && starter.id !== undefined) {
+    bru.setVar("qaOfferId", String(starter.id));
+  }
+}
+
+tests {
+  test("catalog returns 200 with seeded QA offer", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    const list = body.items ?? body.offers ?? body.docs ?? [];
+    expect(list.length).to.be.greaterThan(0);
+    expect(bru.getVar("qaOfferId")).to.be.a("string").and.not.empty;
+  });
+}

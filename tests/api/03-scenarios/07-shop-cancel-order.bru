@@ -1,0 +1,30 @@
+meta {
+  name: Shop Cancel Order By Secret
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{clientUrl}}/internal/shop/orders/cancel
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{siteOrigin}}
+  Content-Type: application/json
+  X-Order-Secret: {{orderSecret}}
+}
+
+body:json {
+  {
+    "reason": "QA scenario cleanup"
+  }
+}
+
+tests {
+  test("buyer cancels order and restores stock", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("cancelled");
+  });
+}

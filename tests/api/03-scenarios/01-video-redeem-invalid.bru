@@ -1,0 +1,27 @@
+meta {
+  name: Video Redeem Invalid Code Rejected
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{clientUrl}}/internal/video/redeem
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "ZZZZ99"
+  }
+}
+
+tests {
+  test("invalid access code is rejected with 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

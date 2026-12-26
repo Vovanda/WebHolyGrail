@@ -1,0 +1,39 @@
+meta {
+  name: Telemetry Accepts Valid Web Vital Batch
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{clientUrl}}/internal/telemetry
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{siteOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "events": [
+      {
+        "level": "info",
+        "event": "cwv_lcp",
+        "module": "client-ux",
+        "component": "TelemetryAgent",
+        "message": "LCP measured",
+        "route": "/qa-media",
+        "durationMs": 420
+      }
+    ]
+  }
+}
+
+tests {
+  test("valid telemetry batch is accepted with 202", function () {
+    expect(res.getStatus()).to.equal(202);
+    expect(res.getBody().accepted).to.equal(1);
+  });
+}

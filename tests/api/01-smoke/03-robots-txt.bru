@@ -1,0 +1,21 @@
+meta {
+  name: Robots.txt
+  type: http
+  seq: 3
+  tags: [
+    readonly
+  ]
+}
+
+get {
+  url: {{clientUrl}}/robots.txt
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200 and contains User-Agent", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(String(res.getBody()).toLowerCase()).to.include("user-agent");
+  });
+}

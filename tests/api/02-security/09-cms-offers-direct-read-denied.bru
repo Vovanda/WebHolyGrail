@@ -1,0 +1,17 @@
+meta {
+  name: CMS Offers Collection Denied To Guests
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{cmsUrl}}/api/offers
+  body: none
+  auth: none
+}
+
+tests {
+  test("direct /api/offers read is forbidden for anonymous user", function () {
+    expect([401, 403]).to.include(res.getStatus());
+  });
+}

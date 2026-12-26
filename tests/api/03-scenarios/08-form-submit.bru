@@ -1,0 +1,36 @@
+meta {
+  name: Form Submission Created
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{cmsUrl}}/api/form-submissions
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "formType": "qa-contact",
+    "data": {
+      "name": "QA Visitor (test-do-not-use)",
+      "contact": "qa-visitor@example.com",
+      "message": "Bruno form submission scenario"
+    },
+    "source": "/qa-forms"
+  }
+}
+
+tests {
+  test("anonymous visitor can submit a form and status defaults to new", function () {
+    expect(res.getStatus()).to.equal(201);
+    const doc = res.getBody().doc;
+    expect(doc.formType).to.equal("qa-contact");
+    expect(doc.status).to.equal("new");
+  });
+}

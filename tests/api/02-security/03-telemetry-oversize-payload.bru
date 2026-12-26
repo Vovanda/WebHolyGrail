@@ -1,0 +1,30 @@
+meta {
+  name: Telemetry Rejects Oversize Payload (>32KB)
+  type: http
+  seq: 3
+  tags: [
+    readonly
+  ]
+}
+
+post {
+  url: {{clientUrl}}/internal/telemetry
+  body: text
+  auth: none
+}
+
+headers {
+  Origin: {{siteOrigin}}
+  Content-Type: application/json
+}
+
+script:pre-request {
+  const big = "x".repeat(35000);
+  req.setBody(JSON.stringify({ events: [{ type: "error", message: big }] }));
+}
+
+tests {
+  test("oversize telemetry body is rejected with 413", function () {
+    expect(res.getStatus()).to.equal(413);
+  });
+}

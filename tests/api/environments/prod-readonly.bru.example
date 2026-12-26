@@ -1,0 +1,4 @@
+vars {
+  clientUrl: https://example.com
+  siteOrigin: https://example.com
+}

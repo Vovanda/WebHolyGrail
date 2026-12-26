@@ -1,0 +1,32 @@
+meta {
+  name: Shop Order Rejects Foreign Origin
+  type: http
+  seq: 5
+  tags: [
+    readonly
+  ]
+}
+
+post {
+  url: {{clientUrl}}/internal/shop/orders
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: https://evil.example
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "cart": [],
+    "buyer": {}
+  }
+}
+
+tests {
+  test("shop order POST with foreign Origin returns 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

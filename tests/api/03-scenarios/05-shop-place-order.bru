@@ -1,0 +1,50 @@
+meta {
+  name: Shop Place Order
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{clientUrl}}/internal/shop/orders
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{siteOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "cart": [
+      {
+        "offer": {{qaOfferId}},
+        "quantity": 1
+      }
+    ],
+    "buyer": {
+      "name": "QA Buyer (test-do-not-use)",
+      "email": "qa-buyer@example.com",
+      "comment": "Bruno scenario test",
+      "consent": true
+    }
+  }
+}
+
+script:post-response {
+  const body = res.getBody() ?? {};
+  if (body.secret) {
+    bru.setVar("orderSecret", String(body.secret));
+  }
+}
+
+tests {
+  test("order is placed and secret token is returned", function () {
+    expect([200, 201]).to.include(res.getStatus());
+    const body = res.getBody();
+    expect(body.secret).to.be.a("string").and.not.empty;
+    expect(body.order).to.be.an("object");
+    expect(body.order.status).to.equal("new");
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Sitemap.xml
+  type: http
+  seq: 4
+  tags: [
+    readonly
+  ]
+}
+
+get {
+  url: {{clientUrl}}/sitemap.xml
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200 and contains urlset", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(String(res.getBody())).to.include("<urlset");
+  });
+}

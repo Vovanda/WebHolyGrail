@@ -1,0 +1,24 @@
+meta {
+  name: Shop View Order By Secret
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{clientUrl}}/internal/shop/orders/view
+  body: none
+  auth: none
+}
+
+headers {
+  X-Order-Secret: {{orderSecret}}
+}
+
+tests {
+  test("buyer views newly created order by X-Order-Secret", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.status).to.equal("new");
+    expect(body.lines).to.be.an("array").with.lengthOf(1);
+  });
+}

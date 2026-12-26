@@ -1,0 +1,27 @@
+meta {
+  name: HLS Locate Private QA Video
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{cmsUrl}}/api/media?where[caption][equals]=QA%20%D0%97%D0%B0%D0%BA%D1%80%D1%8B%D1%82%D1%8B%D0%B9%20%D0%B2%D0%B8%D0%B4%D0%B5%D0%BE%D1%83%D1%80%D0%BE%D0%BA&limit=1
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const docs = res.getBody()?.docs ?? [];
+  if (docs.length > 0) {
+    bru.setVar("privateVideoId", String(docs[0].id));
+  }
+}
+
+tests {
+  test("private QA video exists and secret is stripped from public API", function () {
+    expect(res.getStatus()).to.equal(200);
+    const docs = res.getBody().docs;
+    expect(docs).to.be.an("array").with.lengthOf(1);
+    expect(docs[0].hls?.secret).to.be.undefined;
+  });
+}

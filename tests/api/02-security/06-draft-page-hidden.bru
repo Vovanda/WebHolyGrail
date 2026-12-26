@@ -1,0 +1,17 @@
+meta {
+  name: Draft Page Hidden From Guests
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{clientUrl}}/qa-draft
+  body: none
+  auth: none
+}
+
+tests {
+  test("draft page returns 404 for anonymous visitor", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

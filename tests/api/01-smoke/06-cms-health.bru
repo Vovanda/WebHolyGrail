@@ -1,0 +1,21 @@
+meta {
+  name: CMS Direct Health Check (local/ci)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{cmsUrl}}/api/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200 with sqlite ok and s3 ok or disabled", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.ok).to.equal(true);
+    expect(body.components.sqlite.status).to.equal("ok");
+    expect(["ok", "disabled"]).to.include(body.components.s3.status);
+  });
+}

@@ -1,0 +1,17 @@
+meta {
+  name: CMS Shop Admin Endpoint Requires Editor Auth
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{cmsUrl}}/api/shop/admin/orders/1
+  body: none
+  auth: none
+}
+
+tests {
+  test("unauthenticated access to shop admin returns 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

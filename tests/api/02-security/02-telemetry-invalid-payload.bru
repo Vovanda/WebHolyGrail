@@ -1,0 +1,29 @@
+meta {
+  name: Telemetry Rejects Invalid Payload
+  type: http
+  seq: 2
+  tags: [
+    readonly
+  ]
+}
+
+post {
+  url: {{clientUrl}}/internal/telemetry
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{siteOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("malformed telemetry batch returns 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

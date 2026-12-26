@@ -1,0 +1,33 @@
+meta {
+  name: Client Health Check
+  type: http
+  seq: 1
+  tags: [
+    readonly
+  ]
+}
+
+get {
+  url: {{clientUrl}}/api/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("health payload is ok with cms and sqlite components", function () {
+    const body = res.getBody();
+    expect(body.ok).to.equal(true);
+    expect(body.status).to.equal("ok");
+    expect(body.components).to.be.an("object");
+    expect(body.components.cms.status).to.equal("ok");
+    expect(body.components.sqlite.status).to.equal("ok");
+  });
+
+  test("response includes x-request-id header", function () {
+    expect(res.getHeader("x-request-id")).to.be.a("string").and.not.empty;
+  });
+}

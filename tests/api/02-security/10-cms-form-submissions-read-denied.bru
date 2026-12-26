@@ -1,0 +1,17 @@
+meta {
+  name: CMS Form Submissions Denied To Guests
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{cmsUrl}}/api/form-submissions
+  body: none
+  auth: none
+}
+
+tests {
+  test("personal data in /api/form-submissions is forbidden for anonymous user", function () {
+    expect([401, 403]).to.include(res.getStatus());
+  });
+}

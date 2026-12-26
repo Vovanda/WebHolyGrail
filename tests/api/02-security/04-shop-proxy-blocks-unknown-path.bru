@@ -1,0 +1,20 @@
+meta {
+  name: Shop Proxy Blocks Arbitrary CMS Paths
+  type: http
+  seq: 4
+  tags: [
+    readonly
+  ]
+}
+
+get {
+  url: {{clientUrl}}/internal/shop/users
+  body: none
+  auth: none
+}
+
+tests {
+  test("unknown shop proxy path returns 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

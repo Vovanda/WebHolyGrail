@@ -1,0 +1,19 @@
+meta {
+  name: HLS Key Denied Without Entitlement
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{clientUrl}}/internal/video/key/{{privateVideoId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("private HLS key returns 403 without entitlement (not foreign-origin)", function () {
+    expect(res.getStatus()).to.equal(403);
+    const body = res.getBody();
+    expect(body.error).to.be.a("string").and.not.equal("foreign-origin");
+  });
+}

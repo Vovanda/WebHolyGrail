@@ -1,0 +1,17 @@
+meta {
+  name: Draft Article Hidden From Guests
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{clientUrl}}/blog/qa-draft-post
+  body: none
+  auth: none
+}
+
+tests {
+  test("draft article returns 404 for anonymous visitor", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

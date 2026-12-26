@@ -1,0 +1,20 @@
+meta {
+  name: Unknown Route Returns 404
+  type: http
+  seq: 5
+  tags: [
+    readonly
+  ]
+}
+
+get {
+  url: {{clientUrl}}/non-existent-whg-smoke-route-404
+  body: none
+  auth: none
+}
+
+tests {
+  test("unknown route returns 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

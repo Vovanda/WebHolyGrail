@@ -1,0 +1,19 @@
+meta {
+  name: Video HLS Key Granted After Redeem
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{clientUrl}}/internal/video/key/{{privateVideoId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("granted viewer receives 200 with binary 16-byte key", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(String(res.getHeader("content-type"))).to.include("application/octet-stream");
+    expect(res.getSize().body).to.equal(16);
+  });
+}

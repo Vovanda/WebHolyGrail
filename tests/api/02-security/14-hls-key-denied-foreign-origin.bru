@@ -1,0 +1,22 @@
+meta {
+  name: HLS Key Denied For Foreign Origin
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{cmsUrl}}/api/video/{{privateVideoId}}/key
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: https://evil.example
+}
+
+tests {
+  test("foreign Origin on HLS key returns 403 foreign-origin", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().error).to.equal("foreign-origin");
+  });
+}
