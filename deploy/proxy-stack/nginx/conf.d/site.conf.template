@@ -140,7 +140,7 @@ server {
     location /_next/ {
         include /etc/nginx/snippets/proxy-upstream.conf;
         set $next_upstream http://<SITE_SLUG>_client;
-        if ($http_referer ~* "/admin") {
+        if ($http_referer ~* "^https?://[^/]+/admin(/|\?|$)") {
             set $next_upstream http://<SITE_SLUG>_cms;
         }
         proxy_pass $next_upstream;

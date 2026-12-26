@@ -45,6 +45,7 @@ export function AuthorBadge({ author, className, variant = 'compact' }: AuthorBa
           alt=""
           className="w-5 h-5 rounded-full object-cover"
           loading="lazy"
+          zoom={false}
         />
       )}
       <span>{author.name}</span>
