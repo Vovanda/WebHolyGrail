@@ -797,6 +797,8 @@ overlay	src/cms/migrations/20261226_073232_thread_author_and_block_filters.json
 overlay	src/cms/migrations/20261226_073232_thread_author_and_block_filters.ts
 overlay	src/cms/migrations/20261226_150852_blog_inline_toc.json
 overlay	src/cms/migrations/20261226_150852_blog_inline_toc.ts
+overlay	src/cms/migrations/20261226_161740_block_anchor.json
+overlay	src/cms/migrations/20261226_161740_block_anchor.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts
@@ -1086,6 +1088,7 @@ mirror	src/cms/src/lib/modules/enabled.ts
 mirror	src/cms/src/lib/modules/endpoint.ts
 mirror	src/cms/src/lib/navigation/adopt.test.ts
 mirror	src/cms/src/lib/navigation/adopt.ts
+mirror	src/cms/src/lib/navigation/context-panel.ts
 mirror	src/cms/src/lib/navigation/context-providers.test.ts
 mirror	src/cms/src/lib/navigation/context-providers.ts
 mirror	src/cms/src/lib/navigation/providers.test.ts

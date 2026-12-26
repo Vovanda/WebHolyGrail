@@ -239,6 +239,7 @@ function buildLandingPageData(media: MediaMap) {
       {
         blockType: 'stack-transparency' as const,
         blockName: 'stack',
+        anchor: 'stack',
         heading: 'Что под капотом',
         subtitle: 'Решения зафиксированы — фокусируйтесь на продукте.',
         items: [
@@ -285,6 +286,7 @@ function buildLandingPageData(media: MediaMap) {
       {
         blockType: 'feature-grid' as const,
         blockName: 'features',
+        anchor: 'features',
         heading: 'Что вам не придётся решать',
         items: [
           {
@@ -393,6 +395,7 @@ function buildLandingPageData(media: MediaMap) {
       {
         blockType: 'project-types-grid' as const,
         blockName: 'growth',
+        anchor: 'growth',
         heading: 'Одна архитектура. Несколько сценариев роста.',
         headingAccent: 'Несколько сценариев роста.',
         subtitle:
