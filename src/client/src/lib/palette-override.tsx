@@ -1,6 +1,6 @@
 import type { ThemeConfig } from 'contracts';
 
-import { readableAccentOn, readableTextOn } from './contrast';
+import { readableAccentOnSoft, readableTextOn } from './contrast';
 import { findPreset, type PaletteColors } from './palette-presets';
 
 /**
@@ -54,7 +54,9 @@ function buildVars(p: PaletteColors, fallbackBg: string): string {
   const lines: string[] = [];
   if (p.primary) {
     lines.push(`--color-accent: ${p.primary};`);
-    lines.push(`--color-accent-ink: ${readableAccentOn(p.primary, p.background || fallbackBg)};`);
+    lines.push(
+      `--color-accent-ink: ${readableAccentOnSoft(p.primary, p.background || fallbackBg)};`,
+    );
     lines.push(`--color-selection-bg: ${p.primary};`);
     // Текст на кнопках считаем от самого акцента: на золотой палитре белая
     // надпись не читается, на синей — не читается тёмная (#64).

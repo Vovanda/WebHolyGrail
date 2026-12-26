@@ -39,6 +39,8 @@ export interface SideDockState {
   readonly origin: PanelOpenOrigin | null;
   /** Активный shareable hash этой стороны (например `#d=dog:mars`), если есть. */
   readonly hash: string | null;
+  /** Участвует ли открытая панель в `window.history` (false -> `popstate` её не закрывает). */
+  readonly manageHistory?: boolean | undefined;
 }
 
 export interface DockMachineState {
@@ -247,6 +249,7 @@ function handleOpen(
     lastActiveId: id,
     origin,
     hash: nextHash,
+    manageHistory,
   };
 
   let nextLeft = side === 'left' ? openedSide : otherSide;
@@ -382,22 +385,35 @@ function handlePopstate(
   let nextRight = state.right;
 
   if (hash === null) {
-    if (state.left.status === 'open' && state.left.activeId) {
+    if (state.left.status === 'open' && state.left.manageHistory !== false && state.left.activeId) {
       notifyClose.push(state.left.activeId);
       nextLeft = createClosedSideState(state.left.lastActiveId);
     }
-    if (state.right.status === 'open' && state.right.activeId) {
+    if (
+      state.right.status === 'open' &&
+      state.right.manageHistory !== false &&
+      state.right.activeId
+    ) {
       notifyClose.push(state.right.activeId);
       nextRight = createClosedSideState(state.right.lastActiveId);
     }
+    const nextLastSide: PanelSide | null =
+      nextLeft.status === 'open' && nextRight.status === 'open'
+        ? state.lastSide
+        : nextLeft.status === 'open'
+          ? 'left'
+          : nextRight.status === 'open'
+            ? 'right'
+            : null;
+    const { layout } = computeLayoutAndYield(nextLeft, nextRight, nextLastSide, env);
     const effects: DockEffect[] =
       notifyClose.length > 0 ? [{ type: 'notify-close', ids: notifyClose }] : [];
     return {
       state: {
         left: nextLeft,
         right: nextRight,
-        layout: env.desktop ? 'squeeze' : 'overlay',
-        lastSide: null,
+        layout,
+        lastSide: nextLastSide,
         historyDepth: 0,
         historyOwned: false,
         activeHash: null,
@@ -406,12 +422,20 @@ function handlePopstate(
     };
   }
 
-  // Вернулись на запись с конкретным hash: закрываем несовпадающие стороны.
-  if (state.left.status === 'open' && state.left.hash !== hash) {
+  // Вернулись на запись с конкретным hash: закрываем несовпадающие стороны (кроме независимых от истории).
+  if (
+    state.left.status === 'open' &&
+    state.left.manageHistory !== false &&
+    state.left.hash !== hash
+  ) {
     if (state.left.activeId) notifyClose.push(state.left.activeId);
     nextLeft = createClosedSideState(state.left.lastActiveId);
   }
-  if (state.right.status === 'open' && state.right.hash !== hash) {
+  if (
+    state.right.status === 'open' &&
+    state.right.manageHistory !== false &&
+    state.right.hash !== hash
+  ) {
     if (state.right.activeId) notifyClose.push(state.right.activeId);
     nextRight = createClosedSideState(state.right.lastActiveId);
   }

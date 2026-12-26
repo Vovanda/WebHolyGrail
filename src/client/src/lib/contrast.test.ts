@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrastRatio, DARK_FG, LIGHT_FG, readableAccentOn, readableTextOn } from './contrast';
+import {
+  contrastRatio,
+  DARK_FG,
+  LIGHT_FG,
+  readableAccentOn,
+  readableAccentOnSoft,
+  readableTextOn,
+} from './contrast';
 import { PALETTE_PRESETS } from './palette-presets';
 
 describe('contrastRatio', () => {
@@ -50,11 +57,26 @@ describe('readableAccentOn', () => {
   });
 
   it.each(PALETTE_PRESETS.map((p) => [p.id, p] as const))(
-    'акцентный текст читается поверх фона в пресете %s',
+    'акцентный текст читается поверх фона и поверх 22% accent-soft в пресете %s',
     (_id, preset) => {
       for (const scheme of [preset.light, preset.dark]) {
         const ink = readableAccentOn(scheme.primary, scheme.background);
         expect(contrastRatio(ink, scheme.background)).toBeGreaterThanOrEqual(4.5);
+
+        const softInk = readableAccentOnSoft(scheme.primary, scheme.background);
+        expect(contrastRatio(softInk, scheme.background)).toBeGreaterThanOrEqual(4.5);
+        // Поверх самой подложки (22% primary поверх bg) контраст также >= 4.5 (WCAG AA).
+        const r = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+        const mix = (a: string, b: string) =>
+          `#${[1, 3, 5]
+            .map((i) =>
+              Math.round(r(a, i) + (r(b, i) - r(a, i)) * 0.22)
+                .toString(16)
+                .padStart(2, '0'),
+            )
+            .join('')}`;
+        const softBg = mix(scheme.background, scheme.primary);
+        expect(contrastRatio(softInk, softBg)).toBeGreaterThanOrEqual(4.5);
       }
     },
   );

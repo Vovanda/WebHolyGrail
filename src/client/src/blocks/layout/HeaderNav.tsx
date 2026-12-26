@@ -74,7 +74,7 @@ export function HeaderNav({
   };
 
   return (
-    <div ref={navRef} className="mx-auto flex w-max items-center gap-4 xl:gap-5">
+    <div ref={navRef} className="mx-auto flex w-max items-center gap-2 xl:gap-4">
       {items.map((item, idx) => {
         const validChildren = (item.children ?? []).filter((child) => Boolean(child.href));
         const hasChildren = validChildren.length > 0;
@@ -89,7 +89,7 @@ export function HeaderNav({
           : { visible: validChildren, overflowCount: 0 };
         const isBranchActive = isSelfActive || hasActiveChild;
         const topLinkClass = [
-          'relative inline-flex items-center rounded-md px-2 py-1.5 transition-colors whitespace-nowrap',
+          'relative inline-flex items-center rounded-md px-1.5 py-1.5 transition-colors whitespace-nowrap',
           'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
           isBranchActive

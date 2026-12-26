@@ -77,4 +77,12 @@ describe('menu-limits', () => {
 
     expect(filterTreeNodes(tree, 'несуществующее')).toEqual([]);
   });
+
+  it('isMenuHrefActive не подсвечивает якорные ссылки /#section как активную страницу /', () => {
+    expect(isMenuHrefActive('/', '/')).toBe(true);
+    expect(isMenuHrefActive('/blog', '/blog/')).toBe(true);
+    expect(isMenuHrefActive('/#features', '/')).toBe(false);
+    expect(isMenuHrefActive('/#stack', '/')).toBe(false);
+    expect(isMenuHrefActive('#intro', '/')).toBe(false);
+  });
 });

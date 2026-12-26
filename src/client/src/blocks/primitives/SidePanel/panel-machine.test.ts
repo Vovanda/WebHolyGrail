@@ -425,4 +425,25 @@ describe('panel-machine (конечный автомат дока)', () => {
     expect(closed.state.historyDepth).toBe(0);
     expect(closed.effects).toEqual([{ type: 'notify-close', ids: ['nav'] }]);
   });
+
+  it('14) POPSTATE(hash: null) от клика по #anchor НЕ закрывает пристыкованную панель с manageHistory: false', () => {
+    const opened = transitionDock(
+      createInitialDockState(),
+      {
+        type: 'OPEN',
+        id: 'context-nav',
+        side: 'left',
+        width: '16rem',
+        origin: 'initial',
+        manageHistory: false,
+      },
+      WIDE,
+    );
+    expect(opened.state.left.status).toBe('open');
+
+    const afterAnchorPop = transitionDock(opened.state, { type: 'POPSTATE', hash: null }, WIDE);
+    expect(afterAnchorPop.state.left.status).toBe('open');
+    expect(afterAnchorPop.state.left.activeId).toBe('context-nav');
+    expect(afterAnchorPop.effects).toEqual([]);
+  });
 });

@@ -104,3 +104,20 @@ export function readableAccentOn(accent: string, background: string): string {
   }
   return best;
 }
+
+/**
+ * Контрастный оттенок `accent` для текста поверх мягкой акцентной подложки
+ * (`--color-accent-soft = color-mix(in srgb, accent <softMix>, background)`).
+ *
+ * @remarks
+ * Подложка активного пункта меню ближе к `accent`, чем чистый фон страницы,
+ * поэтому проверка контраста только против `background` проседает ниже 4.5:1
+ * на подложке (например `#2563eb` на 22% синем даёт 3.78:1). Подбор против
+ * вычисленной подложки гарантирует WCAG AA >= 4.5 и на подложке, и на чистом фоне.
+ */
+export function readableAccentOnSoft(accent: string, background: string, softMix = 0.22): string {
+  if (!HEX.test(accent)) return accent;
+  const bg = HEX.test(background) ? background : '#ffffff';
+  const softBg = mixHex(bg, accent, softMix);
+  return readableAccentOn(accent, softBg);
+}

@@ -149,7 +149,7 @@ export function NavDrawer({
             (py-3 + h-9 monogram = 60px, pl-4 md:pl-6) для visual continuity. */}
         <div
           className={[
-            "relative flex h-[var(--header-height)] shrink-0 items-center gap-2 pl-4 md:pl-6 pr-4 after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border",
+            "relative flex h-[var(--header-height)] shrink-0 items-center gap-2 pl-4 pr-3 after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border",
             isLeft ? 'ml-auto' : '',
           ].join(' ')}
           style={{ width }}
@@ -158,16 +158,16 @@ export function NavDrawer({
             href="/"
             onClick={() => setOpen(false)}
             aria-label={settings.siteName ?? 'На главную'}
-            className="flex min-w-0 flex-1 items-center gap-3"
+            className="flex min-w-0 flex-1 items-center gap-2"
           >
-            <BrandMark logo={settings.logo} siteName={settings.siteName ?? 'Сайт'} size={36} />
-            <span className="truncate font-display font-semibold text-ink text-base">
+            <BrandMark logo={settings.logo} siteName={settings.siteName ?? 'Сайт'} size={32} />
+            <span className="truncate font-display font-semibold text-ink text-[15px]">
               {settings.siteName ?? 'Сайт'}
             </span>
           </Link>
 
           {/* Смена темы и крестик закрытия в шапке drawer: всегда видны поверх полотна на любой ширине. */}
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <ThemeToggle />
             <button
               type="button"

@@ -18,11 +18,12 @@ export function normalizeMenuPath(raw: string | undefined): string | null {
   return clean.replace(/\/+$/, '') || '/';
 }
 
-/** Проверяет, совпадает ли ссылка пункта меню с текущим путём. */
+/** Проверяет, совпадает ли ссылка пункта меню с текущим путём (якорные ссылки `/#section` не матчат всю страницу). */
 export function isMenuHrefActive(
   href: string | undefined,
   currentPath: string | undefined,
 ): boolean {
+  if (!href || href.includes('#')) return false;
   const target = normalizeMenuPath(href);
   const current = normalizeMenuPath(currentPath);
   if (!target || !current) return false;
