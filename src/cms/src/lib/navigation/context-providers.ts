@@ -1,4 +1,4 @@
-import type { Payload } from 'payload';
+import type { Payload, Where } from 'payload';
 
 import {
   extractLexicalHeadings,
@@ -86,6 +86,94 @@ export async function loadThreadArticleNodes(
         href: `/blog/${slug}`,
         sitemap: { include: false },
       });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export interface LoadPublishedArticlesOptions {
+  readonly authorId?: string | number | undefined;
+  readonly tagId?: string | number | undefined;
+  readonly excludeHiddenThreads?: boolean | undefined;
+  readonly excludeThreadIds?: ReadonlySet<string> | undefined;
+  readonly excludeSlug?: string | undefined;
+  readonly limit?: number | undefined;
+}
+
+/**
+ * Загружает опубликованные статьи блога в порядке от свежих к старым.
+ *
+ * @remarks
+ * Скрытые треды (`hideFromBlogFeed: true`) и черновые треды фильтруются в JS
+ * поверх `depth: 1`, чтобы SQLite `LEFT JOIN` не отсекал статьи без треда.
+ */
+export async function loadPublishedArticleNodes(
+  payload: Payload,
+  options: LoadPublishedArticlesOptions = {},
+): Promise<NavNode[]> {
+  const limit = options.limit ?? 30;
+  const clauses: Where[] = [{ status: { equals: 'published' } }];
+  if (options.authorId !== undefined) {
+    clauses.push({ author: { equals: options.authorId } });
+  }
+  if (options.tagId !== undefined) {
+    clauses.push({ tags: { equals: options.tagId } });
+  }
+  const where: Where = clauses.length === 1 ? clauses[0]! : { and: clauses };
+
+  try {
+    const found = await payload.find({
+      collection: 'articles',
+      where,
+      sort: '-publishedAt',
+      limit: options.excludeHiddenThreads || options.excludeThreadIds ? limit * 2 : limit,
+      depth: options.excludeHiddenThreads || options.excludeThreadIds ? 1 : 0,
+      overrideAccess: true,
+    });
+
+    const out: NavNode[] = [];
+    for (const raw of found.docs ?? []) {
+      const doc = raw as unknown as Record<string, unknown>;
+      const slug = typeof doc['slug'] === 'string' ? doc['slug'].trim() : '';
+      const title = typeof doc['title'] === 'string' ? doc['title'].trim() : slug;
+      if (!slug || !title) continue;
+      if (options.excludeSlug && slug === options.excludeSlug) continue;
+
+      const threadRef = doc['thread'];
+      if (threadRef && typeof threadRef === 'object') {
+        const threadObj = threadRef as {
+          id?: string | number;
+          status?: string;
+          hideFromBlogFeed?: boolean;
+        };
+        if (options.excludeHiddenThreads) {
+          if (threadObj.hideFromBlogFeed) continue;
+          if (threadObj.status !== undefined && threadObj.status !== 'published') continue;
+        }
+        if (
+          options.excludeThreadIds &&
+          threadObj.id !== undefined &&
+          options.excludeThreadIds.has(String(threadObj.id))
+        ) {
+          continue;
+        }
+      } else if (
+        options.excludeThreadIds &&
+        (typeof threadRef === 'string' || typeof threadRef === 'number') &&
+        options.excludeThreadIds.has(String(threadRef))
+      ) {
+        continue;
+      }
+
+      out.push({
+        id: `ctx-article:${slug}`,
+        label: title,
+        href: `/blog/${slug}`,
+        sitemap: { include: false },
+      });
+      if (out.length >= limit) break;
     }
     return out;
   } catch {

@@ -29,10 +29,28 @@ function matchesClause(doc: Record<string, unknown>, clause: Record<string, unkn
   if ('and' in clause && Array.isArray(clause['and'])) {
     return (clause['and'] as Array<Record<string, unknown>>).every((c) => matchesClause(doc, c));
   }
+  if ('or' in clause && Array.isArray(clause['or'])) {
+    return (clause['or'] as Array<Record<string, unknown>>).some((c) => matchesClause(doc, c));
+  }
   for (const [key, rawCond] of Object.entries(clause)) {
-    const cond = rawCond as { equals?: unknown };
-    if (!cond || !('equals' in cond)) continue;
+    const cond = rawCond as { equals?: unknown; exists?: boolean };
+    if (!cond) continue;
     const rawVal = doc[key];
+    if ('exists' in cond) {
+      const exists = rawVal !== undefined && rawVal !== null;
+      if (exists !== cond.exists) return false;
+      continue;
+    }
+    if (!('equals' in cond)) continue;
+    if (Array.isArray(rawVal)) {
+      const matched = rawVal.some((item) => {
+        const val =
+          item && typeof item === 'object' && 'id' in item ? (item as { id?: unknown }).id : item;
+        return val === cond.equals;
+      });
+      if (!matched) return false;
+      continue;
+    }
     const actual =
       rawVal && typeof rawVal === 'object' && 'id' in rawVal
         ? (rawVal as { id?: unknown }).id
@@ -47,16 +65,28 @@ function makeStub({
   pages = [],
   articles = [],
   threads = [],
+  authors = [],
+  tags = [],
   menus = {},
 }: {
   settings?: Record<string, unknown>;
   pages?: Array<Record<string, unknown>>;
   articles?: Array<Record<string, unknown>>;
   threads?: Array<Record<string, unknown>>;
+  authors?: Array<Record<string, unknown>>;
+  tags?: Array<Record<string, unknown>>;
   menus?: Record<string, MenuDoc>;
 }) {
   return {
-    config: { collections: [{ slug: 'pages' }, { slug: 'articles' }, { slug: 'threads' }] },
+    config: {
+      collections: [
+        { slug: 'pages' },
+        { slug: 'articles' },
+        { slug: 'threads' },
+        { slug: 'authors' },
+        { slug: 'tags' },
+      ],
+    },
     findGlobal: async () => settings,
     findByID: async ({ collection, id }: { collection: string; id: string | number }) => {
       if (collection === 'menus' && menus[String(id)]) return menus[String(id)];
@@ -75,6 +105,8 @@ function makeStub({
       if (collection === 'pages') return { docs: filterDocs(pages) };
       if (collection === 'articles') return { docs: filterDocs(articles) };
       if (collection === 'threads') return { docs: filterDocs(threads) };
+      if (collection === 'authors') return { docs: filterDocs(authors) };
+      if (collection === 'tags') return { docs: filterDocs(tags) };
       return { docs: [] };
     },
   } as unknown as Payload;
@@ -450,5 +482,158 @@ describe('resolveSiteNavigation.contextPanel', () => {
       providers: [pageHeadingsProvider, articleHeadingsProvider, blogThreadItemsProvider],
     });
     expect(entries).toEqual([]);
+  });
+
+  it('показывает статьи на /blog, /blog/author/* (с сериями и без), /blog/tag/*, /blog/authors, /blog/tags и одиночной статье', async () => {
+    const authorWithSeries = { id: 1, slug: 'alice', name: 'Алиса' };
+    const authorSolo = { id: 2, slug: 'vladimir', name: 'Владимир' };
+    const tagArch = { id: 5, slug: 'arch', name: 'Архитектура' };
+    const pubThread = {
+      id: 10,
+      slug: 'series-1',
+      title: 'Серия 1',
+      status: 'published',
+      author: authorWithSeries,
+      hideFromBlogFeed: false,
+    };
+    const hiddenThread = {
+      id: 11,
+      slug: 'secret-series',
+      title: 'Скрытая серия',
+      status: 'published',
+      author: authorWithSeries,
+      hideFromBlogFeed: true,
+    };
+    const articles = [
+      {
+        slug: 'a-in-series',
+        title: 'Статья в серии',
+        status: 'published',
+        author: authorWithSeries,
+        thread: pubThread,
+        tags: [tagArch],
+        body: lexicalWithHeadings([]),
+      },
+      {
+        slug: 'a-hidden',
+        title: 'Статья в скрытой серии',
+        status: 'published',
+        author: authorWithSeries,
+        thread: hiddenThread,
+        tags: [tagArch],
+        body: lexicalWithHeadings([]),
+      },
+      {
+        slug: 'v-solo-1',
+        title: 'Одиночная статья Владимира',
+        status: 'published',
+        author: authorSolo,
+        tags: [tagArch],
+        body: lexicalWithHeadings([
+          { tag: 'h2', text: 'Глава 1' },
+          { tag: 'h2', text: 'Глава 2' },
+        ]),
+      },
+    ];
+    const payload = makeStub({
+      authors: [authorWithSeries, authorSolo],
+      tags: [tagArch],
+      threads: [pubThread, hiddenThread],
+      articles,
+    });
+
+    // 1) /blog — серии с вложенными статьями + «Последние записи» без скрытого треда.
+    const blogRes = await resolveSiteNavigation({
+      payload,
+      pathname: '/blog',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(blogRes.contextPanel?.visible).toBe(true);
+    const blogGroups = blogRes.contextPanel?.items ?? [];
+    expect(blogGroups.map((g) => g.label)).toEqual(['Разделы блога', 'Серии', 'Последние записи']);
+    expect(blogGroups[1]?.children?.[0]?.children?.map((a) => a.href)).toEqual([
+      '/blog/a-in-series',
+    ]);
+    expect(blogGroups[2]?.children?.map((a) => a.href)).toEqual([
+      '/blog/a-in-series',
+      '/blog/v-solo-1',
+    ]);
+
+    // 2) /blog/author/vladimir — 0 серий, но есть статьи -> панель видна и показывает «Записи».
+    const soloAuthorRes = await resolveSiteNavigation({
+      payload,
+      pathname: '/blog/author/vladimir',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(soloAuthorRes.contextPanel?.visible).toBe(true);
+    expect(soloAuthorRes.contextPanel?.title).toBe('Владимир');
+    expect(soloAuthorRes.contextPanel?.items.map((g) => g.label)).toEqual(['Разделы', 'Записи']);
+    expect(soloAuthorRes.contextPanel?.items[1]?.children?.map((a) => a.href)).toEqual([
+      '/blog/v-solo-1',
+    ]);
+
+    // 3) /blog/author/alice — статьи вложены внутрь серий.
+    const seriesAuthorRes = await resolveSiteNavigation({
+      payload,
+      pathname: '/blog/author/alice',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(seriesAuthorRes.contextPanel?.visible).toBe(true);
+    const aliceSeries = seriesAuthorRes.contextPanel?.items.find((g) => g.label === 'Серии');
+    expect(aliceSeries?.children?.[0]?.children?.map((a) => a.href)).toEqual(['/blog/a-in-series']);
+
+    // 4) /blog/tag/arch — «Записи по теме» без скрытого треда.
+    const tagRes = await resolveSiteNavigation({
+      payload,
+      pathname: '/blog/tag/arch',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(tagRes.contextPanel?.title).toBe('Тема: Архитектура');
+    const tagArticlesGroup = tagRes.contextPanel?.items.find((g) => g.label === 'Записи по теме');
+    expect(tagArticlesGroup?.children?.map((a) => a.href)).toEqual([
+      '/blog/a-in-series',
+      '/blog/v-solo-1',
+    ]);
+
+    // 5) /blog/authors и /blog/tags — списки авторов и тем.
+    const authorsRes = await resolveSiteNavigation({
+      payload,
+      pathname: '/blog/authors',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(
+      authorsRes.contextPanel?.items.find((g) => g.label === 'Авторы блога')?.children?.length,
+    ).toBe(2);
+
+    const tagsRes = await resolveSiteNavigation({
+      payload,
+      pathname: '/blog/tags',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(
+      tagsRes.contextPanel?.items.find((g) => g.label === 'Все темы')?.children?.[0]?.href,
+    ).toBe('/blog/tag/arch');
+
+    // 6) Одиночная статья с >=2 заголовками и без серии -> «Содержание» + «Другие записи».
+    const soloArticleRes = await resolveSiteNavigation({
+      payload,
+      pathname: '/blog/v-solo-1',
+      toggles: { 'module.blog': true },
+      providers: [],
+    });
+    expect(soloArticleRes.contextPanel?.title).toBe('Навигация');
+    expect(soloArticleRes.contextPanel?.items.map((g) => g.label)).toEqual([
+      'Содержание',
+      'Другие записи',
+    ]);
+    expect(soloArticleRes.contextPanel?.items[1]?.children?.map((a) => a.href)).toEqual([
+      '/blog/a-in-series',
+    ]);
   });
 });
