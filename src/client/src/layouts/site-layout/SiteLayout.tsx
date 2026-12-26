@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react';
-import type { PanelConfig, SiteLayoutConfig, SiteSettings, SlotName } from 'contracts';
+import {
+  isSmoothJumpEnabled,
+  type PanelConfig,
+  type SiteLayoutConfig,
+  type SiteSettings,
+  type SlotName,
+} from 'contracts';
 
 import { ContextNavPanel } from '@/blocks/layout/ContextNavPanel';
 import { NavigationProvider } from '@/blocks/layout/NavigationProvider';
 import { MediaReveal, PageLightbox } from '@/blocks/primitives/Media';
 import { RowSlitGlow } from '@/blocks/primitives/RowSlitGlow';
+import { SmoothJump } from '@/blocks/primitives/SmoothJump';
 import { ViewportSync } from '@/blocks/primitives/SidePanel/ViewportSync';
 
 import { blockSpaceVars, hasBackdrop } from '@/lib/page-backdrop';
@@ -182,6 +189,9 @@ export function SiteLayout({
 
         {/* Снимает размытую заготовку, когда кадр пришёл. */}
         <MediaReveal />
+
+        {/* Плавный прыжок по якорям страницы (включён по умолчанию, отключается флагом ui.smoothJump). */}
+        <SmoothJump enabled={isSmoothJumpEnabled(settings.toggles)} />
       </div>
     </NavigationProvider>
   );

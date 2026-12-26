@@ -2122,6 +2122,19 @@ h4[id],
   animation: whg-jump-highlight 1.55s ease-out forwards;
 }
 
+/* Вуаль плавного прыжка по якорям («The Smooth Jump», lib/smooth-jump.ts):
+   лежит поверх центральной колонки [data-slot='center'] (z-20), но под липкой шапкой (z-30) и панелями (z-40/50). */
+.whg-jump-blur {
+  display: none;
+  position: fixed;
+  z-index: 25;
+  pointer-events: none;
+}
+
+[data-jump-target='true']:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-jump-highlight='true'] {
     animation: none;

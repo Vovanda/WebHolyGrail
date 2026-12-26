@@ -125,6 +125,13 @@ export const FOOTER_ENGINE_CREDIT_KEY = 'footer.engineCredit';
 export const FOOTER_CREDITS_KEY = 'footer.credits';
 /** Ключ системного флага еженедельного ping инстанса в `feature-toggles`. */
 export const INSTANCE_PING_KEY = 'telemetry.instancePing';
+/** Ключ системного флага плавного прыжка по якорям страницы (включён по умолчанию). */
+export const SMOOTH_JUMP_KEY = 'ui.smoothJump';
+
+/** Проверяет, включён ли плавный прыжок по якорям (`true` по умолчанию, отключается флагом `ui.smoothJump`). */
+export function isSmoothJumpEnabled(toggles?: Readonly<Record<string, boolean>> | null): boolean {
+  return toggles?.[SMOOTH_JUMP_KEY] !== false;
+}
 
 /** Одна запись об авторе сайта (дизайнер, студия, верстальщик и т.д.). */
 export interface FooterCreditItem {

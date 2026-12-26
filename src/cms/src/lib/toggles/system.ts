@@ -6,6 +6,7 @@ import {
   FOOTER_ENGINE_CREDIT_KEY,
   INSTANCE_PING_KEY,
   MODULES,
+  SMOOTH_JUMP_KEY,
   moduleToggleKey,
 } from 'contracts';
 
@@ -68,6 +69,14 @@ export const SYSTEM_TOGGLES: readonly SystemToggle[] = [
     description:
       'Включён - показывает плашку согласия на cookie (Принять / Отклонить / Настроить). Также показывается автоматически, если на сайте подключён хотя бы один счётчик аналитики или рекламы.',
     enabled: false,
+  },
+  {
+    key: SMOOTH_JUMP_KEY,
+    title: 'Навигация: плавный прыжок по якорям',
+    group: 'Оформление',
+    description:
+      'Включён - переходы по ссылкам-якорям на странице идут за фиксированное время (~0.6 с): близкие плавно скользят, дальние проходят через мягкую размытую полосу без долгой прокрутки (уважает reduced motion). Выключен - обычный переход браузера.',
+    enabled: true,
   },
   {
     key: INSTANCE_PING_KEY,

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronRight, Search, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { findActiveTrail, type NavNode } from 'contracts';
 
 import { triggerAnchorJumpHighlight } from '@/lib/anchor-highlight';
@@ -12,6 +12,7 @@ import {
   TREE_FILTER_MIN_NODES,
   TREE_FLAT_PAGE_SIZE,
 } from '@/lib/menu-limits';
+import { SMOOTH_JUMP_EVENT } from '@/lib/smooth-jump';
 
 import { SidePanel } from './SidePanel';
 import { notifyLinkNavigation } from './SidePanel/panel-dock';
@@ -38,6 +39,14 @@ function useActiveAnchor(
 ): readonly [string | undefined, (hash: string) => void] {
   const anchorIds = useMemo(() => collectAnchorIds(nodes), [nodes]);
   const [activeHash, setActiveHash] = useState<string | undefined>(undefined);
+  // Короткая защёлка после явного клика по якорю, чтобы IntersectionObserver
+  // во время плавного прыжка (~600ms) не перебивал выделение на предыдущую секцию.
+  const manualLockUntilRef = useRef(0);
+
+  const selectAnchor = useCallback((hash: string) => {
+    manualLockUntilRef.current = Date.now() + 950;
+    setActiveHash(hash);
+  }, []);
 
   useEffect(() => {
     if (anchorIds.length === 0) {
@@ -48,16 +57,26 @@ function useActiveAnchor(
     const syncHash = (highlight: boolean) => {
       const hash = window.location.hash;
       if (hash && anchorIds.includes(hash.slice(1))) {
-        setActiveHash(hash);
+        selectAnchor(hash);
         if (highlight) triggerAnchorJumpHighlight(hash);
       }
     };
     syncHash(false);
     const onHashChange = () => syncHash(true);
+    const onSmoothJump = (e: Event) => {
+      const hash = (e as CustomEvent<{ hash?: string }>).detail?.hash;
+      if (hash && anchorIds.includes(hash.slice(1))) {
+        selectAnchor(hash);
+      }
+    };
     window.addEventListener('hashchange', onHashChange);
+    window.addEventListener(SMOOTH_JUMP_EVENT, onSmoothJump);
 
     if (typeof IntersectionObserver === 'undefined') {
-      return () => window.removeEventListener('hashchange', onHashChange);
+      return () => {
+        window.removeEventListener('hashchange', onHashChange);
+        window.removeEventListener(SMOOTH_JUMP_EVENT, onSmoothJump);
+      };
     }
 
     const visible = new Set<string>();
@@ -66,7 +85,10 @@ function useActiveAnchor(
       .filter((el): el is HTMLElement => el !== null);
 
     if (elements.length === 0) {
-      return () => window.removeEventListener('hashchange', onHashChange);
+      return () => {
+        window.removeEventListener('hashchange', onHashChange);
+        window.removeEventListener(SMOOTH_JUMP_EVENT, onSmoothJump);
+      };
     }
 
     const observer = new IntersectionObserver(
@@ -75,6 +97,7 @@ function useActiveAnchor(
           if (entry.isIntersecting) visible.add(entry.target.id);
           else visible.delete(entry.target.id);
         }
+        if (Date.now() < manualLockUntilRef.current) return;
         const firstVisible = anchorIds.find((id) => visible.has(id));
         if (firstVisible) {
           setActiveHash(`#${firstVisible}`);
@@ -87,10 +110,11 @@ function useActiveAnchor(
     return () => {
       observer.disconnect();
       window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener(SMOOTH_JUMP_EVENT, onSmoothJump);
     };
-  }, [anchorIds]);
+  }, [anchorIds, selectAnchor]);
 
-  return [activeHash, setActiveHash] as const;
+  return [activeHash, selectAnchor] as const;
 }
 
 /**
@@ -213,7 +237,9 @@ export function SideTreePanel({
           const rawHref = anchorEl.getAttribute('href') ?? '';
           if (rawHref.startsWith('#') && rawHref.length > 1) {
             selectActiveAnchor(rawHref);
-            triggerAnchorJumpHighlight(rawHref);
+            if (!document.documentElement.hasAttribute('data-smooth-jump')) {
+              triggerAnchorJumpHighlight(rawHref);
+            }
           }
           if (!isDockedLayout()) {
             // Закрываем через автомат с reason='link', без window.history.back(),

@@ -92,6 +92,8 @@ export {
   FOOTER_ENGINE_CREDIT_KEY,
   FOOTER_CREDITS_KEY,
   INSTANCE_PING_KEY,
+  SMOOTH_JUMP_KEY,
+  isSmoothJumpEnabled,
   siteNav,
 } from './globals';
 
