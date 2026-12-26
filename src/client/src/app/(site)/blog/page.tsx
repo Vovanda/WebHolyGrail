@@ -1,5 +1,13 @@
+import Link from 'next/link';
+
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
-import { getSiteSettings, listArticles } from '@/lib/api-client';
+import {
+  getSiteSettings,
+  listAllAuthors,
+  listAllTags,
+  listArticles,
+  listThreadSummaries,
+} from '@/lib/api-client';
 import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
 import { PostList } from '@/blocks/primitives/Blog/PostList';
 import { Pagination } from '@/blocks/primitives/Pagination';
@@ -39,16 +47,25 @@ export default async function BlogIndexPage({
   const blogSettings = resolveBlogSettings(settings);
   const column = blogColumn(blogSettings.columnWidth);
 
-  const {
-    docs,
-    totalPages,
-    page: currentPage,
-  } = await listArticles({
-    page,
-    limit: blogSettings.postsPerPage,
-    sort: blogSettings.defaultSort,
-    excludeHiddenThreads: true,
-  });
+  const [{ docs, totalPages, page: currentPage }, publicThreads, authors, tags] = await Promise.all(
+    [
+      listArticles({
+        page,
+        limit: blogSettings.postsPerPage,
+        sort: blogSettings.defaultSort,
+        excludeHiddenThreads: true,
+      }),
+      listThreadSummaries({ excludeHidden: true, limit: 1 }),
+      listAllAuthors(),
+      listAllTags(),
+    ],
+  );
+
+  const navLinks: ReadonlyArray<{ readonly href: string; readonly label: string }> = [
+    ...(publicThreads.length > 0 ? [{ href: '/blog/threads', label: 'Серии' }] : []),
+    ...(authors.length > 0 ? [{ href: '/blog/authors', label: 'Авторы' }] : []),
+    ...(tags.length > 0 ? [{ href: '/blog/tags', label: 'Темы' }] : []),
+  ];
 
   return (
     <main
@@ -58,7 +75,22 @@ export default async function BlogIndexPage({
         items={[{ label: 'Главная', href: '/' }, { label: 'Блог' }]}
         currentPath="/blog"
       />
-      <h1 className="text-h2 font-display font-semibold text-ink tracking-tight">Блог</h1>
+      <header className="flex flex-wrap items-baseline justify-between gap-4">
+        <h1 className="text-h2 font-display font-semibold text-ink tracking-tight">Блог</h1>
+        {navLinks.length > 0 && (
+          <nav aria-label="Разделы блога" className="flex flex-wrap items-center gap-2">
+            {navLinks.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="inline-flex min-h-[2.25rem] items-center rounded-full border border-border px-3.5 py-1 text-sm text-muted transition-colors hover:border-border-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </header>
 
       <div className="flex flex-col gap-5 md:gap-6">
         <SectionEyebrow aside={listSubtitle(docs.length)}>Последние</SectionEyebrow>

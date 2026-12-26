@@ -41,6 +41,7 @@ export interface BlogThread {
   readonly title: string;
   readonly description?: string;
   readonly cover?: BlogMediaRef | null;
+  readonly author?: BlogAuthor | null;
   readonly status: 'draft' | 'published';
   readonly order?: number;
   readonly hideFromBlogFeed?: boolean;
@@ -151,9 +152,10 @@ export interface ArticlesSectionData {
   readonly tileLayoutMd?: string | null;
   readonly tileLayoutSm?: string | null;
   readonly description?: string;
-  readonly source: 'latest' | 'by-tag' | 'by-thread' | 'manual';
+  readonly source: 'latest' | 'by-tag' | 'by-thread' | 'by-author' | 'manual';
   readonly tag?: BlogTag | string | number | null;
   readonly thread?: BlogThread | string | number | null;
+  readonly author?: BlogAuthor | string | number | null;
   readonly items?: ReadonlyArray<BlogArticle | string | number>;
   readonly limit?: number;
   readonly sort?: 'newest' | 'oldest';
@@ -212,14 +214,19 @@ export interface BlogThreadSummary {
 export interface ThreadsSectionData {
   readonly title?: string;
   readonly description?: string;
-  /** `all` — все опубликованные серии, `manual` — выбранные руками и в их порядке. */
-  readonly source: 'all' | 'manual';
+  /** `all` — публичные серии, `by-author` — серии выбранного автора, `manual` — выбранные руками. */
+  readonly source: 'all' | 'by-author' | 'manual';
+  readonly author?: BlogAuthor | string | number | null;
   readonly items?: ReadonlyArray<BlogThread | string | number>;
   readonly limit?: number;
   /** `grid` — плитки с обложками, `list` — компактные строки. */
   readonly layout?: 'grid' | 'list';
   /** Прятать серии без единой записи: пустая карточка на витрине бесполезна. */
   readonly hideEmpty?: boolean;
+  /** Включать серии со снятой публикацией в общей ленте (`/blog`). Для `by-author` и `manual` всегда включено. */
+  readonly includeHidden?: boolean;
+  /** Показывать автора в карточке серии (если он задан). По умолчанию `true`. */
+  readonly showAuthor?: boolean;
   readonly cta?: {
     readonly label?: string;
     readonly href?: string;

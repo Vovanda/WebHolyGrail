@@ -16,13 +16,23 @@ function cleanPathname(pathname: string | null | undefined): string | null {
   return clean.replace(/\/+$/, '') || '/';
 }
 
-/** Извлекает slug статьи из `/blog/<slug>`, исключая `/blog/thread|tag|author/...`. */
+const RESERVED_BLOG_SEGMENTS = new Set([
+  'thread',
+  'threads',
+  'tag',
+  'tags',
+  'author',
+  'authors',
+  'rss.xml',
+]);
+
+/** Извлекает slug статьи из `/blog/<slug>`, исключая служебные разделы блога. */
 export function articleSlugFromPath(pathname: string | null | undefined): string | null {
   const clean = cleanPathname(pathname);
   if (!clean || !clean.startsWith('/blog/')) return null;
   const rest = clean.slice('/blog/'.length);
   if (!rest || rest.includes('/')) return null;
-  if (rest === 'thread' || rest === 'tag' || rest === 'author') return null;
+  if (RESERVED_BLOG_SEGMENTS.has(rest)) return null;
   return rest;
 }
 

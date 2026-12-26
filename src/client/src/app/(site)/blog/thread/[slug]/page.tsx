@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 
 import { getSiteSettings, getThreadBySlug, listArticles } from '@/lib/api-client';
+import { buildThreadBreadcrumbs, resolveThreadOwner } from '@/lib/blog-navigation';
 import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PostList } from '@/blocks/primitives/Blog/PostList';
@@ -73,20 +74,17 @@ export default async function ThreadPage({
     return qs ? `/blog/thread/${slug}?${qs}` : `/blog/thread/${slug}`;
   };
 
+  const owner = resolveThreadOwner(thread, docs);
+  const breadcrumbs = buildThreadBreadcrumbs(thread, docs);
+
   return (
     <main
       className={`mx-auto ${column.className} px-4 md:px-6 pt-2 pb-8 md:pt-4 md:pb-12 flex flex-col gap-6 md:gap-8`}
     >
-      <Breadcrumbs
-        items={[
-          { label: 'Главная', href: '/' },
-          { label: 'Блог', href: '/blog' },
-          { label: thread.title },
-        ]}
-        currentPath={`/blog/thread/${slug}`}
-      />
+      <Breadcrumbs items={breadcrumbs} currentPath={`/blog/thread/${slug}`} />
       <ThreadCard
         thread={thread}
+        owner={owner}
         variant="hero"
         headingLevel="h1"
         articlesCount={totalDocs}

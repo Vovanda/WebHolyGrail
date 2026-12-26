@@ -1,7 +1,9 @@
-import type { BlogThread } from 'contracts';
+import type { BlogAuthor, BlogThread } from 'contracts';
 
 import { cn } from '@/lib/utils';
 import { MediaImage } from '@/blocks/primitives/Media';
+
+import { AuthorBadge } from './AuthorBadge';
 
 /**
  * ThreadCard — карточка серии (журнала записей). Click → /blog/thread/<slug>.
@@ -20,6 +22,10 @@ import { MediaImage } from '@/blocks/primitives/Media';
  */
 export interface ThreadCardProps {
   readonly thread: BlogThread;
+  /** Явно вычисленный владелец серии (например из статей при пустом `thread.author`). */
+  readonly owner?: BlogAuthor | null;
+  /** Показывать автора на карточке (на странице самого автора удобно выключить). */
+  readonly showAuthor?: boolean;
   readonly articlesCount?: number;
   /** Дата последней записи — показывает, что журнал живой. */
   readonly lastPublishedAt?: string | null;
@@ -31,6 +37,8 @@ export interface ThreadCardProps {
 
 export function ThreadCard({
   thread,
+  owner,
+  showAuthor = true,
   articlesCount,
   lastPublishedAt,
   variant = 'card',
@@ -39,6 +47,13 @@ export function ThreadCard({
 }: ThreadCardProps) {
   const href = `/blog/thread/${thread.slug}`;
   const meta = threadMeta(articlesCount, lastPublishedAt);
+  const resolvedOwner =
+    showAuthor === false
+      ? null
+      : (owner ??
+        (thread.author && typeof thread.author === 'object' && thread.author.slug
+          ? thread.author
+          : null));
 
   if (variant === 'hero') {
     const Heading = headingLevel ?? 'h1';
@@ -77,10 +92,17 @@ export function ThreadCard({
               {thread.description}
             </p>
           )}
-          {meta && (
-            <p data-part="card-caption" className="text-sm text-muted/80 tabular-nums">
-              {meta}
-            </p>
+          {(resolvedOwner || meta) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted/80">
+              {resolvedOwner && (
+                <AuthorBadge author={resolvedOwner} variant="compact" className="text-ink" />
+              )}
+              {meta && (
+                <p data-part="card-caption" className="tabular-nums">
+                  {meta}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -101,6 +123,11 @@ export function ThreadCard({
         <span data-part="card-title" className="min-w-0 truncate font-semibold text-ink">
           {thread.title}
         </span>
+        {resolvedOwner && (
+          <span className="shrink-0 text-xs text-muted truncate max-w-[10rem]">
+            {resolvedOwner.name}
+          </span>
+        )}
         {articlesCount !== undefined && (
           <span className="ml-auto shrink-0 text-xs text-muted tabular-nums">{articlesCount}</span>
         )}
@@ -165,10 +192,23 @@ export function ThreadCard({
             {thread.description}
           </p>
         )}
-        {meta && (
-          <p data-part="card-caption" className="mt-auto pt-1 text-sm text-muted/80 tabular-nums">
-            {meta}
-          </p>
+        {(resolvedOwner || meta) && (
+          <div className="mt-auto pt-1 flex flex-wrap items-center justify-between gap-2 text-sm text-muted/80">
+            {resolvedOwner && (
+              <div className="relative z-10">
+                <AuthorBadge
+                  author={resolvedOwner}
+                  variant="compact"
+                  className="text-muted hover:text-ink"
+                />
+              </div>
+            )}
+            {meta && (
+              <p data-part="card-caption" className="tabular-nums">
+                {meta}
+              </p>
+            )}
+          </div>
         )}
       </div>
     </article>

@@ -354,7 +354,7 @@ export async function getThreadBySlug(slug: string): Promise<BlogThread | null> 
   const query = new URLSearchParams({
     'where[slug][equals]': slug,
     'where[status][equals]': 'published',
-    depth: '1',
+    depth: '2',
     limit: '1',
   });
   const response = await fetch(`${CMS_URL}/api/threads?${query.toString()}`, {
@@ -382,9 +382,20 @@ export async function getAuthorBySlug(slug: string): Promise<BlogAuthor | null> 
 }
 
 export async function listAllTags(): Promise<ReadonlyArray<BlogTag>> {
-  const response = await fetch(`${CMS_URL}/api/tags?limit=100&depth=0`, { cache: 'no-store' });
+  const response = await fetch(`${CMS_URL}/api/tags?limit=100&depth=0&sort=label`, {
+    cache: 'no-store',
+  });
   if (!response.ok) return [];
   const data = (await response.json()) as { docs: BlogTag[] };
+  return data.docs;
+}
+
+export async function listAllAuthors(): Promise<ReadonlyArray<BlogAuthor>> {
+  const response = await fetch(`${CMS_URL}/api/authors?limit=100&depth=1&sort=name`, {
+    cache: 'no-store',
+  });
+  if (!response.ok) return [];
+  const data = (await response.json()) as { docs: BlogAuthor[] };
   return data.docs;
 }
 
@@ -565,17 +576,26 @@ export async function countSpecialistsByCity(options?: {
  */
 export async function listThreadSummaries({
   ids,
+  authorSlug,
+  excludeHidden = false,
   limit = 12,
 }: {
   ids?: ReadonlyArray<string | number>;
+  authorSlug?: string;
+  excludeHidden?: boolean;
   limit?: number;
 } = {}): Promise<ReadonlyArray<BlogThreadSummary>> {
   const query = new URLSearchParams({
     'where[status][equals]': 'published',
-    depth: '1',
+    depth: '2',
     limit: String(ids?.length ? ids.length : Math.min(limit, 48)),
   });
   if (ids?.length) query.append('where[id][in]', ids.join(','));
+  if (authorSlug) query.append('where[author.slug][equals]', authorSlug);
+  if (excludeHidden) {
+    query.append('where[or][0][hideFromBlogFeed][equals]', 'false');
+    query.append('where[or][1][hideFromBlogFeed][exists]', 'false');
+  }
 
   const response = await fetch(`${CMS_URL}/api/threads?${query.toString()}`, {
     cache: 'no-store',
@@ -583,8 +603,10 @@ export async function listThreadSummaries({
   if (!response.ok) return [];
   const { docs } = (await response.json()) as { docs: BlogThread[] };
 
+  const filtered = excludeHidden ? docs.filter((t) => !t.hideFromBlogFeed) : docs;
+
   const summaries = await Promise.all(
-    docs.map(async (thread) => {
+    filtered.map(async (thread) => {
       const latest = await listArticles({ limit: 1, sort: 'newest', threadSlug: thread.slug });
       return {
         thread,

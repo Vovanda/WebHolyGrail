@@ -37,11 +37,22 @@ export const ThreadsSectionBlock: Block = {
       required: true,
       defaultValue: 'all',
       options: [
-        { label: 'Все серии', value: 'all' },
+        { label: 'Все публичные серии', value: 'all' },
+        { label: 'Серии автора', value: 'by-author' },
         { label: 'Выбрать вручную', value: 'manual' },
       ],
       admin: {
-        description: 'Все серии — новая появится на странице сама, править её не придётся.',
+        description:
+          'Все публичные серии — новые открытые серии появятся сами; по автору — все серии выбранного автора (включая скрытые из /blog).',
+      },
+    },
+    {
+      name: 'author',
+      label: 'Автор',
+      type: 'relationship',
+      relationTo: 'authors',
+      admin: {
+        condition: (_data, siblingData) => siblingData?.source === 'by-author',
       },
     },
     {
@@ -63,7 +74,7 @@ export const ThreadsSectionBlock: Block = {
       min: 1,
       max: 48,
       admin: {
-        condition: (_data, siblingData) => siblingData?.source === 'all',
+        condition: (_data, siblingData) => siblingData?.source !== 'manual',
         description: 'Сначала те, у кого свежее последняя запись.',
       },
     },
@@ -84,6 +95,25 @@ export const ThreadsSectionBlock: Block = {
       defaultValue: true,
       admin: {
         description: 'Заведённый, но пока пустой объект не будет висеть на витрине.',
+      },
+    },
+    {
+      name: 'includeHidden',
+      label: 'Включать скрытые из /blog серии',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        condition: (_data, siblingData) => siblingData?.source === 'all',
+        description: 'По умолчанию в общей витрине показываются только публичные серии.',
+      },
+    },
+    {
+      name: 'showAuthor',
+      label: 'Показывать автора на карточке',
+      type: 'checkbox',
+      defaultValue: true,
+      admin: {
+        description: 'Выводить имя автора, если он указан у серии.',
       },
     },
     {

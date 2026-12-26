@@ -17,7 +17,7 @@ export const Threads: CollectionConfig = {
   labels: { singular: 'Тред', plural: 'Треды' },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'status', 'updatedAt'],
+    defaultColumns: ['title', 'author', 'status', 'updatedAt'],
     group: 'Блог',
     description: 'Серия связанных статей. Article.thread → Thread.',
   },
@@ -45,6 +45,17 @@ export const Threads: CollectionConfig = {
       label: 'Обложка',
       type: 'upload',
       relationTo: 'media',
+    },
+    {
+      name: 'author',
+      label: 'Автор серии',
+      type: 'relationship',
+      relationTo: 'authors',
+      index: true,
+      admin: {
+        description:
+          'Опционально. Если задан — серия и её крошки привязываются к этому автору, а сама серия появляется на его странице.',
+      },
     },
     {
       name: 'status',

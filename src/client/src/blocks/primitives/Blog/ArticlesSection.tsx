@@ -122,6 +122,12 @@ async function fetchArticles(data: ArticlesSectionData): Promise<ReadonlyArray<B
     return (await listArticles({ limit, sort, threadSlug: slug })).docs;
   }
 
+  if (data.source === 'by-author') {
+    const slug = relationSlug(data.author);
+    if (!slug) return [];
+    return (await listArticles({ limit, sort, authorSlug: slug })).docs;
+  }
+
   return (await listArticles({ limit, sort, excludeHiddenThreads: true })).docs;
 }
 

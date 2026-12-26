@@ -85,8 +85,12 @@ describe('разбор путей блога', () => {
     ['/blog/my-post', 'my-post'],
     ['/blog/my-post/?q=1#h', 'my-post'],
     ['/blog/thread/series-1', null],
+    ['/blog/threads', null],
     ['/blog/tag/news', null],
+    ['/blog/tags', null],
     ['/blog/author/ivan', null],
+    ['/blog/authors', null],
+    ['/blog/rss.xml', null],
     ['/blog', null],
     ['/shop/item', null],
   ])('articleSlugFromPath(%s) -> %s', (path, expected) => {

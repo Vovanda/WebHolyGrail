@@ -1,9 +1,17 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { getAuthorBySlug, getSiteSettings, listArticles } from '@/lib/api-client';
+import {
+  getAuthorBySlug,
+  getSiteSettings,
+  listArticles,
+  listThreadSummaries,
+} from '@/lib/api-client';
+import { buildAuthorBreadcrumbs } from '@/lib/blog-navigation';
 import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PostList } from '@/blocks/primitives/Blog/PostList';
+import { ThreadCard } from '@/blocks/primitives/Blog/ThreadCard';
 import { Pagination } from '@/blocks/primitives/Pagination';
 import { SectionEyebrow } from '@/blocks/primitives/SectionEyebrow';
 import { MediaImage } from '@/blocks/primitives/Media';
@@ -47,30 +55,33 @@ export default async function AuthorPage({
 
   const blogSettings = resolveBlogSettings(settings);
   const column = blogColumn(blogSettings.columnWidth);
-  const {
-    docs,
-    totalDocs,
-    totalPages,
-    page: currentPage,
-  } = await listArticles({
-    page,
-    limit: blogSettings.postsPerPage,
-    sort: blogSettings.defaultSort,
-    authorSlug: slug,
+  const [{ docs, totalDocs, totalPages, page: currentPage }, publicFeedCheck, authorThreads] =
+    await Promise.all([
+      listArticles({
+        page,
+        limit: blogSettings.postsPerPage,
+        sort: blogSettings.defaultSort,
+        authorSlug: slug,
+      }),
+      listArticles({
+        limit: 1,
+        authorSlug: slug,
+        excludeHiddenThreads: true,
+      }),
+      listThreadSummaries({ authorSlug: slug, limit: 12 }),
+    ]);
+
+  const nonEmptyThreads = authorThreads.filter((item) => item.articlesCount > 0);
+  const visibleThreads = nonEmptyThreads.slice(0, 6);
+  const breadcrumbs = buildAuthorBreadcrumbs(author, {
+    hasPublicFeedArticles: publicFeedCheck.totalDocs > 0,
   });
 
   return (
     <main
       className={`mx-auto ${column.className} px-4 md:px-6 pt-2 pb-8 md:pt-4 md:pb-12 flex flex-col gap-6 md:gap-8`}
     >
-      <Breadcrumbs
-        items={[
-          { label: 'Главная', href: '/' },
-          { label: 'Блог', href: '/blog' },
-          { label: author.name },
-        ]}
-        currentPath={`/blog/author/${slug}`}
-      />
+      <Breadcrumbs items={breadcrumbs} currentPath={`/blog/author/${slug}`} />
       <header className="flex items-start gap-4">
         {author.avatar?.url && (
           <MediaImage
@@ -106,6 +117,34 @@ export default async function AuthorPage({
           )}
         </div>
       </header>
+
+      {visibleThreads.length > 0 && (
+        <section className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <SectionEyebrow>Серии</SectionEyebrow>
+            {nonEmptyThreads.length > visibleThreads.length && (
+              <Link
+                href={`/blog/author/${slug}/threads`}
+                className="text-sm text-accent hover:underline underline-offset-4"
+              >
+                Все серии →
+              </Link>
+            )}
+          </div>
+          <div className="grid justify-center gap-5 md:gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),22rem))]">
+            {visibleThreads.map(({ thread, articlesCount, lastPublishedAt }) => (
+              <ThreadCard
+                key={thread.id}
+                thread={thread}
+                showAuthor={false}
+                articlesCount={articlesCount}
+                lastPublishedAt={lastPublishedAt}
+                variant="card"
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-col gap-5 md:gap-6">
         <SectionEyebrow aside={articleCount(totalDocs)}>Записи</SectionEyebrow>

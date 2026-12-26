@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { listArticles } from './api-client.engine';
+import { listArticles, listThreadSummaries } from './api-client.engine';
 
 const EMPTY_ARTICLES = {
   docs: [],
@@ -95,5 +95,86 @@ describe('listArticles — excludeHiddenThreads', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const articlesUrl = new URL(String(fetchMock.mock.calls[1]?.[0]));
     expect(articlesUrl.searchParams.get('where[status][equals]')).toBe('published');
+  });
+});
+
+describe('listThreadSummaries — authorSlug и excludeHidden', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('передаёт SQLite-safe where[or] для excludeHidden и depth=2', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          docs: [
+            {
+              id: 1,
+              slug: 'pub',
+              title: 'Публичный',
+              status: 'published',
+              hideFromBlogFeed: false,
+            },
+            { id: 2, slug: 'hid', title: 'Скрытый', status: 'published', hideFromBlogFeed: true },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          ...EMPTY_ARTICLES,
+          totalDocs: 3,
+          docs: [{ publishedAt: '2026-12-25T10:00:00Z' }],
+        }),
+      );
+
+    const res = await listThreadSummaries({ excludeHidden: true, limit: 12 });
+
+    const threadsUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(threadsUrl.pathname).toBe('/api/threads');
+    expect(threadsUrl.searchParams.get('depth')).toBe('2');
+    expect(threadsUrl.searchParams.get('where[or][0][hideFromBlogFeed][equals]')).toBe('false');
+    expect(threadsUrl.searchParams.get('where[or][1][hideFromBlogFeed][exists]')).toBe('false');
+    expect(res).toHaveLength(1);
+    expect(res[0]?.thread.slug).toBe('pub');
+    expect(res[0]?.articlesCount).toBe(3);
+  });
+
+  it('фильтрует по authorSlug и не прячет скрытые треды автора', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          docs: [
+            {
+              id: 1,
+              slug: 'modules',
+              title: 'Модули',
+              status: 'published',
+              hideFromBlogFeed: true,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          ...EMPTY_ARTICLES,
+          totalDocs: 5,
+          docs: [{ publishedAt: '2026-12-26T00:00:00Z' }],
+        }),
+      );
+
+    const res = await listThreadSummaries({ authorSlug: 'sawking-tech', limit: 12 });
+
+    const threadsUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(threadsUrl.searchParams.get('where[author.slug][equals]')).toBe('sawking-tech');
+    expect(threadsUrl.searchParams.get('where[or][0][hideFromBlogFeed][equals]')).toBeNull();
+    expect(res).toHaveLength(1);
+    expect(res[0]?.thread.slug).toBe('modules');
   });
 });

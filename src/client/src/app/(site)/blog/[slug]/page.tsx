@@ -4,6 +4,7 @@ import { resolveDisplay } from 'contracts';
 import type { MediaRef } from 'contracts';
 
 import { getArticleBySlug, getSiteSettings, listArticles } from '@/lib/api-client';
+import { buildArticleBreadcrumbs } from '@/lib/blog-navigation';
 import { editorPass } from '@/lib/editor';
 import { RefreshOnSave } from '@/blocks/primitives/RefreshOnSave';
 import { PreviewLiveData } from '@/blocks/primitives/PreviewLiveData';
@@ -107,29 +108,18 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
   const display = resolveDisplay(article, blogSettings);
 
   // Если статья в треде — подтянуть siblings
-  const threadSiblings = article.thread
-    ? (await listArticles({ threadSlug: article.thread.slug, limit: 10 })).docs.filter(
-        (a) => a.id !== article.id,
-      )
+  const threadAllArticles = article.thread
+    ? (await listArticles({ threadSlug: article.thread.slug, limit: 10 })).docs
     : [];
+  const threadSiblings = threadAllArticles.filter((a) => a.id !== article.id);
+  const breadcrumbs = buildArticleBreadcrumbs(article, threadAllArticles);
 
   return (
     <article
       className={`article-flow mx-auto ${column.className} px-4 md:px-6 pt-2 pb-8 md:pt-4 md:pb-12 flex flex-col gap-6`}
     >
       <div className="flow-wide">
-        <Breadcrumbs
-          items={[
-            { label: 'Главная', href: '/' },
-            { label: 'Блог', href: '/blog' },
-            ...(article.thread
-              ? [{ label: article.thread.title, href: `/blog/thread/${article.thread.slug}` }]
-              : []),
-            { label: article.title },
-          ]}
-          copyLink
-          currentPath={`/blog/${slug}`}
-        />
+        <Breadcrumbs items={breadcrumbs} copyLink currentPath={`/blog/${slug}`} />
       </div>
       <RefreshOnSave />
       <PreviewLiveData />

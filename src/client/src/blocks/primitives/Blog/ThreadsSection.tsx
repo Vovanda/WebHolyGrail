@@ -76,6 +76,7 @@ export async function ThreadsSection({ node, className }: ThreadsSectionProps) {
           <ThreadCard
             key={thread.id}
             thread={thread}
+            showAuthor={data.showAuthor ?? true}
             articlesCount={articlesCount}
             lastPublishedAt={lastPublishedAt}
             variant={list ? 'compact' : 'card'}
@@ -110,5 +111,21 @@ async function fetchSummaries(data: ThreadsSectionData): Promise<ReadonlyArray<B
     return listThreadSummaries({ ids });
   }
 
-  return listThreadSummaries({ limit: data.limit ?? 12 });
+  if (data.source === 'by-author') {
+    const authorSlug = relationSlug(data.author);
+    if (!authorSlug) return [];
+    return listThreadSummaries({ authorSlug, limit: data.limit ?? 12 });
+  }
+
+  return listThreadSummaries({
+    limit: data.limit ?? 12,
+    excludeHidden: !data.includeHidden,
+  });
+}
+
+function relationSlug(
+  value: { slug?: string } | string | number | null | undefined,
+): string | null {
+  if (value && typeof value === 'object' && typeof value.slug === 'string') return value.slug;
+  return null;
 }

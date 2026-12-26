@@ -177,11 +177,18 @@ mirror	src/client/src/app/(site)/blog/[slug]/page.tsx
 mirror	src/client/src/app/(site)/blog/[slug]/show-lead.test.ts
 mirror	src/client/src/app/(site)/blog/author/[slug]/article-count.test.ts
 mirror	src/client/src/app/(site)/blog/author/[slug]/page.tsx
+mirror	src/client/src/app/(site)/blog/author/[slug]/threads/page.tsx
+mirror	src/client/src/app/(site)/blog/author/page.tsx
+mirror	src/client/src/app/(site)/blog/authors/page.tsx
 mirror	src/client/src/app/(site)/blog/layout.tsx
 mirror	src/client/src/app/(site)/blog/page.tsx
 mirror	src/client/src/app/(site)/blog/rss.xml/route.ts
 mirror	src/client/src/app/(site)/blog/tag/[slug]/page.tsx
+mirror	src/client/src/app/(site)/blog/tag/page.tsx
+mirror	src/client/src/app/(site)/blog/tags/page.tsx
 mirror	src/client/src/app/(site)/blog/thread/[slug]/page.tsx
+mirror	src/client/src/app/(site)/blog/thread/page.tsx
+mirror	src/client/src/app/(site)/blog/threads/page.tsx
 mirror	src/client/src/app/(site)/cart/page.tsx
 mirror	src/client/src/app/(site)/channel/[channel]/p/[code]/page.tsx
 mirror	src/client/src/app/(site)/channel/[channel]/page.tsx
@@ -488,6 +495,8 @@ overlay	src/client/src/lib/api-client-hidden-threads.test.ts
 overlay	src/client/src/lib/api-client.engine.ts
 overlay	src/client/src/lib/aspect-rows.test.ts
 overlay	src/client/src/lib/aspect-rows.ts
+overlay	src/client/src/lib/blog-navigation.test.ts
+overlay	src/client/src/lib/blog-navigation.ts
 overlay	src/client/src/lib/blog-settings.test.ts
 overlay	src/client/src/lib/blog-settings.ts
 overlay	src/client/src/lib/card-rows.ts
@@ -771,6 +780,8 @@ overlay	src/cms/migrations/20261225_051049_pages_priority.json
 overlay	src/cms/migrations/20261225_051049_pages_priority.ts
 overlay	src/cms/migrations/20261225_204848_thread_hide_from_blog_feed.json
 overlay	src/cms/migrations/20261225_204848_thread_hide_from_blog_feed.ts
+overlay	src/cms/migrations/20261226_073232_thread_author_and_block_filters.json
+overlay	src/cms/migrations/20261226_073232_thread_author_and_block_filters.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts

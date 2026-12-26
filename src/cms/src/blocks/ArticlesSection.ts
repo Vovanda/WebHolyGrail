@@ -40,6 +40,7 @@ const articlesSectionBlockBase: Block = {
         { label: 'Последние статьи', value: 'latest' },
         { label: 'По тегу', value: 'by-tag' },
         { label: 'Из серии (thread)', value: 'by-thread' },
+        { label: 'По автору', value: 'by-author' },
         { label: 'Выбрать вручную', value: 'manual' },
       ],
       admin: {
@@ -60,6 +61,13 @@ const articlesSectionBlockBase: Block = {
       type: 'relationship',
       relationTo: 'threads',
       admin: { condition: (_data, siblingData) => siblingData?.source === 'by-thread' },
+    },
+    {
+      name: 'author',
+      label: 'Автор',
+      type: 'relationship',
+      relationTo: 'authors',
+      admin: { condition: (_data, siblingData) => siblingData?.source === 'by-author' },
     },
     {
       name: 'items',
