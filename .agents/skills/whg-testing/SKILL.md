@@ -1,6 +1,6 @@
 ---
 name: whg-testing
-description: Проектный стандарт тестирования и живого визуального QA (уровень Senior QA/SDET) в Web Holy Grail — unit/typecheck/schema/zones/build, полный локальный стенд с Docker MinIO и миграциями, живое протыкивание в Chrome через chrome-devtools MCP, эвристики STATE/BOUNDARIES/INTERACTION/ENVIRONMENT, Playwright + axe-core + визуальная регрессия. Триггерить КАЖДЫЙ РАЗ после правок UI/блоков/меню/панелей/блога/магазина/API, перед закрытием пункта плана, перед PR и релизом.
+description: Проектный стандарт тестирования и живого визуального QA (уровень Senior QA/SDET) в Web Holy Grail — unit/typecheck/schema/zones/build, QA-стенд (`pnpm qa:prepare`) и Bruno (`pnpm test:api`), обязательный аудит JSON-логов (`client-ux`, `client-ssr`, `cms`) и `/admin/observability` при локальном смоке и в CI, живое протыкивание в Chrome через chrome-devtools MCP, эвристики STATE/BOUNDARIES/INTERACTION/ENVIRONMENT, Playwright + axe-core + визуальная регрессия. Триггерить КАЖДЫЙ РАЗ после правок UI/блоков/меню/панелей/блога/магазина/API, перед закрытием пункта плана, перед PR и релизом.
 ---
 
 # Skill: whg-testing
@@ -24,12 +24,14 @@ description: Проектный стандарт тестирования и ж�
 4. Если добавлялись/перемещались файлы — `node scripts/zones.mjs --check`.
 5. Перед PR — production-сборка `pnpm --filter client build` (`tsc --noEmit` не ловит ошибки Next.js бандлера и Server/Client границ).
 
-## Фаза 1: полноценный локальный стенд (без костылей и `N/A`)
+## Фаза 1: полноценный локальный стенд, `seed:qa` и Bruno API (без костылей и `N/A`)
 
-1. **Хранилище медиа (MinIO `:9000`):** если `.env.local` использует `S3_BUCKET` / `localhost:9000` — сначала проверить `docker info`. Если Docker Desktop не запущен, поднять его самостоятельно (`Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`) и выполнить `pnpm minio:up`. Нельзя прогонять визуальный смок с десятками `net::ERR_CONNECTION_REFUSED` на картинках и фонах.
-2. **Миграции на локальной БД:** перед запуском `cms` убедиться, что `pnpm --filter cms migrate:status` показывает все миграции `Ran = Yes` (перед накатом новой миграции — бэкап файла `.db`).
-3. **Стенд:** поднять `cms` (`:3001`) + `client` (`:3000`) и дождаться `Ready` в логах (убедиться, что нет ошибок старта).
-4. **Полнота тестовых данных:** тестовая среда должна содержать все сущности под проверяемые сценарии (главная с секциями и фоном, `/blog` с авторами, сериями, тегами и длинной статьёй с `h2`/`h3`, меню с подменю `> 12` пунктов, `/roadmap` с `Timeline`, магазин). Если сценарий упёрся в `N/A` из-за пустой БД — это не пройденная проверка: нужно либо переключиться на полную QA-базу, либо досеять через Payload REST API (никогда не писать контент в SQL/миграции).
+1. **Эталонный QA-стенд без MinIO/Infisical (быстрый путь):** `pnpm qa:prepare` поднимает детерминированную локальную базу `src/cms/data/qa.db` со всеми сущностями (страницы, блог, длинная статья, большое подменю `> 12`, магазин, специалисты, закрытое видео с кодом `QA2027`, черновики, заполненные реквизиты `/privacy`). Поднимать стенд на `next start` или `NO_INFISICAL=1 NO_DOTENV=1 DATABASE_URI=file:./data/qa.db S3_BUCKET= ./dev.sh`.
+2. **Хранилище медиа (MinIO `:9000`):** если `.env.local` использует `S3_BUCKET` / `localhost:9000` — сначала проверить `docker info`. Если Docker Desktop не запущен, поднять его самостоятельно (`Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`) и выполнить `pnpm minio:up`. Нельзя прогонять визуальный смок с десятками `net::ERR_CONNECTION_REFUSED` на картинках и фонах.
+3. **Миграции на локальной БД:** перед запуском `cms` убедиться, что `pnpm --filter cms migrate:status` показывает все миграции `Ran = Yes` (перед накатом новой миграции — бэкап файла `.db`).
+4. **Стенд и `/api/health`:** поднять `cms` (`:3001`) + `client` (`:3000`), дождаться `200 OK` на `GET /api/health` у обоих сервисов (убедиться, что нет ошибок старта и деградации `sqlite`).
+5. **API-контракты и безопасность (`Bruno`):** прогнать `pnpm test:api` против живого локального стенда (`01-smoke`, `02-security`, `03-scenarios` — изоляция черновиков, ПДн, HLS-ключей, `/internal/telemetry`, `/api/observability/*`, магазин, формы). Для проверки продакшена использовать строго `pnpm test:api:prod` (read-only, мутации заблокированы на уровне раннера).
+6. **Полнота тестовых данных:** тестовая среда должна содержать все сущности под проверяемые сценарии (главная с секциями и фоном, `/blog` с авторами, сериями, тегами и длинной статьёй с `h2`/`h3`, меню с подменю `> 12` пунктов, `/roadmap` с `Timeline`, магазин). Если сценарий упёрся в `N/A` из-за пустой БД — это не пройденная проверка: нужно переключиться на `pnpm qa:prepare` либо досеять через Payload REST API (никогда не писать контент в SQL/миграции).
 
 ## Фаза 2: живое протыкивание в Chrome (`chrome-devtools` MCP)
 
@@ -51,11 +53,17 @@ description: Проектный стандарт тестирования и ж�
 
 Каждая предметная проверка WHG оценивается строго **`PASS`** или **`FAIL`** (без «OK с оговорками»):
 
-1. **Консоль и рантайм:**
+1. **Консоль, рантайм, JSON-логи (3 потока) и `/admin/observability`:**
    - `0` `pageerror`, `0` `console.error` (включая React hydration mismatch).
    - `0` dev-оверлеев (`nextjs-portal` не содержит бейджа `Issue`).
    - `0` битых изображений (`img.complete && img.naturalWidth === 0` = 0) и `0` неожиданных `404`/`500` в сети.
    - `0` горизонтального переполнения (`document.documentElement.scrollWidth <= window.innerWidth`).
+   - **Обязательный аудит JSON-логов во время локального смока и CI:** смотреть stdout-логи `client` и `cms` за время прогона:
+     - `client-ux`: события приходят (`202` на `/internal/telemetry`), `0` неожиданных `level: "error"`, `0` битых картинок (`media_image_error`) и срывов HLS;
+     - `client-ssr`: `0` `level: "error"`, нет `FALLBACK_SITE_SETTINGS` и всплесков `ssr_slow_render > 800ms`;
+     - `cms`: `0` `level: "error"`, нет `SQLITE_BUSY`, нет деградации `health_degraded` и утечек секретов/ПДн;
+     - сквозной `x-request-id` присутствует в ответах и совпадает с `correlation_id` в логах.
+   - **Встроенный дашборд `/admin/observability`:** при локальном смоке и после правок наблюдаемости открыть `/admin/observability` под редактором/админом — убедиться, что отображаются живой статус компонентов, события прогона, срезы (`24ч`–`1 год`) и нет ошибок консоли.
 2. **Обе темы (светлая и тёмная) и брендинг-контраст:**
    - Переключить тему и проверить активные пункты меню (`--color-accent-ink` поверх `--color-accent-soft` обязан держать WCAG AA `>= 4.5:1`), разделители (без сломанных Tailwind v3 `/opacity` поверх CSS-переменных), `hover` и `:active`.
 3. **Навигация, меню и боковые панели (`SidePanel` / `SideTreePanel` / `NavDrawer`):**
@@ -96,4 +104,5 @@ description: Проектный стандарт тестирования и ж�
 
 - `whg-components` — правила проектирования кубиков и примитивов
 - `whg-payload-migration` — бэкап, миграции и `check:schema`
+- `docs/whg/58-observability.md`, `docs/whg/59-qa-stand.md`, `docs/whg/60-api-tests-bruno.md`, `docs/whg/61-ci-pipeline.md`
 - `docs/ux/primitives/side-tree-panel.md`, `docs/ux/primitives/smooth-jump.md`
