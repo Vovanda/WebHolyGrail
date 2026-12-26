@@ -322,7 +322,7 @@ export function DetailDrawer({
           if (!open) setLeaving(false);
         }}
         className={cn(
-          'fixed z-[61] overflow-y-auto overscroll-contain bg-bg',
+          'fixed z-[61] bg-bg',
           /*
             Окно в середине экрана только растворяется - размеры не меняются.
 
@@ -333,17 +333,17 @@ export function DetailDrawer({
           'transition-opacity ease-out',
           placement === 'center'
             ? cn(
-                'left-1/2 top-1/2 w-[min(92vw,560px)] max-h-[85vh] -translate-x-1/2 -translate-y-1/2',
+                'left-1/2 top-1/2 flex w-[min(92vw,560px)] max-h-[88dvh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden',
                 'rounded-2xl border border-border shadow-[var(--shadow-overlay)]',
                 open ? 'opacity-100 duration-200' : 'pointer-events-none opacity-0 duration-150',
               )
             : cn(
-                'transition-transform duration-300',
+                'overflow-y-auto overscroll-contain transition-transform duration-300',
                 'top-0 left-0 h-full w-full max-w-[440px]',
                 'shadow-[var(--shadow-overlay-side)]',
                 open ? 'translate-x-0' : '-translate-x-full',
+                className,
               ),
-          className,
         )}
       >
         {/* Закрытие — та же кнопка-действие, что бургер и закрытие панели. */}
@@ -375,7 +375,13 @@ export function DetailDrawer({
             <path d="M6 6l12 12M6 18L18 6" />
           </svg>
         </button>
-        {(open || leaving) && children}
+        {placement === 'center' ? (
+          <div className={cn('overflow-y-auto overscroll-contain', className)}>
+            {(open || leaving) && children}
+          </div>
+        ) : (
+          (open || leaving) && children
+        )}
       </aside>
     </>
   );

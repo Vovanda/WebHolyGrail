@@ -318,6 +318,7 @@ mirror	src/client/src/blocks/primitives/PageRef.tsx
 mirror	src/client/src/blocks/primitives/Pagination.tsx
 mirror	src/client/src/blocks/primitives/PhotoCountBadge.tsx
 mirror	src/client/src/blocks/primitives/PhotoLightbox.tsx
+mirror	src/client/src/blocks/primitives/PopupClose.test.tsx
 mirror	src/client/src/blocks/primitives/PreviewLinkGuard.tsx
 mirror	src/client/src/blocks/primitives/PreviewLiveData.tsx
 mirror	src/client/src/blocks/primitives/PreviewScrollFollower.tsx

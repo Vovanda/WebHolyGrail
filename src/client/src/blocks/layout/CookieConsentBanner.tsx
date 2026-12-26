@@ -48,7 +48,7 @@ export function CookieConsentBanner({ enabled }: { readonly enabled: boolean }) 
       aria-label="Настройки cookie"
       className="fixed inset-x-0 bottom-0 z-[60] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
     >
-      <div className="mx-auto w-full max-w-wide rounded-xl border border-border bg-surface p-4 shadow-lg text-ink">
+      <div className="mx-auto w-full max-w-wide max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-4 shadow-lg text-ink">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <p className="text-xs sm:text-sm text-muted leading-relaxed">
             Мы используем cookie для работы сайта и, с вашего согласия, для аналитики и рекламы.{' '}

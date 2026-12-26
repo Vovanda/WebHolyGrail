@@ -80,17 +80,22 @@ export function NavDrawer({
         data-side={side}
         aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
         aria-expanded={open}
+        aria-hidden={open}
+        tabIndex={open ? -1 : 0}
         onClick={() => setOpen((v) => !v)}
         className={[
           // Вид у всех кнопок-действий один и описан в стилях: они стоят в одной
           // полосе по верху окна и разными читались бы как чужие друг другу.
+          // Кнопка остаётся в DOM, чтобы :has([data-part='nav-drawer-toggle']) в globals.css
+          // сохранял геометрию шапки; при открытом drawer'е закрытие идёт кнопкой внутри шапки aside.
           'action-button action-button--floating yarl__no_scroll_padding z-50',
+          open ? 'invisible pointer-events-none' : '',
           isLeft
             ? 'left-[calc(var(--floating-inset-left,var(--side-gutter,0px))+24px)]'
             : 'left-[calc(var(--vw,100vw)-var(--floating-inset-right,var(--side-gutter,0px))-24px-var(--action-button-size,2.25rem))]',
         ].join(' ')}
       >
-        {open ? <IconX /> : <IconBurger />}
+        <IconBurger />
       </button>
 
       <div
@@ -148,9 +153,18 @@ export function NavDrawer({
             </span>
           </Link>
 
-          {/* Смена темы рядом с названием: меню открыто - переключатель под рукой. */}
-          <div className="ml-auto flex items-center gap-2">
+          {/* Смена темы и крестик закрытия в шапке drawer: всегда видны поверх полотна на любой ширине. */}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <ThemeToggle />
+            <button
+              type="button"
+              data-part="nav-drawer-close"
+              aria-label="Закрыть меню"
+              onClick={() => setOpen(false)}
+              className="action-button shrink-0"
+            >
+              <IconX />
+            </button>
           </div>
         </div>
 

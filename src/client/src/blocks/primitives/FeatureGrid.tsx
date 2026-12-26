@@ -401,8 +401,6 @@ function FeatureModal({
   readonly item: FeatureItem;
   readonly onClose: () => void;
 }) {
-  const modalImages = imagesOf(item);
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
@@ -418,7 +416,19 @@ function FeatureModal({
     предка с фильтром или трансформом, а не от экрана, и затемнение не
     накрывало бы липкую шапку.
   */
-  return createPortal(
+  return createPortal(<FeatureModalDialog item={item} onClose={onClose} />, document.body);
+}
+
+/** Содержимое модалки карточки — вынесено для прямой проверки разметки в unit-тестах. */
+export function FeatureModalDialog({
+  item,
+  onClose,
+}: {
+  readonly item: FeatureItem;
+  readonly onClose: () => void;
+}) {
+  const modalImages = imagesOf(item);
+  return (
     <div
       role="presentation"
       onClick={onClose}
@@ -426,75 +436,81 @@ function FeatureModal({
     >
       <div
         role="dialog"
+        aria-modal="true"
         aria-labelledby="feature-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="relative my-auto w-full max-w-md rounded-2xl bg-bg border border-border shadow-lg p-7"
+        className="relative my-auto flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-bg shadow-lg"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Закрыть"
-          className="absolute top-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-md text-muted hover:text-ink hover:bg-surface-hover transition-colors"
+          data-part="modal-close"
+          className="absolute top-3 right-3 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg/90 text-ink shadow-sm backdrop-blur-sm hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors"
         >
           <X size={18} />
         </button>
-        {modalImages.length > 0 ? (
-          <div className="mb-5 -mx-7 -mt-7 overflow-hidden rounded-t-2xl">
-            {/* Картинка услуги — это афиша с текстом: в модалке он мелкий, а по
-                клику открывается во весь экран с зумом. */}
-            <PhotoLightbox
-              slides={modalImages.map((image) => ({
-                src: resolveMediaUrl(image) ?? '',
-                alt: item.title,
-              }))}
-              groupId={`feature-${item.title}`}
-            >
-              {(open) => (
-                <CardMedia
-                  images={modalImages}
-                  place={MODAL_PLACE}
-                  alt={item.title}
-                  ratio="16/10"
-                  natural
-                  onPick={open}
-                />
-              )}
-            </PhotoLightbox>
-          </div>
-        ) : (
-          <div className="mb-4">
-            <Icon
-              icon={item.icon}
-              label={item.title}
-              size={48}
-              background="accent-soft"
-              innerScale={0.55}
-            />
-          </div>
-        )}
-        <h3 id="feature-modal-title" className="font-display text-xl font-semibold text-ink">
-          {item.title}
-        </h3>
-        {item.subtitle && <div className="text-sm text-muted mt-1">{item.subtitle}</div>}
-        {item.details && (
-          <p className="mt-4 text-sm text-ink/85 leading-relaxed whitespace-pre-line">
-            {item.details}
-          </p>
-        )}
-        {item.href && (
-          <Link
-            href={item.href}
-            {...(isExternal(item.href)
-              ? { target: '_blank', rel: 'noopener noreferrer' }
-              : { onClick: onClose })}
-            className="mt-6 inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-fg hover:bg-accent-hover transition-colors"
+        <div className="overflow-y-auto overscroll-contain p-7">
+          {modalImages.length > 0 ? (
+            <div className="mb-5 -mx-7 -mt-7 overflow-hidden">
+              {/* Картинка услуги — это афиша с текстом: в модалке он мелкий, а по
+                  клику открывается во весь экран с зумом. */}
+              <PhotoLightbox
+                slides={modalImages.map((image) => ({
+                  src: resolveMediaUrl(image) ?? '',
+                  alt: item.title,
+                }))}
+                groupId={`feature-${item.title}`}
+              >
+                {(open) => (
+                  <CardMedia
+                    images={modalImages}
+                    place={MODAL_PLACE}
+                    alt={item.title}
+                    ratio="16/10"
+                    natural
+                    onPick={open}
+                  />
+                )}
+              </PhotoLightbox>
+            </div>
+          ) : (
+            <div className="mb-4">
+              <Icon
+                icon={item.icon}
+                label={item.title}
+                size={48}
+                background="accent-soft"
+                innerScale={0.55}
+              />
+            </div>
+          )}
+          <h3
+            id="feature-modal-title"
+            className="pr-10 font-display text-xl font-semibold text-ink"
           >
-            Подробнее
-            {isExternal(item.href) ? <ArrowUpRight size={16} /> : <ArrowRight size={16} />}
-          </Link>
-        )}
+            {item.title}
+          </h3>
+          {item.subtitle && <div className="text-sm text-muted mt-1">{item.subtitle}</div>}
+          {item.details && (
+            <p className="mt-4 text-sm text-ink/85 leading-relaxed whitespace-pre-line">
+              {item.details}
+            </p>
+          )}
+          {item.href && (
+            <Link
+              href={item.href}
+              {...(isExternal(item.href)
+                ? { target: '_blank', rel: 'noopener noreferrer' }
+                : { onClick: onClose })}
+              className="mt-6 inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-fg hover:bg-accent-hover transition-colors"
+            >
+              Подробнее
+              {isExternal(item.href) ? <ArrowUpRight size={16} /> : <ArrowRight size={16} />}
+            </Link>
+          )}
+        </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }

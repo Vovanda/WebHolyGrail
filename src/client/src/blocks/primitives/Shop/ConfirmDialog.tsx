@@ -78,12 +78,35 @@ export function ConfirmDialog({
         // Клик мимо панели попадает в сам dialog - это клик по фону.
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
-      className="w-[min(92vw,440px)] rounded-2xl border border-border bg-bg p-0 text-ink shadow-[var(--shadow-overlay)]"
+      className="w-[min(92vw,440px)] max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-bg p-0 text-ink shadow-[var(--shadow-overlay)]"
     >
       <div data-part="panel" className="grid gap-4 p-6">
-        <h2 id={titleId} data-part="title" className="text-lg font-semibold">
-          {title}
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={titleId} data-part="title" className="text-lg font-semibold">
+            {title}
+          </h2>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            aria-label="Закрыть"
+            data-part="dialog-close"
+            className="inline-flex h-10 w-10 shrink-0 -mr-2 -mt-2 items-center justify-center rounded-full text-muted hover:bg-surface-hover hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
         {text && (
           <p id={textId} data-part="text" className="text-muted">
             {text}
