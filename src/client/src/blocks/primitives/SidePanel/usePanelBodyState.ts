@@ -77,6 +77,7 @@ export function attachPanelBodyState({
         delete body.dataset[dataKey];
         delete body.dataset[ownerKey];
         body.style.removeProperty(cssKey);
+        syncLayout();
       }
     });
   };

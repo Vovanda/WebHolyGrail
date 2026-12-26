@@ -50,6 +50,12 @@ export function NavDrawer({
   }, [currentPath]);
 
   useEffect(() => {
+    const onExternalClose = () => setOpen(false);
+    window.addEventListener('whg:nav-drawer-close', onExternalClose);
+    return () => window.removeEventListener('whg:nav-drawer-close', onExternalClose);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('keydown', onKey);

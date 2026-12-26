@@ -81,31 +81,36 @@ describe('attachPanelBodyState', () => {
   );
 
   it.each([
-    ['новая страница держит панель открытой - состояние сохраняется', true, true],
-    ['на новой странице панели нет - состояние снимается', false, false],
-  ] as const)('размонтирование при isStillOpen=true: %s', (_name, hasPanel, shouldKeep) => {
-    const { body, dataset, css } = makeBody();
-    const frames: Array<() => void> = [];
+    ['новая страница держит панель открытой - состояние сохраняется', true, true, 1],
+    ['на новой странице панели нет - состояние снимается и вызывается syncLayout', false, false, 2],
+  ] as const)(
+    'размонтирование при isStillOpen=true: %s',
+    (_name, hasPanel, shouldKeep, expectedSyncCalls) => {
+      const { body, dataset, css } = makeBody();
+      const frames: Array<() => void> = [];
+      const syncLayout = vi.fn();
 
-    const cleanup = attachPanelBodyState({
-      body,
-      side: 'right',
-      width: '352px',
-      isStillOpen: () => true,
-      hasOpenPanel: () => hasPanel,
-      syncLayout: vi.fn(),
-      scheduleFrame: (cb) => frames.push(cb),
-    });
+      const cleanup = attachPanelBodyState({
+        body,
+        side: 'right',
+        width: '352px',
+        isStillOpen: () => true,
+        hasOpenPanel: () => hasPanel,
+        syncLayout,
+        scheduleFrame: (cb) => frames.push(cb),
+      });
 
-    cleanup();
-    // Синхронно на кадре перехода состояние ещё не сносится.
-    expect(dataset['sidePanelRight']).toBe('open');
-    expect(css.get('--side-panel-right')).toBe('352px');
+      cleanup();
+      // Синхронно на кадре перехода состояние ещё не сносится.
+      expect(dataset['sidePanelRight']).toBe('open');
+      expect(css.get('--side-panel-right')).toBe('352px');
 
-    frames[0]!();
-    expect(dataset['sidePanelRight'] === 'open').toBe(shouldKeep);
-    expect(css.has('--side-panel-right')).toBe(shouldKeep);
-  });
+      frames[0]!();
+      expect(dataset['sidePanelRight'] === 'open').toBe(shouldKeep);
+      expect(css.has('--side-panel-right')).toBe(shouldKeep);
+      expect(syncLayout).toHaveBeenCalledTimes(expectedSyncCalls);
+    },
+  );
 
   it('быстрое повторное открытие до кадра очистки не затирается старым кадром размонтирования', () => {
     const { body, dataset, css } = makeBody();

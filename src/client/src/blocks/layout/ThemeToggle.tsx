@@ -56,7 +56,7 @@ export function ThemeToggle({ className }: { readonly className?: string }) {
   const Icon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor;
 
   return (
-    <span data-part="theme-toggle-slot" className="inline-flex items-center gap-1">
+    <span className="inline-flex items-center gap-1">
       <button
         type="button"
         data-part="theme-toggle"
@@ -70,6 +70,8 @@ export function ThemeToggle({ className }: { readonly className?: string }) {
       >
         <Icon size={18} />
       </button>
+      {/* Выделенный пустой контейнер для опциональных доменных порталов (без смешения с детьми кнопки). */}
+      <span data-part="theme-toggle-slot" className="contents" />
     </span>
   );
 }

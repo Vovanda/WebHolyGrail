@@ -111,22 +111,33 @@ export function BackdropRealityJump({
 
   const allFrames = useMemo(() => [...frames, finalFrame], [frames, finalFrame]);
 
-  // Находим слоты рядом с переключателем темы (в Header и NavDrawer) для незаметной кнопки показа.
+  // Находим выделенные пустые слоты рядом с переключателем темы (в Header и NavDrawer).
   useEffect(() => {
+    let raf = 0;
     const collect = () => {
       const found = Array.from(
         document.querySelectorAll<HTMLElement>('[data-part="theme-toggle-slot"]'),
-      );
+      ).filter((el) => el.isConnected);
       setToggleSlots((prev) =>
         prev.length === found.length && prev.every((el, idx) => el === found[idx]) ? prev : found,
       );
     };
+    const scheduleCollect = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        collect();
+      });
+    };
     collect();
     const shell = document.querySelector('[data-site-shell]');
     if (!shell) return;
-    const mo = new MutationObserver(collect);
+    const mo = new MutationObserver(scheduleCollect);
     mo.observe(shell, { childList: true, subtree: true });
-    return () => mo.disconnect();
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      mo.disconnect();
+    };
   }, [pathname]);
 
   // 1. Вводная серия прыжков, скролл-смена и кинорежим показа по кнопке.
@@ -591,11 +602,10 @@ export function BackdropRealityJump({
           window.setTimeout(() => {
             if (!effectDisposed && myRun === runId) {
               if (isFirstShowcase) markShowcaseSeen();
-              // Теперь оболочка полностью прозрачна — тихо закрываем открытый NavDrawer без резкого скачка.
+              // Теперь оболочка полностью прозрачна — тихо закрываем NavDrawer кастомным событием
+              // (без фейкового Escape, который иначе дёргал бы SidePanel и history.back()).
               if (isManualShowcase) {
-                window.removeEventListener('keydown', onEarlyExitKey, true);
-                document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-                window.addEventListener('keydown', onEarlyExitKey, true);
+                window.dispatchEvent(new CustomEvent('whg:nav-drawer-close'));
               }
             }
             resolve();
@@ -808,23 +818,25 @@ export function BackdropRealityJump({
 
   return (
     <>
-      {toggleSlots.map((slot, idx) =>
-        createPortal(
-          <button
-            key={idx}
-            type="button"
-            data-part="backdrop-showcase-trigger"
-            onClick={() => triggerShowcaseRef.current?.()}
-            disabled={showcaseRunning}
-            aria-label="Показать смену реальностей фона"
-            title="Показать смену реальностей фона"
-            className="icon-button opacity-40 hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-          >
-            <Sparkles size={16} />
-          </button>,
-          slot,
-        ),
-      )}
+      {toggleSlots
+        .filter((slot) => slot.isConnected)
+        .map((slot, idx) =>
+          createPortal(
+            <button
+              key={idx}
+              type="button"
+              data-part="backdrop-showcase-trigger"
+              onClick={() => triggerShowcaseRef.current?.()}
+              disabled={showcaseRunning}
+              aria-label="Показать смену реальностей фона"
+              title="Показать смену реальностей фона"
+              className="icon-button opacity-40 hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+            >
+              <Sparkles size={16} />
+            </button>,
+            slot,
+          ),
+        )}
       {settledOverride && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}

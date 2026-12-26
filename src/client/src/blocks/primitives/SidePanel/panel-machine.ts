@@ -339,8 +339,9 @@ function handleClose(
   let historyOwned = state.historyOwned;
 
   if (!otherStillOpen) {
-    if (reason === 'unmount') {
-      // Размонтирование при смене маршрута: Next.js уже поменял историю, back() делать нельзя.
+    if (reason === 'unmount' || reason === 'link') {
+      // Переход по ссылке (<Link> / #anchor) или размонтирование при смене маршрута:
+      // браузер/Next.js сам меняет историю на новый URL — back() отменил бы переход.
       historyDepth = 0;
       historyOwned = false;
     } else if (historyOwned && historyDepth === 1) {

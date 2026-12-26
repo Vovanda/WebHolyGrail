@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ResolvedContextPanel } from 'contracts';
 
 import { SideTreePanel } from '@/blocks/primitives/SideTreePanel';
@@ -45,6 +45,8 @@ export function ContextNavPanel({
   // на новом маршруте до ответа провайдера не показываем устаревшую панель ни на один кадр.
   const panel = specialized || (!open && isPending) ? null : livePanel;
   const dockOpenOnSide = useSideDockOpen(panel?.side ?? 'left');
+  const panelSide = panel?.side ?? 'left';
+  const panelIcon = useMemo(() => <SidebarIcon side={panelSide} />, [panelSide]);
   if (!panel || !panel.visible || panel.items.length === 0) return null;
 
   const isLeft = panel.side === 'left';
@@ -59,10 +61,11 @@ export function ContextNavPanel({
       side={panel.side}
       width="min(22rem, 88vw)"
       title={panel.title || 'Навигация'}
-      icon={<SidebarIcon side={panel.side} />}
+      icon={panelIcon}
       ariaLabel={panel.title || 'Навигация по странице'}
       partPrefix="context-nav"
       keepOpenOnDesktop
+      manageHistory={false}
       defaultOpenRoots
       open={open}
       onOpenChange={setOpen}

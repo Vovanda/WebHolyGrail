@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import {
   getBrowserHistoryController,
@@ -252,6 +252,20 @@ export function notifyPanelClosed({
   return prevStatus === 'open' && prevId === id && next[side].status === 'closed';
 }
 
+/**
+ * Закрытие панели на стороне при переходе по ссылке внутри неё (`overlay`),
+ * без вызова `window.history.back()`, чтобы не отменять навигацию `<Link>` / `#anchor`.
+ */
+export function notifyLinkNavigation(side: PanelSide): boolean {
+  const prevStatus = machineState[side].status;
+  const next = dispatchDock({
+    type: 'CLOSE',
+    side,
+    reason: 'link',
+  });
+  return prevStatus === 'open' && next[side].status === 'closed';
+}
+
 /** Синхронизация автомата после завершения ресайза окна (`viewport:settled`). */
 export function notifyViewportSettled(): void {
   dispatchDock({ type: 'VIEWPORT_SETTLED' });
@@ -269,8 +283,19 @@ export function getDockMachineState(): DockMachineState {
 
 export function upsertDockPanel(entry: DockPanelEntry): void {
   ensureGlobalListeners();
+  const prev = registry.get(entry.id);
   registry.set(entry.id, entry);
-  emit();
+  const metaUnchanged =
+    prev !== undefined &&
+    prev.side === entry.side &&
+    prev.title === entry.title &&
+    prev.width === entry.width &&
+    prev.open === entry.open &&
+    prev.pinTab === entry.pinTab &&
+    prev.icon === entry.icon;
+  if (!metaUnchanged) {
+    emit();
+  }
 }
 
 export function removeDockPanel(id: string): void {
@@ -320,19 +345,21 @@ export function resetDockRegistryForTests(): void {
  * на этой стороне.
  */
 export function usePanelDock(entry: DockPanelEntry): readonly DockPanelEntry[] {
-  const {
-    id,
-    side,
-    title,
-    width,
+  const { id, side, title, width, icon, open, pinTab } = entry;
+  const callbacksRef = useRef({
+    activate: entry.activate,
+    deactivate: entry.deactivate,
+    deactivateFromDock: entry.deactivateFromDock,
+    onSuperseded: entry.onSuperseded,
     icon,
-    open,
-    pinTab,
-    activate,
-    deactivate,
-    deactivateFromDock,
-    onSuperseded,
-  } = entry;
+  });
+  callbacksRef.current = {
+    activate: entry.activate,
+    deactivate: entry.deactivate,
+    deactivateFromDock: entry.deactivateFromDock,
+    onSuperseded: entry.onSuperseded,
+    icon,
+  };
 
   useEffect(() => {
     upsertDockPanel({
@@ -340,27 +367,15 @@ export function usePanelDock(entry: DockPanelEntry): readonly DockPanelEntry[] {
       side,
       title,
       width,
-      icon,
+      icon: callbacksRef.current.icon,
       open,
       pinTab,
-      activate,
-      deactivate,
-      deactivateFromDock,
-      onSuperseded,
+      activate: () => callbacksRef.current.activate(),
+      deactivate: () => callbacksRef.current.deactivate(),
+      deactivateFromDock: () => callbacksRef.current.deactivateFromDock?.(),
+      onSuperseded: () => callbacksRef.current.onSuperseded?.(),
     });
-  }, [
-    id,
-    side,
-    title,
-    width,
-    icon,
-    open,
-    pinTab,
-    activate,
-    deactivate,
-    deactivateFromDock,
-    onSuperseded,
-  ]);
+  }, [id, side, title, width, open, pinTab]);
 
   useEffect(() => {
     return () => {

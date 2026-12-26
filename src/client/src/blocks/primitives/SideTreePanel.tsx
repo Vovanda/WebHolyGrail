@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { findActiveTrail, type NavNode } from 'contracts';
 
 import { SidePanel } from './SidePanel';
+import { notifyLinkNavigation } from './SidePanel/panel-dock';
 import { isDockedLayout } from './SidePanel/panel-layout';
 
 /** Собирает все якорные id (`#section` -> `section`) из дерева навигации. */
@@ -102,6 +103,7 @@ export function SideTreePanel({
   trigger,
   partPrefix = 'tree',
   defaultOpenRoots = false,
+  manageHistory,
 }: {
   readonly nodes: readonly NavNode[];
   readonly activeHref?: string | undefined;
@@ -116,17 +118,21 @@ export function SideTreePanel({
   readonly trigger: (api: { readonly open: () => void; readonly isOpen: boolean }) => ReactNode;
   readonly partPrefix?: string | undefined;
   readonly defaultOpenRoots?: boolean | undefined;
+  readonly manageHistory?: boolean | undefined;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const activeAnchor = useActiveAnchor(nodes);
-  if (nodes.length === 0) return null;
   const isControlled = open !== undefined;
   const currentOpen = isControlled ? open : ownOpen;
-  const handleOpenChange = (next: boolean) => {
-    if (!isControlled) setOwnOpen(next);
-    onOpenChange?.(next);
-  };
-  const trail = findActiveTrail(nodes, activeHref);
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (!isControlled) setOwnOpen(next);
+      onOpenChange?.(next);
+    },
+    [isControlled, onOpenChange],
+  );
+  const trail = useMemo(() => findActiveTrail(nodes, activeHref), [nodes, activeHref]);
+  if (nodes.length === 0) return null;
 
   return (
     <SidePanel
@@ -135,6 +141,7 @@ export function SideTreePanel({
       title={title}
       icon={icon}
       keepOpenOnDesktop={keepOpenOnDesktop}
+      manageHistory={manageHistory}
       open={currentOpen}
       onOpenChange={handleOpenChange}
       trigger={trigger}
@@ -144,7 +151,11 @@ export function SideTreePanel({
         aria-label={ariaLabel}
         onClick={(e) => {
           if ((e.target as Element).closest('a[href]') && !isDockedLayout()) {
-            handleOpenChange(false);
+            // Закрываем через автомат с reason='link', без window.history.back(),
+            // чтобы не отменять переход Next.js <Link> и якорные прыжки #section.
+            if (!notifyLinkNavigation(side)) {
+              handleOpenChange(false);
+            }
           }
         }}
       >

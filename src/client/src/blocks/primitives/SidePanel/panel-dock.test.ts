@@ -5,11 +5,13 @@ import {
   getDockMachineState,
   getDockSnapshot,
   isSideDockOpen,
+  notifyLinkNavigation,
   notifyPanelClosed,
   notifyPanelOpened,
   notifyRouteChanged,
   removeDockPanel,
   resetDockRegistryForTests,
+  subscribeDock,
   upsertDockPanel,
   visibleDockTabs,
   type DockPanelEntry,
@@ -144,6 +146,38 @@ describe('panel-dock registry', () => {
     notifyRouteChanged('/blog/video-block');
     expect(getDockMachineState().left.status).toBe('open');
     expect(getDockMachineState().historyOwned).toBe(false);
+    resetDockRegistryForTests();
+  });
+
+  it('upsertDockPanel не вызывает лишний emit при смене только ссылок колбэков', () => {
+    resetDockRegistryForTests();
+    const listener = vi.fn();
+    const unsub = subscribeDock(listener);
+    upsertDockPanel(makeEntry({ id: 'nav', side: 'left', title: 'Блог', open: true }));
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    upsertDockPanel(
+      makeEntry({
+        id: 'nav',
+        side: 'left',
+        title: 'Блог',
+        open: true,
+        activate: vi.fn(),
+        deactivate: vi.fn(),
+      }),
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsub();
+    resetDockRegistryForTests();
+  });
+
+  it('notifyLinkNavigation не ломает squeeze на ПК', () => {
+    resetDockRegistryForTests();
+    const deactivateFromDock = vi.fn();
+    upsertDockPanel(makeEntry({ id: 'nav', side: 'left', open: true, deactivateFromDock }));
+    notifyPanelOpened({ id: 'nav', side: 'left', width: '22rem', origin: 'user' });
+    expect(notifyLinkNavigation('left')).toBe(false);
+    expect(getDockMachineState().left.status).toBe('open');
     resetDockRegistryForTests();
   });
 });

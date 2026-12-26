@@ -406,4 +406,23 @@ describe('panel-machine (конечный автомат дока)', () => {
     expect(state.left.status).toBe('closed');
     expect(state.historyDepth).toBe(0);
   });
+
+  it('13) переход по ссылке внутри панели в overlay (reason: link) закрывает панель БЕЗ history.back(), чтобы не отменять навигацию', () => {
+    const opened = transitionDock(
+      createInitialDockState('overlay'),
+      { type: 'OPEN', id: 'nav', side: 'left', width: '22rem', origin: 'user' },
+      NARROW,
+    );
+    expect(opened.state.historyOwned).toBe(true);
+
+    const closed = transitionDock(
+      opened.state,
+      { type: 'CLOSE', side: 'left', reason: 'link' },
+      NARROW,
+    );
+    expect(closed.state.left.status).toBe('closed');
+    expect(closed.state.historyOwned).toBe(false);
+    expect(closed.state.historyDepth).toBe(0);
+    expect(closed.effects).toEqual([{ type: 'notify-close', ids: ['nav'] }]);
+  });
 });
