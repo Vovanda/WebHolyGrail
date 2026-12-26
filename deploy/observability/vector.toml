@@ -1,0 +1,42 @@
+# Конфигурация Vector для сбора JSON-логов Docker-контейнеров WHG в VictoriaLogs.
+
+[sources.docker_logs]
+type = "docker_logs"
+exclude_containers = ["whg-vector", "whg-victorialogs"]
+
+[transforms.parse_whg_json]
+type = "remap"
+inputs = ["docker_logs"]
+source = '''
+  .container = string(.container_name) ?? "unknown"
+  raw_msg = string(.message) ?? ""
+  parsed, err = parse_json(raw_msg)
+  if err == null && is_object(parsed) {
+    . = merge(., parsed)
+    ._msg = string(parsed.message) ?? string(parsed.event) ?? raw_msg
+    ._time = string(parsed.ts) ?? .timestamp
+  } else {
+    ._msg = raw_msg
+    ._time = .timestamp
+  }
+  if !exists(.site) || !is_string(.site) {
+    .site = replace(.container, r'-(cms|client)-(blue|green)$', "")
+  }
+  if !exists(.stream) || !is_string(.stream) {
+    .stream = "container"
+  }
+  if !exists(.level) || !is_string(.level) {
+    .level = "info"
+  }
+'''
+
+[sinks.victorialogs]
+type = "http"
+inputs = ["parse_whg_json"]
+uri = "http://victorialogs:9428/insert/jsonline?_stream_fields=site,stream,service,container&_msg_field=_msg&_time_field=_time"
+compression = "gzip"
+encoding.codec = "json"
+framing.method = "newline_delimited"
+healthcheck.enabled = false
+batch.max_bytes = 524288
+batch.timeout_secs = 2

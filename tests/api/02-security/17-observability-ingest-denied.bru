@@ -1,0 +1,32 @@
+meta {
+  name: Observability ingest denied without internal key
+  type: http
+  seq: 17
+  tags: [security, readonly]
+}
+
+post {
+  url: {{cmsUrl}}/api/observability/ingest
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "records": [
+      {
+        "stream": "client-ux",
+        "level": "info",
+        "module": "probe",
+        "event": "unauthorized_probe",
+        "message": "should be rejected"
+      }
+    ]
+  }
+}
+
+tests {
+  test("unauthenticated ingest is rejected with 403 or blocked by nginx (404)", function () {
+    expect([403, 404]).to.include(res.getStatus());
+  });
+}

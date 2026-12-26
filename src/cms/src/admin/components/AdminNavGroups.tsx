@@ -45,6 +45,10 @@ export function AdminNavGroups({
   const adminRoute = config.routes.admin;
   const folders = config.folders && config.folders.browseByFolder;
   const folderURL = formatAdminURL({ adminRoute, path: config.admin.routes.browseByFolder });
+  const observabilityURL = formatAdminURL({ adminRoute, path: '/observability' });
+  const observabilityActive =
+    pathname.startsWith(observabilityURL) &&
+    ['/', undefined].includes(pathname[observabilityURL.length]);
 
   return (
     <>
@@ -116,6 +120,40 @@ export function AdminNavGroups({
                 </Link>
               );
             })}
+            {group.label === 'Настройки' && (
+              <Link
+                href={observabilityURL}
+                prefetch={false}
+                aria-current={observabilityActive ? 'page' : undefined}
+                data-part="nav-link"
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '.3rem 0 .3rem calc(var(--base, 20px) * 0.75)',
+                  color: 'var(--theme-text)',
+                  fontWeight: observabilityActive ? 600 : 400,
+                  textDecoration: 'none',
+                }}
+              >
+                {observabilityActive && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: 'calc(var(--base, 20px) * -1)',
+                      top: '.3rem',
+                      bottom: '.3rem',
+                      width: 2,
+                      background: 'var(--theme-text)',
+                    }}
+                  />
+                )}
+                <span>Наблюдаемость</span>
+              </Link>
+            )}
           </AdminNavGroup>
         );
       })}

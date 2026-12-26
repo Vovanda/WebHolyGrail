@@ -115,6 +115,22 @@ curl -sS --fail --max-time 15 \
 SECRET_COUNT=$(wc -l < "$INFISICAL_ENV_FILE")
 echo "   ✓ fetched $SECRET_COUNT secrets → $INFISICAL_ENV_FILE (chmod 600)"
 
+# Единый ключ внутреннего транспорта телеметрии client -> cms.
+# Если не задан явно (или пустой) в Infisical, выводим детерминированный HMAC от
+# PAYLOAD_SECRET (сам PAYLOAD_SECRET в контейнер client при этом не передаётся).
+if ! grep -Eq '^WHG_TELEMETRY_INGEST_KEY=[^[:space:]]+' "$INFISICAL_ENV_FILE"; then
+  sed -i '/^WHG_TELEMETRY_INGEST_KEY=/d' "$INFISICAL_ENV_FILE"
+  PAYLOAD_SECRET_VAL=$(grep '^PAYLOAD_SECRET=' "$INFISICAL_ENV_FILE" | head -1 | cut -d= -f2- | xargs)
+  if [ -n "$PAYLOAD_SECRET_VAL" ]; then
+    DERIVED_TELEMETRY_KEY=$(printf '%s' "whg-telemetry-ingest-v1" \
+      | openssl dgst -sha256 -mac HMAC -macopt "key:$PAYLOAD_SECRET_VAL" 2>/dev/null \
+      | awk '{print $NF}')
+    if [ -n "$DERIVED_TELEMETRY_KEY" ]; then
+      printf 'WHG_TELEMETRY_INGEST_KEY=%s\n' "$DERIVED_TELEMETRY_KEY" >> "$INFISICAL_ENV_FILE"
+    fi
+  fi
+fi
+
 # Helper: оборачивает `docker compose ...` чтобы секреты подмешивались как --env-file.
 INFISICAL_RUN=(docker compose --env-file "$INFISICAL_ENV_FILE")
 

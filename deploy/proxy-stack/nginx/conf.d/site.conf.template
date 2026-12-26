@@ -117,6 +117,11 @@ server {
         proxy_pass http://<SITE_SLUG>_client;
     }
 
+    # Внутренний приём телеметрии (client -> cms по docker site-net) снаружи закрыт.
+    location = /api/observability/ingest {
+        return 404;
+    }
+
     # --- Payload (CMS) ---
     location /admin {
         include /etc/nginx/snippets/proxy-upstream.conf;

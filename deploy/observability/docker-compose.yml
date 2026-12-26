@@ -1,0 +1,98 @@
+# Централизованный стек наблюдаемости для VPS-флота Web Holy Grail (ADR-009):
+#   - VictoriaLogs (127.0.0.1:9428) — единое хранилище и поиск JSON-логов всех сайтов;
+#   - Vector — сборщик Docker-логов контейнеров WHG в VictoriaLogs;
+#   - Umami + PostgreSQL (127.0.0.1:3100) — безкуковая веб-аналитика (152-ФЗ).
+#
+# Запуск:
+#   cp .env.example .env && editor .env
+#   docker compose up -d
+# Наружу выставляется только через nginx с TLS и авторизацией (см. README.md).
+
+services:
+  victorialogs:
+    image: victoriametrics/victoria-logs:${VLOGS_TAG:-v1.18.0-victorialogs}
+    container_name: whg-victorialogs
+    command:
+      - -storageDataPath=/vlogs-data
+      - -retentionPeriod=${VLOGS_RETENTION_PERIOD:-90d}
+      - -retention.maxDiskSpaceUsageBytes=${VLOGS_MAX_DISK:-10GiB}
+      - -httpListenAddr=:9428
+    ports:
+      - '127.0.0.1:${VLOGS_PORT:-9428}:9428'
+    volumes:
+      - victorialogs-data:/vlogs-data
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    restart: unless-stopped
+
+  vector:
+    image: timberio/vector:${VECTOR_TAG:-0.44.0-alpine}
+    container_name: whg-vector
+    command: ['--config', '/etc/vector/vector.toml']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./vector.toml:/etc/vector/vector.toml:ro
+      - vector-data:/var/lib/vector
+    depends_on:
+      - victorialogs
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    restart: unless-stopped
+
+  umami-db:
+    image: postgres:16-alpine
+    container_name: whg-umami-db
+    environment:
+      POSTGRES_DB: ${UMAMI_DB_NAME:-umami}
+      POSTGRES_USER: ${UMAMI_DB_USER:-umami}
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in .env}
+    volumes:
+      - umami-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${UMAMI_DB_USER:-umami} -d ${UMAMI_DB_NAME:-umami}']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    restart: unless-stopped
+
+  umami:
+    image: ghcr.io/umami-software/umami:${UMAMI_TAG:-postgresql-v2.17.0}
+    container_name: whg-umami
+    environment:
+      DATABASE_URL: postgresql://${UMAMI_DB_USER:-umami}:${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in .env}@umami-db:5432/${UMAMI_DB_NAME:-umami}
+      APP_SECRET: ${UMAMI_APP_SECRET:?set UMAMI_APP_SECRET in .env}
+      DISABLE_TELEMETRY: '1'
+      PORT: '3000'
+    ports:
+      - '127.0.0.1:${UMAMI_PORT:-3100}:3000'
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O- http://127.0.0.1:3000/api/heartbeat || exit 1']
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    restart: unless-stopped
+
+volumes:
+  victorialogs-data:
+  vector-data:
+  umami-pgdata:

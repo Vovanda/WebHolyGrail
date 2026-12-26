@@ -103,4 +103,105 @@ test.describe('ADR-009: наблюдаемость, /api/health и /internal/tel
     const runtimeErrors = consoleErrors.filter((t) => !t.includes('status of 404'));
     expect(runtimeErrors).toEqual([]);
   });
+
+  test('встроенный дашборд /admin/observability показывает принятые события, срезы и сохраняет настройки', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.skip(process.env['QA_STAND'] !== '1', 'Требуется запущенный QA-стенд (QA_STAND=1)');
+
+    const cmsBase = (process.env['NEXT_PUBLIC_CMS_URL'] ?? 'http://127.0.0.1:3001').replace(
+      /\/$/,
+      '',
+    );
+    const origin = baseURL ?? 'http://127.0.0.1:3000';
+    const marker = `pw_dash_${Date.now()}`;
+
+    // 1. Отправляем событие через /internal/telemetry — клиент должен асинхронно доставить его в CMS telemetry.db.
+    const ingestRes = await request.post('/internal/telemetry', {
+      headers: { origin, 'content-type': 'application/json' },
+      data: {
+        events: [
+          {
+            level: 'info',
+            module: 'web-vitals',
+            event: 'cwv_lcp',
+            message: `LCP ${marker}`,
+            route: '/catalog',
+            durationMs: 1450,
+          },
+          {
+            level: 'warn',
+            module: 'playwright',
+            event: marker,
+            message: `Dashboard probe ${marker}`,
+            route: '/shop',
+          },
+        ],
+      },
+    });
+    expect(ingestRes.status()).toBe(202);
+
+    // 2. Авторизуемся в CMS через cookie в браузерном контексте.
+    const loginRes = await page.request.post(`${cmsBase}/api/users/login`, {
+      data: {
+        email: process.env['QA_ADMIN_EMAIL'] ?? 'qa@example.com',
+        password: process.env['QA_ADMIN_PASSWORD'] ?? 'qa-password-123',
+      },
+    });
+    expect(loginRes.status()).toBe(200);
+
+    // Даём буферу форвардера (250мс) доставить батч в CMS.
+    await page.waitForTimeout(600);
+
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto(`${cmsBase}/admin/observability`, { waitUntil: 'networkidle' });
+    const root = page.getByTestId('observability-dashboard');
+    await expect(root).toBeVisible();
+    await expect(root).toContainText('Наблюдаемость и аналитика');
+    await expect(root).toContainText('Здоровье CMS');
+    await expect(root).toContainText(marker);
+
+    // 3. Переключение срезов 24ч -> 365д -> 7д.
+    await root.locator('button[data-range="24h"]').click();
+    await expect(root.locator('button[data-range="24h"]')).toHaveAttribute('aria-pressed', 'true');
+    await root.locator('button[data-range="365d"]').click();
+    await expect(root.locator('button[data-range="365d"]')).toHaveAttribute('aria-pressed', 'true');
+    await root.locator('button[data-range="7d"]').click();
+
+    // 4. Сохранение политики хранения и проверка после перезагрузки.
+    const rawInput = root.locator('input[type="number"]').first();
+    await rawInput.fill('45');
+    await root.getByRole('button', { name: 'Сохранить политику' }).click();
+    await expect(root).toContainText('Настройки хранения сохранены');
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(
+      page.getByTestId('observability-dashboard').locator('input[type="number"]').first(),
+    ).toHaveValue('45');
+
+    // Возвращаем дефолт 30 дней.
+    await page
+      .getByTestId('observability-dashboard')
+      .locator('input[type="number"]')
+      .first()
+      .fill('30');
+    await page
+      .getByTestId('observability-dashboard')
+      .getByRole('button', { name: 'Сохранить политику' })
+      .click();
+    await expect(page.getByTestId('observability-dashboard')).toContainText(
+      'Настройки хранения сохранены',
+    );
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
 });

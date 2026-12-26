@@ -1,6 +1,7 @@
 import { blockPartsEndpoint } from './block-parts';
 import { healthEndpoint } from './health';
 import { navigationSitemapEndpoint, navigationSlotsEndpoint } from './navigation';
+import { observabilityEndpoints } from './observability';
 import { withModuleEndpoints } from '../lib/modules/endpoint';
 import { shopEndpoints } from './shop';
 import { togglesEndpoint } from './toggles';
@@ -35,6 +36,7 @@ import {
  */
 export const engineEndpoints = [
   healthEndpoint,
+  ...observabilityEndpoints,
   blockPartsEndpoint,
   navigationSlotsEndpoint,
   navigationSitemapEndpoint,

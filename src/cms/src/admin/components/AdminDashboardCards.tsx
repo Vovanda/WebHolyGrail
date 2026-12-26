@@ -112,6 +112,17 @@ export async function AdminDashboardCards(props: WidgetServerProps) {
     }),
   }));
 
+  const settingsGroup = groups.find((g) => g.label === 'Настройки');
+  if (settingsGroup) {
+    settingsGroup.entities.push({
+      slug: 'observability',
+      type: 'view',
+      title: 'Наблюдаемость',
+      buttonAriaLabel: 'Открыть Наблюдаемость',
+      href: formatAdminURL({ adminRoute, path: '/observability' }),
+    });
+  }
+
   const modules = Object.fromEntries(
     MODULES.map((module) => [moduleToggleKey(module.key), isModuleEnabled(toggles, module.key)]),
   );

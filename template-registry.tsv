@@ -53,6 +53,8 @@ mirror	contracts/src/navigation.ts
 mirror	contracts/src/notices.ts
 mirror	contracts/src/observability/alert-sink.ts
 mirror	contracts/src/observability/alerts.ts
+mirror	contracts/src/observability/dashboard.test.ts
+mirror	contracts/src/observability/dashboard.ts
 mirror	contracts/src/observability/dedup.ts
 mirror	contracts/src/observability/index.ts
 mirror	contracts/src/observability/logger.ts
@@ -82,7 +84,11 @@ mirror	deploy/infisical/docker-compose.yml
 mirror	deploy/infisical/README.md
 mirror	deploy/local/docker-compose.yml
 mirror	deploy/local/README.md
+mirror	deploy/observability/.env.example
+mirror	deploy/observability/docker-compose.yml
 mirror	deploy/observability/k6-smoke.js
+mirror	deploy/observability/README.md
+mirror	deploy/observability/vector.toml
 mirror	deploy/observability/vmalert-rules.yml
 mirror	deploy/prod/compose.bluegreen.yml
 mirror	deploy/prod/deploy.sh
@@ -565,6 +571,8 @@ overlay	src/client/src/lib/media.ts
 overlay	src/client/src/lib/menu-limits.test.ts
 overlay	src/client/src/lib/menu-limits.ts
 overlay	src/client/src/lib/observability/client-telemetry.ts
+overlay	src/client/src/lib/observability/forward-to-cms.test.ts
+overlay	src/client/src/lib/observability/forward-to-cms.ts
 overlay	src/client/src/lib/observability/health.ts
 overlay	src/client/src/lib/observability/observability.test.ts
 overlay	src/client/src/lib/observability/server-logger.ts
@@ -927,6 +935,10 @@ mirror	src/cms/src/admin/layout-default.ts
 mirror	src/cms/src/admin/navState.ts
 mirror	src/cms/src/admin/palette-presets-data.ts
 mirror	src/cms/src/admin/views/ChannelView.tsx
+mirror	src/cms/src/admin/views/observability-format.ts
+mirror	src/cms/src/admin/views/ObservabilityDashboardClient.tsx
+mirror	src/cms/src/admin/views/ObservabilityRetentionForm.tsx
+mirror	src/cms/src/admin/views/ObservabilityView.tsx
 mirror	src/cms/src/app/(payload)/admin/[[...segments]]/not-found.tsx
 mirror	src/cms/src/app/(payload)/admin/[[...segments]]/page.tsx
 mirror	src/cms/src/app/(payload)/api/[...slug]/route.ts
@@ -1039,6 +1051,7 @@ mirror	src/cms/src/endpoints/block-parts.ts
 mirror	src/cms/src/endpoints/engine.ts
 mirror	src/cms/src/endpoints/health.ts
 mirror	src/cms/src/endpoints/navigation.ts
+mirror	src/cms/src/endpoints/observability.ts
 mirror	src/cms/src/endpoints/shop.ts
 mirror	src/cms/src/endpoints/toggles.ts
 mirror	src/cms/src/endpoints/video.ts
@@ -1130,8 +1143,12 @@ mirror	src/cms/src/lib/navigation/resolve.test.ts
 mirror	src/cms/src/lib/navigation/resolve.ts
 mirror	src/cms/src/lib/navigation/types.ts
 mirror	src/cms/src/lib/observability/cms-logger.ts
+mirror	src/cms/src/lib/observability/health-probe.ts
 mirror	src/cms/src/lib/observability/health.test.ts
 mirror	src/cms/src/lib/observability/health.ts
+mirror	src/cms/src/lib/observability/ingest-auth.ts
+mirror	src/cms/src/lib/observability/telemetry-store.test.ts
+mirror	src/cms/src/lib/observability/telemetry-store.ts
 mirror	src/cms/src/lib/pdf-preview.ts
 mirror	src/cms/src/lib/preview.test.ts
 mirror	src/cms/src/lib/preview.ts
@@ -1252,6 +1269,8 @@ overlay	tests/api/02-security/12-hls-find-private-video.bru
 overlay	tests/api/02-security/13-hls-key-denied-no-access.bru
 overlay	tests/api/02-security/14-hls-key-denied-foreign-origin.bru
 overlay	tests/api/02-security/15-hls-key-bad-period.bru
+overlay	tests/api/02-security/16-observability-guest-denied.bru
+overlay	tests/api/02-security/17-observability-ingest-denied.bru
 overlay	tests/api/03-scenarios/00-video-locate-private.bru
 overlay	tests/api/03-scenarios/01-video-redeem-invalid.bru
 overlay	tests/api/03-scenarios/02-video-redeem-valid.bru

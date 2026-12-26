@@ -26,6 +26,18 @@ const PUBLISHED_ROUTES = [
 
 const CMS_URL = process.env['SMOKE_CMS_URL'] ?? process.env['CMS_URL'] ?? 'http://localhost:3001';
 
+/**
+ * WebKit при быстром `page.goto(nextRoute)` в цикле обрывает фоновые `<Link>` RSC-префетчи
+ * предыдущей страницы с `Failed to fetch RSC payload ... Load failed` / `?_rsc=... access control checks`.
+ * Это не ошибка приложения — реальные 4xx/5xx, гидратацию и JS-ошибки не скрываем.
+ */
+function isWebkitRscPrefetchAbort(text: string): boolean {
+  return (
+    (text.includes('Failed to fetch RSC payload') && text.includes('TypeError: Load failed')) ||
+    (/\?_rsc=/.test(text) && text.includes('due to access control checks'))
+  );
+}
+
 test.describe('QA stand smoke (seed:qa without MinIO)', () => {
   // Защита от случайного запуска в общем `pnpm smoke` против обычных сайтов и prod.
   test.skip(
@@ -40,10 +52,14 @@ test.describe('QA stand smoke (seed:qa without MinIO)', () => {
     const errors: string[] = [];
     let currentRoute = '';
     page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(`[${currentRoute}] console.error: ${msg.text()}`);
+      if (msg.type() === 'error' && !isWebkitRscPrefetchAbort(msg.text())) {
+        errors.push(`[${currentRoute}] console.error: ${msg.text()}`);
+      }
     });
     page.on('pageerror', (err) => {
-      errors.push(`[${currentRoute}] pageerror: ${err.message}`);
+      if (!isWebkitRscPrefetchAbort(err.message)) {
+        errors.push(`[${currentRoute}] pageerror: ${err.message}`);
+      }
     });
 
     for (const route of PUBLISHED_ROUTES) {
@@ -141,12 +157,14 @@ test.describe('QA stand smoke (seed:qa without MinIO)', () => {
         const errors: string[] = [];
         let currentRoute = '';
         page.on('console', (msg) => {
-          if (msg.type() === 'error') {
+          if (msg.type() === 'error' && !isWebkitRscPrefetchAbort(msg.text())) {
             errors.push(`[${currentRoute}] console.error: ${msg.text()}`);
           }
         });
         page.on('pageerror', (err) => {
-          errors.push(`[${currentRoute}] pageerror: ${err.message}`);
+          if (!isWebkitRscPrefetchAbort(err.message)) {
+            errors.push(`[${currentRoute}] pageerror: ${err.message}`);
+          }
         });
 
         await page.setViewportSize({ width, height: 900 });

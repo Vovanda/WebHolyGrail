@@ -43,8 +43,10 @@ export interface TelemetryIngestDeps {
   readonly logger?: StructuredLogger | undefined;
 }
 
+const parsedRateLimit = Number(process.env['WHG_TELEMETRY_RATE_LIMIT'] ?? 180);
 const defaultLimiter = createWindowRateLimiter({
-  limit: 60,
+  limit:
+    Number.isFinite(parsedRateLimit) && parsedRateLimit >= 10 ? Math.round(parsedRateLimit) : 180,
   windowMs: 60_000,
   maxKeys: 10_000,
 });

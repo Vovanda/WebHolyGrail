@@ -164,6 +164,10 @@ export default buildConfig({
           Component: '/admin/views/ChannelView#ChannelView',
           path: '/channel',
         },
+        observability: {
+          Component: '/admin/views/ObservabilityView#ObservabilityView',
+          path: '/observability',
+        },
       },
     },
   },

@@ -1,0 +1,18 @@
+meta {
+  name: Observability summary denied for guests
+  type: http
+  seq: 16
+  tags: [security, readonly]
+}
+
+get {
+  url: {{cmsUrl}}/api/observability/summary?range=24h
+  body: none
+  auth: none
+}
+
+tests {
+  test("guest gets 401 or 403 on /api/observability/summary", function () {
+    expect([401, 403]).to.include(res.getStatus());
+  });
+}

@@ -57,3 +57,36 @@ export type { WindowRateLimitResult, WindowRateLimitRule, WindowRateLimiter } fr
 
 export { createLogger, formatLogRecord } from './logger';
 export type { LogContext, LogFields, LoggerConfig, StructuredLogger } from './logger';
+
+export {
+  DEFAULT_TELEMETRY_RETENTION_CONFIG,
+  OBSERVABILITY_INGEST_MAX_BYTES,
+  OBSERVABILITY_INGEST_MAX_RECORDS,
+  OBSERVABILITY_RANGES,
+  TELEMETRY_RETENTION_LIMITS,
+  classifyWebVital,
+  parseObservabilityIngestBatch,
+  parseObservabilityRange,
+  rangeToDays,
+  rangeToMs,
+  validateTelemetryRetentionPatch,
+} from './dashboard';
+export type {
+  DailySeriesPoint,
+  EmptySearchEntry,
+  FunnelCounter,
+  ObservabilityEventRow,
+  ObservabilityEventsResponse,
+  ObservabilityIngestParseResult,
+  ObservabilityIngestRecord,
+  ObservabilityRange,
+  ObservabilitySummaryResponse,
+  SlowRouteSummary,
+  TelemetryPruneReport,
+  TelemetryRetentionConfig,
+  TelemetryRetentionPatch,
+  TelemetryRetentionPatchResult,
+  TelemetryStorageStats,
+  WebVitalMetricSummary,
+  WebVitalRating,
+} from './dashboard';

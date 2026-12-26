@@ -14,6 +14,7 @@ import {
 } from 'contracts';
 
 import { REQUEST_ID_HEADER } from '../pathname-header';
+import { flushTelemetryForwarder, forwardLogRecordToCms } from './forward-to-cms';
 
 /**
  * Серверный leaf-логгер `client` с двумя раздельными потоками:
@@ -59,6 +60,7 @@ function stdoutWriter(line: string): void {
 }
 
 function handleRecordForAlerts(record: LogRecord): void {
+  forwardLogRecordToCms(record);
   const sinkCfg = readAlertSinkConfig(process.env);
   if (!hasAlertSinkConfigured(sinkCfg)) return;
   const alerts = alertEngine.evaluate(record);
@@ -104,4 +106,5 @@ if (typeof setInterval === 'function' && process.env['NODE_ENV'] !== 'test') {
 export function flushServerLoggers(): void {
   ssrLogger.flush();
   uxIngestLogger.flush();
+  void flushTelemetryForwarder();
 }

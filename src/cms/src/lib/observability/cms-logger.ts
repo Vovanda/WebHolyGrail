@@ -13,12 +13,15 @@ import {
   type StructuredLogger,
 } from 'contracts';
 
+import { getTelemetryStore } from './telemetry-store';
+
 /**
  * Структурированный leaf-логгер потока `cms` (ADR-009).
  *
  * @remarks
  * Пишет JSON в `stdout` с `stream: 'cms'`, пробрасывает `correlation_id` из
- * `x-request-id` и подключён к общему транспорту алертов Уровня 1 из `contracts`.
+ * `x-request-id`, пишет события в локальную `*.telemetry.db` и подключён к
+ * общему транспорту алертов Уровня 1 из `contracts`.
  */
 
 export const CMS_REQUEST_ID_HEADER = 'x-request-id';
@@ -60,7 +63,41 @@ function stdoutWriter(line: string): void {
   }
 }
 
+function buildMetaWithError(record: LogRecord): Readonly<Record<string, unknown>> | undefined {
+  if (!record.error) return record.meta;
+  return {
+    ...(record.meta ?? {}),
+    errorName: record.error.name,
+    errorMessage: record.error.message,
+    ...(record.error.digest ? { errorDigest: record.error.digest } : {}),
+  };
+}
+
 function handleRecordForAlerts(record: LogRecord): void {
+  if (process.env['NODE_ENV'] !== 'test' && record.level !== 'debug') {
+    try {
+      const store = getTelemetryStore();
+      store?.recordMany([
+        {
+          ts: record.ts,
+          stream: record.stream,
+          level: record.level,
+          module: record.module,
+          component: record.component,
+          event: record.event,
+          message: record.message,
+          route: record.route,
+          status: record.status,
+          durationMs: record.durationMs,
+          correlation_id: record.correlation_id,
+          repeat_count: record.repeat_count,
+          meta: buildMetaWithError(record),
+        },
+      ]);
+    } catch {
+      /* telemetry store failure must never break request handling */
+    }
+  }
   const sinkCfg = readAlertSinkConfig(process.env);
   if (!hasAlertSinkConfigured(sinkCfg)) return;
   const alerts = alertEngine.evaluate(record);
