@@ -246,6 +246,15 @@ export const Articles: CollectionConfig = {
         { name: 'showDate', type: 'checkbox' },
         { name: 'showReadingTime', type: 'checkbox' },
         { name: 'showTags', type: 'checkbox' },
+        {
+          name: 'showInlineToc',
+          label: 'Оглавление внутри текста статьи',
+          type: 'checkbox',
+          admin: {
+            description:
+              'Переопределяет глобальную настройку блога (выключено по умолчанию, чтобы не дублировать боковую панель «Содержание»).',
+          },
+        },
       ],
     },
     {

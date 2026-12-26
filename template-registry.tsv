@@ -788,6 +788,8 @@ overlay	src/cms/migrations/20261225_204848_thread_hide_from_blog_feed.json
 overlay	src/cms/migrations/20261225_204848_thread_hide_from_blog_feed.ts
 overlay	src/cms/migrations/20261226_073232_thread_author_and_block_filters.json
 overlay	src/cms/migrations/20261226_073232_thread_author_and_block_filters.ts
+overlay	src/cms/migrations/20261226_150852_blog_inline_toc.json
+overlay	src/cms/migrations/20261226_150852_blog_inline_toc.ts
 mirror	src/cms/next.config.ts
 mirror	src/cms/README.md
 mirror	src/cms/scripts/adopt-history.ts

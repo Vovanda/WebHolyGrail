@@ -52,6 +52,7 @@ export interface BlogDisplayOverrides {
   readonly showDate?: boolean | null;
   readonly showReadingTime?: boolean | null;
   readonly showTags?: boolean | null;
+  readonly showInlineToc?: boolean | null;
 }
 
 export interface BlogArticle {
@@ -114,6 +115,8 @@ export interface BlogGlobalSettings {
   readonly showDate: boolean;
   readonly showReadingTime: boolean;
   readonly showTags: boolean;
+  /** Встроенный блок «Содержание статьи» в начале текста. Выключен по умолчанию (дублирует боковую панель). */
+  readonly showInlineToc?: boolean;
   readonly postsPerPage: number;
   readonly defaultSort: 'newest' | 'oldest';
   /** Ширина колонки блога. Пусто - как у страницы. */
@@ -134,6 +137,7 @@ export function resolveDisplay(
     showDate: ov.showDate ?? global.showDate,
     showReadingTime: ov.showReadingTime ?? global.showReadingTime,
     showTags: ov.showTags ?? global.showTags,
+    showInlineToc: ov.showInlineToc ?? global.showInlineToc ?? false,
   };
 }
 

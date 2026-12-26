@@ -10,6 +10,7 @@ export const DEFAULT_BLOG_SETTINGS: BlogGlobalSettings = {
   showDate: true,
   showReadingTime: true,
   showTags: true,
+  showInlineToc: false,
   postsPerPage: 10,
   defaultSort: 'newest',
   columnWidth: 'page',

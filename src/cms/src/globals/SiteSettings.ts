@@ -951,6 +951,16 @@ export const SiteSettings: GlobalConfig = {
                   defaultValue: true,
                 },
                 {
+                  name: 'showInlineToc',
+                  label: 'Показывать оглавление внутри текста статьи',
+                  type: 'checkbox',
+                  defaultValue: false,
+                  admin: {
+                    description:
+                      'Выключено по умолчанию: на страницах статей уже работает боковая панель «Содержание», а встроенный блок в теле дублирует её и занимает первый экран. Включайте, если боковая панель отключена или нужно отдельное оглавление в начале длинного материала.',
+                  },
+                },
+                {
                   name: 'postsPerPage',
                   label: 'Постов на странице',
                   type: 'number',

@@ -114,7 +114,7 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
     : [];
   const threadSiblings = threadAllArticles.filter((a) => a.id !== article.id);
   const breadcrumbs = buildArticleBreadcrumbs(article, threadAllArticles);
-  const articleHeadings = extractLexicalHeadings(article.body);
+  const articleHeadings = display.showInlineToc ? extractLexicalHeadings(article.body) : [];
 
   return (
     <article
@@ -190,7 +190,7 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
         </p>
       )}
 
-      <ArticleToc headings={articleHeadings} />
+      {display.showInlineToc && <ArticleToc headings={articleHeadings} />}
 
       <LexicalRenderer
         value={article.body}

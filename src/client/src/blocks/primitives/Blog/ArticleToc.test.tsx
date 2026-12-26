@@ -1,4 +1,10 @@
-import { extractLexicalHeadings, findActiveTrail, type NavNode } from 'contracts';
+import {
+  extractLexicalHeadings,
+  findActiveTrail,
+  resolveDisplay,
+  type BlogGlobalSettings,
+  type NavNode,
+} from 'contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -74,6 +80,32 @@ describe('ArticleToc', () => {
     expect(html).toContain('href="#osnovy"');
     expect(html).toContain('href="#detali"');
     expect(html).toContain('href="#itogi"');
+  });
+
+  it.each([
+    { global: undefined, override: undefined, expected: false, label: 'дефолт без поля -> false' },
+    { global: false, override: undefined, expected: false, label: 'глобально false -> false' },
+    { global: true, override: undefined, expected: true, label: 'глобально true -> true' },
+    { global: false, override: true, expected: true, label: 'override true перекрывает false' },
+    { global: true, override: false, expected: false, label: 'override false перекрывает true' },
+    { global: true, override: null, expected: true, label: 'override null наследует global' },
+  ])('resolveDisplay.showInlineToc: $label', ({ global, override, expected }) => {
+    const globalSettings: BlogGlobalSettings = {
+      showAuthor: true,
+      showDate: true,
+      showReadingTime: true,
+      showTags: true,
+      ...(global !== undefined ? { showInlineToc: global } : {}),
+      postsPerPage: 10,
+      defaultSort: 'newest',
+    };
+    const res = resolveDisplay(
+      {
+        displayOverrides: override !== undefined ? { showInlineToc: override } : {},
+      },
+      globalSettings,
+    );
+    expect(res.showInlineToc).toBe(expected);
   });
 });
 
