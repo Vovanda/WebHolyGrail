@@ -1,6 +1,17 @@
 {
-  "version": "0.8.7",
+  "version": "0.8.8",
   "releaseNotes": {
+    "0.8.8": {
+      "headline": "Монолитный SidePanel без щелей, наблюдаемость ADR-009 со встроенным дашбордом /admin/observability и стеком VictoriaLogs+Umami, эталонный QA-стенд (seed:qa), API-тесты Bruno и полный PR CI.",
+      "highlights": [
+        "SidePanel переведён на единый конечный автомат panel-machine с кодами [DOCK-*], чистые clip-хосты без щелей и полупрозрачности (side-panel.css), убраны вертикальные акцентные полоски в навигации и SmoothJump",
+        "Внедрена наблюдаемость по ADR-009: три раздельных потока JSON-логов (client-ux, client-ssr, cms) с маскировкой секретов, дедупликацией и сквозным X-Request-Id, покомпонентный /api/health, /internal/telemetry, ротация логов и алерты Уровня 1",
+        "Добавлен встроенный дашборд /admin/observability на отдельной SQLite WAL (*.telemetry.db) со срезами 24ч–1 год, настраиваемым TTL и лимитом МБ, Web Vitals, воронкой и журналом логов, а также готовый compose-стек VictoriaLogs + Vector + Umami для VPS",
+        "Внедрены идемпотентный QA-стенд (pnpm qa:prepare / seed:qa без MinIO и Infisical) и коллекция API-тестов Bruno (pnpm test:api с жёстким предохранителем prod-readonly)",
+        "Введён полный PR CI (scope-гейт, gitleaks, prettier, zones, check:schema, tsc, vitest с покрытием, next build, Bruno и Playwright Chromium + WebKit) и устранена ошибка гидратации React #418 в PageBackdrop",
+        "Сквозная разметка кодами сценариев закреплена в автоматах shop ([SHOP-*]), SmoothJump ([JUMP-*]) и video access ([VIDEO-A*]); обновлены whg-testing и публичная документация docs/ux/"
+      ]
+    },
     "0.8.7": {
       "headline": "Устойчивый док боковых панелей, сворачиваемые подменю с авто-фильтром, статьи и серии в панели блога, настраиваемые якоря блоков и плавный прыжок по секциям (SmoothJump).",
       "highlights": [
