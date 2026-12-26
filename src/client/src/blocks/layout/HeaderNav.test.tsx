@@ -4,6 +4,7 @@ import type { NavNode, SiteSettings } from 'contracts';
 
 import { Header } from './Header';
 import { HeaderNav } from './HeaderNav';
+import { NavDrawer } from './NavDrawer';
 import { NavigationProvider } from './NavigationProvider';
 
 const ITEMS: NavNode[] = [
@@ -131,5 +132,55 @@ describe('Header', () => {
     );
     if (expectHidden) expect(html).toContain('hidden sm:inline-flex');
     else expect(html).not.toContain('hidden sm:inline-flex');
+  });
+});
+
+describe('NavDrawer', () => {
+  it('сворачивает неактивные подменю по умолчанию, раскрывает активную ветку и режет >12 подпунктов ссылкой «Остальные»', () => {
+    const manyChildren: NavNode[] = Array.from({ length: 16 }, (_, idx) => ({
+      id: `cat-${idx + 1}`,
+      label: `Категория ${idx + 1}`,
+      href: `/shop/cat-${idx + 1}`,
+    }));
+    const settings = {
+      siteName: 'WHG',
+      contacts: {},
+      mainNav: [],
+      navigation: {
+        header: { visible: true, items: [] },
+        drawer: {
+          visible: true,
+          items: [
+            {
+              id: 'shop',
+              label: 'Магазин',
+              href: '/shop',
+              children: manyChildren,
+            },
+            {
+              id: 'docs',
+              label: 'Документация',
+              href: '/docs',
+              children: [{ id: 'intro', label: 'Введение', href: '/docs/intro' }],
+            },
+          ],
+        },
+        footer: { visible: true, items: [] },
+      },
+    } as unknown as SiteSettings;
+
+    const html = renderToStaticMarkup(
+      <NavigationProvider initialNavigation={settings.navigation!} initialPathname="/shop/cat-15">
+        <NavDrawer node={{ blockType: 'nav-drawer', id: 'nd1', data: {} }} settings={settings} />
+      </NavigationProvider>,
+    );
+
+    // Активная ветка Магазин раскрыта, неактивная Документация свёрнута.
+    expect(html).toContain('aria-label="Свернуть раздел Магазин"');
+    expect(html).toContain('aria-label="Раскрыть раздел Документация"');
+    expect(html).not.toContain('href="/docs/intro"');
+    // Глубокий активный пункт поднят в срез, остальные 4 уведены в ссылку на источник /shop.
+    expect(html).toContain('href="/shop/cat-15"');
+    expect(html).toContain('Остальные (4) →');
   });
 });

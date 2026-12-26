@@ -1,9 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { findActiveTrail, type NavNode } from 'contracts';
+
+import {
+  countTreeNodes,
+  filterTreeNodes,
+  TREE_FILTER_MIN_NODES,
+  TREE_FLAT_PAGE_SIZE,
+} from '@/lib/menu-limits';
 
 import { SidePanel } from './SidePanel';
 import { notifyLinkNavigation } from './SidePanel/panel-dock';
@@ -122,6 +129,7 @@ export function SideTreePanel({
   readonly manageHistory?: boolean | undefined;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
+  const [filterQuery, setFilterQuery] = useState('');
   const activeAnchor = useActiveAnchor(nodes);
   const isControlled = open !== undefined;
   const currentOpen = isControlled ? open : ownOpen;
@@ -132,7 +140,17 @@ export function SideTreePanel({
     },
     [isControlled, onOpenChange],
   );
-  const trail = useMemo(() => findActiveTrail(nodes, activeHref), [nodes, activeHref]);
+  const totalNodes = useMemo(() => countTreeNodes(nodes), [nodes]);
+  const showFilter = totalNodes >= TREE_FILTER_MIN_NODES;
+  const trimmedQuery = filterQuery.trim();
+  const visibleNodes = useMemo(
+    () => (showFilter && trimmedQuery ? filterTreeNodes(nodes, trimmedQuery) : nodes),
+    [showFilter, trimmedQuery, nodes],
+  );
+  const trail = useMemo(
+    () => findActiveTrail(visibleNodes, activeHref),
+    [visibleNodes, activeHref],
+  );
   if (nodes.length === 0) return null;
 
   return (
@@ -147,6 +165,40 @@ export function SideTreePanel({
       onOpenChange={handleOpenChange}
       trigger={trigger}
     >
+      {showFilter && (
+        <div className="relative mb-3">
+          <Search
+            size={14}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+          />
+          <input
+            type="search"
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && filterQuery) {
+                e.stopPropagation();
+                setFilterQuery('');
+              }
+            }}
+            data-part={`${partPrefix}-filter`}
+            aria-label="Поиск по разделу"
+            placeholder="Найти в списке..."
+            className="w-full min-h-10 rounded-md border border-border bg-bg pl-8 pr-8 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent"
+          />
+          {filterQuery && (
+            <button
+              type="button"
+              onClick={() => setFilterQuery('')}
+              aria-label="Очистить поиск"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-surface-hover hover:text-ink"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
       <nav
         data-part={`${partPrefix}-tree`}
         aria-label={ariaLabel}
@@ -160,15 +212,20 @@ export function SideTreePanel({
           }
         }}
       >
-        <TreeNodes
-          nodes={nodes}
-          trail={trail}
-          activeHref={activeHref}
-          activeAnchor={activeAnchor}
-          partPrefix={partPrefix}
-          depth={0}
-          defaultOpenRoots={defaultOpenRoots}
-        />
+        {visibleNodes.length > 0 ? (
+          <TreeNodes
+            nodes={visibleNodes}
+            trail={trail}
+            activeHref={activeHref}
+            activeAnchor={activeAnchor}
+            partPrefix={partPrefix}
+            depth={0}
+            defaultOpenRoots={defaultOpenRoots}
+            forceExpand={Boolean(trimmedQuery)}
+          />
+        ) : (
+          <p className="px-2 py-3 text-sm text-muted">Ничего не найдено</p>
+        )}
       </nav>
     </SidePanel>
   );
@@ -191,6 +248,7 @@ function TreeBranch({
   partPrefix,
   depth,
   defaultOpenRoots,
+  forceExpand = false,
 }: {
   readonly node: NavNode;
   readonly labelNode: ReactNode;
@@ -200,40 +258,44 @@ function TreeBranch({
   readonly partPrefix: string;
   readonly depth: number;
   readonly defaultOpenRoots: boolean;
+  readonly forceExpand?: boolean | undefined;
 }) {
   const isAnchorBranch =
     Boolean(node.href?.startsWith('#')) ||
     Boolean(node.children?.some((child) => child.href?.startsWith('#')));
-  const shouldOpen = (defaultOpenRoots && (depth === 0 || isAnchorBranch)) || trail.has(node.id);
+  const shouldOpen =
+    forceExpand || (defaultOpenRoots && (depth === 0 || isAnchorBranch)) || trail.has(node.id);
   const [expanded, setExpanded] = useState(shouldOpen);
 
   // При клиентском переходе по <Link> на другую страницу/статью раскрываем
   // активную ветку (убираем залипание начального useState).
   useEffect(() => {
-    if (trail.has(node.id) || (defaultOpenRoots && isAnchorBranch)) {
+    if (forceExpand || trail.has(node.id) || (defaultOpenRoots && isAnchorBranch)) {
       setExpanded(true);
     }
-  }, [activeHref, trail, node.id, defaultOpenRoots, isAnchorBranch]);
+  }, [activeHref, trail, node.id, defaultOpenRoots, isAnchorBranch, forceExpand]);
+
+  const effectiveExpanded = forceExpand || expanded;
 
   return (
     <>
       <div className="flex items-center gap-1">
         <button
           type="button"
-          aria-expanded={expanded}
-          aria-label={`${expanded ? 'Свернуть' : 'Развернуть'}: ${node.label}`}
+          aria-expanded={effectiveExpanded}
+          aria-label={`${effectiveExpanded ? 'Свернуть' : 'Развернуть'}: ${node.label}`}
           onClick={() => setExpanded((prev) => !prev)}
           className="inline-flex h-8 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-ink active:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
         >
           <ChevronRight
             size={14}
             aria-hidden="true"
-            className={`transition-transform ${expanded ? 'rotate-90' : ''}`}
+            className={`transition-transform ${effectiveExpanded ? 'rotate-90' : ''}`}
           />
         </button>
         {labelNode}
       </div>
-      {expanded && (
+      {effectiveExpanded && (
         <TreeNodes
           nodes={node.children ?? []}
           trail={trail}
@@ -242,6 +304,7 @@ function TreeBranch({
           partPrefix={partPrefix}
           depth={depth + 1}
           defaultOpenRoots={defaultOpenRoots}
+          forceExpand={forceExpand}
         />
       )}
     </>
@@ -257,6 +320,7 @@ export function TreeNodes({
   partPrefix,
   depth,
   defaultOpenRoots = false,
+  forceExpand = false,
 }: {
   readonly nodes: readonly NavNode[];
   readonly trail: ReadonlySet<string>;
@@ -265,8 +329,28 @@ export function TreeNodes({
   readonly partPrefix: string;
   readonly depth: number;
   readonly defaultOpenRoots?: boolean | undefined;
+  readonly forceExpand?: boolean | undefined;
 }) {
   const normalizedActive = normalizeTreePath(activeHref);
+  const isFlatLeafList =
+    depth > 0 && !forceExpand && nodes.every((n) => !n.children || n.children.length === 0);
+  const activeIdx = useMemo(
+    () =>
+      isFlatLeafList
+        ? nodes.findIndex((n) => {
+            if (n.href?.startsWith('#')) return activeAnchor === n.href;
+            const nh = normalizeTreePath(n.href);
+            return Boolean(nh && normalizedActive === nh);
+          })
+        : -1,
+    [isFlatLeafList, nodes, normalizedActive, activeAnchor],
+  );
+  const minVisible = activeIdx >= TREE_FLAT_PAGE_SIZE ? activeIdx + 1 : TREE_FLAT_PAGE_SIZE;
+  const [visibleLimit, setVisibleLimit] = useState(minVisible);
+  const effectiveLimit = Math.max(visibleLimit, minVisible);
+  const renderedNodes =
+    isFlatLeafList && nodes.length > effectiveLimit ? nodes.slice(0, effectiveLimit) : nodes;
+  const remainingCount = nodes.length - renderedNodes.length;
 
   return (
     <ul
@@ -274,7 +358,7 @@ export function TreeNodes({
         depth > 0 ? 'ml-[11.5px] mt-1 space-y-0.5 border-l border-border pl-2.5' : 'space-y-1'
       }
     >
-      {nodes.map((node, index) => {
+      {renderedNodes.map((node, index) => {
         const isAnchor = Boolean(node.href?.startsWith('#'));
         const normalizedHref = isAnchor ? undefined : normalizeTreePath(node.href);
         const isActiveRoute = Boolean(normalizedHref && normalizedActive === normalizedHref);
@@ -347,6 +431,7 @@ export function TreeNodes({
                 partPrefix={partPrefix}
                 depth={depth}
                 defaultOpenRoots={defaultOpenRoots}
+                forceExpand={forceExpand}
               />
             ) : (
               <div className="flex items-center gap-1">
@@ -357,6 +442,20 @@ export function TreeNodes({
           </li>
         );
       })}
+      {remainingCount > 0 && (
+        <li>
+          <div className="flex items-center gap-1">
+            <span className="w-6 shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((prev) => prev + TREE_FLAT_PAGE_SIZE)}
+              className="flex min-h-9 flex-1 items-center rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-accent-ink hover:bg-surface-hover active:bg-accent-soft transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              Показать ещё ({remainingCount})
+            </button>
+          </div>
+        </li>
+      )}
     </ul>
   );
 }

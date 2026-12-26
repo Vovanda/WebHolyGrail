@@ -96,4 +96,41 @@ describe('SideTreePanel (TreeNodes)', () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('Каталог');
   });
+
+  it.each([
+    {
+      depth: 0,
+      expectPaged: false,
+      title: 'на 1-м уровне (depth=0) оставляет все пункты полотном',
+    },
+    {
+      depth: 1,
+      expectPaged: true,
+      title: 'во вложенном списке (depth=1) режет по 15 с кнопкой «Показать ещё»',
+    },
+  ])('$title', ({ depth, expectPaged }) => {
+    const flatNodes: NavNode[] = Array.from({ length: 22 }, (_, idx) => ({
+      id: `item-${idx + 1}`,
+      label: `Запись ${idx + 1}`,
+      href: `/blog/post-${idx + 1}`,
+    }));
+    const html = renderToStaticMarkup(
+      <TreeNodes
+        nodes={flatNodes}
+        trail={new Set()}
+        activeHref="/blog"
+        partPrefix="context-nav"
+        depth={depth}
+      />,
+    );
+
+    expect(html).toContain('Запись 15');
+    if (expectPaged) {
+      expect(html).not.toContain('Запись 16');
+      expect(html).toContain('Показать ещё (7)');
+    } else {
+      expect(html).toContain('Запись 16');
+      expect(html).not.toContain('Показать ещё');
+    }
+  });
 });

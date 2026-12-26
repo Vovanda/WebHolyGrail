@@ -5,6 +5,8 @@ import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { resolveNavSlot, type NavItem, type NavNode } from 'contracts';
 
+import { isMenuHrefActive, sliceSubmenuItems } from '@/lib/menu-limits';
+
 import { useSiteNavigation } from './NavigationProvider';
 
 /**
@@ -14,21 +16,6 @@ import { useSiteNavigation } from './NavigationProvider';
  * Поддерживает клик, клавиатуру (`Enter`/`Space`, `Escape` с возвратом фокуса,
  * `ArrowDown`/`ArrowUp` по ссылкам подменю) и закрытие по клику снаружи.
  */
-function normalizeNavPath(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const clean = raw.split('?')[0]?.split('#')[0]?.trim() ?? '';
-  if (!clean || !clean.startsWith('/')) return null;
-  if (clean === '/' || clean === '/home') return '/';
-  return clean.replace(/\/+$/, '') || '/';
-}
-
-function isNavHrefActive(href: string | undefined, currentPath: string): boolean {
-  const target = normalizeNavPath(href);
-  const current = normalizeNavPath(currentPath);
-  if (!target || !current) return false;
-  return target === current;
-}
-
 export function HeaderNav({
   items: initialItems,
   liveSlot,
@@ -93,10 +80,13 @@ export function HeaderNav({
         const hasChildren = validChildren.length > 0;
         const isOpen = openId === item.id;
         const alignRight = idx === items.length - 1;
-        const isSelfActive = isNavHrefActive(item.href, currentPath);
+        const isSelfActive = isMenuHrefActive(item.href, currentPath);
         const hasActiveChild = validChildren.some((child) =>
-          isNavHrefActive(child.href, currentPath),
+          isMenuHrefActive(child.href, currentPath),
         );
+        const { visible: visibleChildren, overflowCount } = item.href
+          ? sliceSubmenuItems(validChildren, currentPath)
+          : { visible: validChildren, overflowCount: 0 };
         const isBranchActive = isSelfActive || hasActiveChild;
         const topLinkClass = [
           'relative inline-flex items-center rounded-md px-2 py-1.5 transition-colors whitespace-nowrap',
@@ -218,8 +208,8 @@ export function HeaderNav({
                   alignRight ? 'right-0' : 'left-0',
                 ].join(' ')}
               >
-                {validChildren.map((child) => {
-                  const isChildActive = isNavHrefActive(child.href, currentPath);
+                {visibleChildren.map((child) => {
+                  const isChildActive = isMenuHrefActive(child.href, currentPath);
                   return (
                     <li key={child.id} role="none">
                       <Link
@@ -243,6 +233,18 @@ export function HeaderNav({
                     </li>
                   );
                 })}
+                {overflowCount > 0 && item.href && (
+                  <li role="none" className="mt-1 border-t border-border pt-1">
+                    <Link
+                      href={item.href}
+                      role="menuitem"
+                      onClick={() => setOpenId(null)}
+                      className="flex min-h-10 items-center px-4 py-2 text-sm font-medium text-accent-ink hover:bg-surface-hover active:bg-accent-soft transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent"
+                    >
+                      Остальные ({overflowCount}) →
+                    </Link>
+                  </li>
+                )}
               </ul>
             )}
           </div>

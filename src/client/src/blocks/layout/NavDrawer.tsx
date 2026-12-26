@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { type BlockNode, resolveNavSlot, siteNav, type SiteSettings } from 'contracts';
 
 import { BrandMark } from '@/blocks/primitives/BrandMark';
+import { isMenuHrefActive, sliceSubmenuItems } from '@/lib/menu-limits';
 
 import { useSiteNavigation } from './NavigationProvider';
 import { ThemeToggle } from './ThemeToggle';
@@ -36,7 +37,11 @@ export function NavDrawer({
   const width = node.data?.width ?? 280;
   const { navigation, currentPath } = useSiteNavigation(settings.navigation);
   // Пункт каталога появляется сам, пока магазин включён (siteNav).
-  const slot = resolveNavSlot(navigation ?? undefined, 'drawer', siteNav(settings));
+  const slot = resolveNavSlot(
+    navigation ?? settings.navigation ?? undefined,
+    'drawer',
+    siteNav(settings),
+  );
   const nav = slot.items;
   const phone = settings.contacts?.phone;
   const email = settings.contacts?.email;
@@ -44,9 +49,11 @@ export function NavDrawer({
   const social = settings.social ?? [];
 
   const [open, setOpen] = useState(false);
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setOpen(false);
+    setExpandedMap({});
   }, [currentPath]);
 
   useEffect(() => {
@@ -189,36 +196,29 @@ export function NavDrawer({
             <nav>
               <ul>
                 {nav.map((item) => {
-                  const normCurrent = normalizeDrawerPath(currentPath);
-                  const isSelfActive =
-                    normalizeDrawerPath(item.href) === normCurrent && normCurrent !== null;
-                  const hasActiveChild = Boolean(
-                    item.children?.some(
-                      (c) => normalizeDrawerPath(c.href) === normCurrent && normCurrent !== null,
-                    ),
+                  const isSelfActive = isMenuHrefActive(item.href, currentPath);
+                  const validChildren = (item.children ?? []).filter((c) => Boolean(c.href));
+                  const hasChildren = validChildren.length > 0;
+                  const hasActiveChild = validChildren.some((c) =>
+                    isMenuHrefActive(c.href, currentPath),
                   );
+                  const isExpanded = expandedMap[item.id] ?? hasActiveChild;
+                  const toggleSubmenu = () =>
+                    setExpandedMap((prev) => ({
+                      ...prev,
+                      [item.id]: !(prev[item.id] ?? hasActiveChild),
+                    }));
+                  const { visible: visibleChildren, overflowCount } = item.href
+                    ? sliceSubmenuItems(validChildren, currentPath)
+                    : { visible: validChildren, overflowCount: 0 };
+                  const submenuId = `nav-drawer-sub-${item.id}`;
                   return (
                     <li
                       key={item.id}
                       className="relative after:content-[''] after:absolute after:bottom-0 after:inset-x-6 after:h-px after:bg-border last:after:hidden"
                     >
                       {item.href ? (
-                        <Link
-                          href={item.href}
-                          aria-current={isSelfActive ? 'page' : undefined}
-                          target={item.external ? '_blank' : undefined}
-                          rel={item.external ? 'noopener noreferrer' : undefined}
-                          onClick={() => setOpen(false)}
-                          className={[
-                            'group relative flex items-center px-6 py-4 font-display text-lg transition-colors',
-                            'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
-                            isSelfActive
-                              ? 'bg-accent-soft font-semibold text-accent-ink'
-                              : hasActiveChild
-                                ? 'font-semibold text-ink'
-                                : 'text-ink',
-                          ].join(' ')}
-                        >
+                        <div className="group relative flex items-center">
                           <span
                             aria-hidden
                             className={[
@@ -228,19 +228,75 @@ export function NavDrawer({
                                 : 'opacity-0 group-hover:opacity-100',
                             ].join(' ')}
                           />
-                          <span>{item.label}</span>
-                        </Link>
+                          <Link
+                            href={item.href}
+                            aria-current={isSelfActive ? 'page' : undefined}
+                            target={item.external ? '_blank' : undefined}
+                            rel={item.external ? 'noopener noreferrer' : undefined}
+                            onClick={() => setOpen(false)}
+                            className={[
+                              'flex flex-1 min-w-0 items-center py-4 pl-6 font-display text-lg transition-colors',
+                              hasChildren ? 'pr-2' : 'pr-6',
+                              'hover:bg-surface-hover hover:text-ink active:bg-accent-soft',
+                              isSelfActive
+                                ? 'bg-accent-soft font-semibold text-accent-ink'
+                                : hasActiveChild
+                                  ? 'font-semibold text-ink'
+                                  : 'text-ink',
+                            ].join(' ')}
+                          >
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                          {hasChildren && (
+                            <button
+                              type="button"
+                              data-part="nav-drawer-submenu-toggle"
+                              aria-expanded={isExpanded}
+                              aria-controls={submenuId}
+                              aria-label={
+                                isExpanded
+                                  ? `Свернуть раздел ${item.label}`
+                                  : `Раскрыть раздел ${item.label}`
+                              }
+                              onClick={toggleSubmenu}
+                              className="mr-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-ink active:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                            >
+                              <IconChevronDown rotated={isExpanded} />
+                            </button>
+                          )}
+                        </div>
+                      ) : hasChildren ? (
+                        <button
+                          type="button"
+                          data-part="nav-drawer-submenu-toggle"
+                          aria-expanded={isExpanded}
+                          aria-controls={submenuId}
+                          onClick={toggleSubmenu}
+                          className={[
+                            'group relative flex w-full items-center justify-between gap-2 px-6 py-4 text-left font-display text-lg transition-colors',
+                            'hover:bg-surface-hover hover:text-ink active:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                            hasActiveChild ? 'font-semibold text-ink' : 'text-ink',
+                          ].join(' ')}
+                        >
+                          <span
+                            aria-hidden
+                            className={[
+                              'absolute left-0 top-0 bottom-0 w-1 bg-accent transition-opacity',
+                              hasActiveChild ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                            ].join(' ')}
+                          />
+                          <span className="truncate">{item.label}</span>
+                          <IconChevronDown rotated={isExpanded} />
+                        </button>
                       ) : (
                         <div className="px-6 py-4 font-display text-lg text-ink">{item.label}</div>
                       )}
 
-                      {item.children && item.children.length > 0 && (
-                        <ul className="pb-2">
-                          {item.children.map((child) => {
+                      {hasChildren && isExpanded && (
+                        <ul id={submenuId} className="pb-2">
+                          {visibleChildren.map((child) => {
                             if (!child.href) return null;
-                            const isChildActive =
-                              normalizeDrawerPath(child.href) === normCurrent &&
-                              normCurrent !== null;
+                            const isChildActive = isMenuHrefActive(child.href, currentPath);
                             return (
                               <li key={child.id}>
                                 <Link
@@ -262,6 +318,19 @@ export function NavDrawer({
                               </li>
                             );
                           })}
+                          {overflowCount > 0 && item.href && (
+                            <li>
+                              <Link
+                                href={item.href}
+                                target={item.external ? '_blank' : undefined}
+                                rel={item.external ? 'noopener noreferrer' : undefined}
+                                onClick={() => setOpen(false)}
+                                className="block py-2 pl-10 pr-6 font-display text-sm font-medium text-accent-ink transition-colors hover:bg-surface-hover active:bg-accent-soft"
+                              >
+                                Остальные ({overflowCount}) →
+                              </Link>
+                            </li>
+                          )}
                         </ul>
                       )}
                     </li>
@@ -315,14 +384,6 @@ export function NavDrawer({
   );
 }
 
-function normalizeDrawerPath(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const clean = raw.split('?')[0]?.split('#')[0]?.trim() ?? '';
-  if (!clean || !clean.startsWith('/')) return null;
-  if (clean === '/' || clean === '/home') return '/';
-  return clean.replace(/\/+$/, '') || '/';
-}
-
 function IconBurger() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current stroke-2" aria-hidden>
@@ -338,6 +399,21 @@ function IconX() {
     <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current stroke-2" aria-hidden>
       <line x1="5" y1="5" x2="19" y2="19" />
       <line x1="19" y1="5" x2="5" y2="19" />
+    </svg>
+  );
+}
+
+function IconChevronDown({ rotated }: { readonly rotated: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={[
+        'h-4 w-4 shrink-0 fill-none stroke-current stroke-[1.75] transition-transform duration-200',
+        rotated ? 'rotate-180' : '',
+      ].join(' ')}
+      aria-hidden
+    >
+      <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
