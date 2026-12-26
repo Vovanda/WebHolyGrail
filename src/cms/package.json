@@ -15,6 +15,7 @@
     "generate:importmap": "node scripts/ensure-importmap.mjs",
     "seed:minimal": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/minimal/index.ts",
     "seed:whg-landing": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/whg-landing/index.ts",
+    "seed:qa": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/qa/index.ts",
     "check:schema": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/check-schema-drift.ts",
     "rewrap:secrets": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/rewrap-video-secrets.ts",
     "backup:db": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/backup-db.ts",

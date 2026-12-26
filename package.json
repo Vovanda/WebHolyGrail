@@ -26,6 +26,8 @@
     "sync-infisical": "tsx scripts/sync-infisical.ts",
     "seed:minimal": "infisical run --env=dev -- pnpm --filter cms run seed:minimal",
     "seed:whg-landing": "infisical run --env=dev -- pnpm --filter cms run seed:whg-landing",
+    "seed:qa": "pnpm --filter cms run seed:qa",
+    "qa:prepare": "cross-env DATABASE_URI=file:./data/qa.db PAYLOAD_SECRET=PLACEHOLDER_QA_SECRET_EXAMPLE_32CH S3_BUCKET= DATABASE_ENCRYPTION_KEY= VIDEO_MASTER_KEY= pnpm --filter cms run migrate && cross-env DATABASE_URI=file:./data/qa.db PAYLOAD_SECRET=PLACEHOLDER_QA_SECRET_EXAMPLE_32CH S3_BUCKET= DATABASE_ENCRYPTION_KEY= VIDEO_MASTER_KEY= pnpm seed:qa",
     "prepare": "husky"
   },
   "devDependencies": {

@@ -18,15 +18,19 @@
  * Запускается перед `payload migrate` - см. `migrate` в `package.json`.
  * Повторный запуск ничего не меняет.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 import Database from 'libsql';
 
 import { SQLITE_BUSY_TIMEOUT_MS } from '../src/lib/db/sqlite-options.js';
 
 function sourceFromEnv(): string {
-  const uri = process.env['DATABASE_URI'] ?? '';
-  return uri.startsWith('file:') ? uri.slice('file:'.length) : uri;
+  const uri = (process.env['DATABASE_URI'] ?? '').trim();
+  if (!uri || /^[a-z][a-z0-9+.-]*:\/\//i.test(uri)) return '';
+  const withoutScheme = uri.startsWith('file:') ? uri.slice('file:'.length) : uri;
+  const clean = withoutScheme.split('?')[0]?.trim() ?? '';
+  return clean === ':memory:' ? '' : clean;
 }
 
 /** Текущий режим журнала. Ответ приходит строкой в поле того же имени. */
@@ -37,6 +41,9 @@ function journalMode(db: InstanceType<typeof Database>): string {
 
 function main(): void {
   const source = sourceFromEnv();
+  if (source) {
+    mkdirSync(dirname(resolve(source)), { recursive: true });
+  }
   if (!source || !existsSync(source)) {
     // Базы ещё нет - её создаст сама миграция, и готовить нечего.
     console.log(`подготовка базы: файла нет (${source || 'DATABASE_URI пуст'}), пропускаю`);

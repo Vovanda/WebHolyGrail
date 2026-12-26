@@ -17,7 +17,7 @@ set -e
 cd "$(dirname "$0")"
 
 INFISICAL_OK=0
-if command -v infisical >/dev/null 2>&1 && [ -f .infisical.json ]; then
+if [ "${NO_INFISICAL:-0}" != "1" ] && command -v infisical >/dev/null 2>&1 && [ -f .infisical.json ]; then
   # health-check: infisical run с пустой командой проверяет connectivity + auth
   if infisical run --env=dev --command='true' >/dev/null 2>&1; then
     INFISICAL_OK=1
@@ -26,12 +26,10 @@ fi
 
 # Подгружаем .env.local если есть (даже когда Infisical OK — оттуда могут идти
 # locally-overriden порты CMS_PORT/CLIENT_PORT). Заданное перед вызовом главнее
-# файла: поднять стенд на другой базе или другом адресе иначе нельзя, а молчаливая
-# подмена уводит в сторону — сервер берёт путь из файла, а смотришь ты в свой.
-if [ -f .env.local ]; then
-  # Запоминаем то, что пришло из окружения, до чтения файла. Список имён, а не
-  # одни порты: раньше здесь возвращались только они, и обещание в комментарии
-  # расходилось с делом для всего остального.
+# файла — включая явно пустые значения вроде `S3_BUCKET=`: иначе локальный стенд
+# на другой базе или без S3 молча подхватывает значения из .env.local.
+# `NO_DOTENV=1` полностью отключает чтение .env.local (удобно для изолированного QA-стенда).
+if [ "${NO_DOTENV:-0}" != "1" ] && [ -f .env.local ]; then
   BEFORE_ENV=$(mktemp)
   while IFS= read -r line; do
     case "$line" in
@@ -42,9 +40,12 @@ if [ -f .env.local ]; then
       *[!A-Za-z0-9_]*|'') continue ;;
     esac
     # eval вместо ${!name}: в dash косвенного разыменования нет.
-    eval "value=\${$name-}"
-    [ -n "${value:-}" ] && printf '%s=%s
-' "$name" "$value" >>"$BEFORE_ENV"
+    # Проверяем именно факт задания (`+1`), чтобы пустой `S3_BUCKET=` тоже сохранился.
+    eval "is_set=\${$name+1}"
+    if [ -n "$is_set" ]; then
+      eval "value=\${$name}"
+      printf '%s=%s\n' "$name" "$value" >>"$BEFORE_ENV"
+    fi
   done <.env.local
 
   set -a
@@ -52,7 +53,7 @@ if [ -f .env.local ]; then
   . ./.env.local
   set +a
 
-  # Возвращаем всё, что было задано снаружи.
+  # Возвращаем всё, что было задано снаружи (включая пустые строки).
   while IFS= read -r pair; do
     [ -n "$pair" ] && eval "export $(printf '%s' "${pair%%=*}")=\"\${pair#*=}\""
   done <"$BEFORE_ENV"
@@ -129,8 +130,12 @@ if [ "$INFISICAL_OK" = "1" ]; then
       --kill-others-on-fail \
       "pnpm --dir src/cms exec cross-env NODE_OPTIONS=--no-deprecation PORT=$CMS_PORT next dev" \
       "pnpm --dir src/client exec cross-env PORT=$CLIENT_PORT next dev --turbopack"
-elif [ -f .env.local ]; then
-  echo "  ⚠ Infisical недоступен, fallback на .env.local (только для offline dev)"
+elif [ -f .env.local ] || [ -n "${PAYLOAD_SECRET:-}" ]; then
+  if [ "${NO_INFISICAL:-0}" = "1" ]; then
+    echo "  ✓ secrets: env / .env.local (NO_INFISICAL=1)"
+  else
+    echo "  ⚠ Infisical недоступен, fallback на .env.local (только для offline dev)"
+  fi
   echo ""
   exec pnpm exec concurrently \
     --names "cms,client" \

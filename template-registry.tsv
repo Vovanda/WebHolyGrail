@@ -157,6 +157,7 @@ overlay	docs/whg/47-forms-records.md
 overlay	docs/whg/48-navigation.md
 overlay	docs/whg/55-faq.md
 overlay	docs/whg/58-observability.md
+overlay	docs/whg/59-qa-stand.md
 mirror	pnpm-workspace.yaml
 mirror	scripts/bootstrap-site-on-vps.sh
 mirror	scripts/encrypt-db.mjs

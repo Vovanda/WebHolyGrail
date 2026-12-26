@@ -93,6 +93,7 @@ const RULES = [
   [/^src\/client\/src\/site\.config\.ts$/, 'skip'],
   [/^scripts\/seeds\//, 'skip'],
   [/^src\/cms\/src\/seed\//, 'skip'],
+  [/^src\/client\/playwright\/qa-stand\.spec\.ts$/, 'skip'],
   /*
     Точки сборки - собственность сайта: там он дописывает своё доменное к набору
     движка. Возить их нельзя, иначе обновление стирает эту регистрацию (R10).
