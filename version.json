@@ -1,6 +1,17 @@
 {
-  "version": "0.8.4",
+  "version": "0.8.5",
   "releaseNotes": {
+    "0.8.5": {
+      "headline": "Авторство серий блога, конечный автомат навигации, оглавление статьи (TOC), фикс крестиков закрытия на попапах, полноэкранный лайтбокс в ландшафте и устранение React #418.",
+      "highlights": [
+        "У серий блога (Threads) появилось опциональное поле author с expand-only SQLite-миграцией (@safe-bluegreen), а в блоках ThreadsSection и ArticlesSection добавлена выборка по автору (source: by-author)",
+        "Добавлены канонические каталоги /blog/threads, /blog/authors, /blog/tags, /blog/author/[slug]/threads и 308-редиректы с /blog/thread, /blog/author, /blog/tag; хлебные крошки строятся единым автоматом без увода скрытых тредов в общий /blog",
+        "В SideTreePanel добавлены сепараторы и выделение корневых групп, авто-раскрытие подзаголовков (h2 -> h3 -> h4) и scroll-spy; внутри статьи появилось встроенное «Содержание статьи» (ArticleToc), а на страницах блога — контекстная панель разделов и серий",
+        "Исправлены пропавшие крестики закрытия на попапах (NavDrawer, FeatureModal поверх картинок, ConfirmDialog, DetailDrawer) и прокрутка модалок на коротких ландшафтных экранах",
+        "Лайтбокс (PageLightbox) на экранах высотой < 640px (телефоны и компактные планшеты лёжа) переходит в полноэкранный режим с object-fit: contain и компактной обвязкой",
+        "Устранён React Error #418 на подмаршрутах блога (отключён вложенный zoom-линк на аватаре в AuthorBadge compact) и уточнён nginx Referer для /admin в site.conf.template"
+      ]
+    },
     "0.8.4": {
       "headline": "Скрытие служебных тредов из общей ленты /blog (hideFromBlogFeed), демо-плашка витрины WHG на /shop и /cart и скрытие кнопки ContextNavPanel в кинорежиме.",
       "highlights": [
