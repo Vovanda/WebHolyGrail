@@ -224,6 +224,13 @@ export function Cart({
           cart.set(s.offer, s.available);
       }
       setMessage(MESSAGES[res.error ?? ''] ?? 'Не получилось отправить. Попробуйте ещё раз.');
+    } catch {
+      trackClientEvent('error', 'shop', 'checkout_submit', 'Order submit network error', {
+        component: 'Cart',
+        durationMs: Math.round(performance.now() - startedAt),
+        meta: { ok: false, networkError: true },
+      });
+      setMessage('Не получилось отправить. Попробуйте ещё раз.');
     } finally {
       setBusy(false);
     }

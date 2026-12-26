@@ -51,6 +51,7 @@ mirror	contracts/src/money.ts
 mirror	contracts/src/navigation.test.ts
 mirror	contracts/src/navigation.ts
 mirror	contracts/src/notices.ts
+mirror	contracts/src/observability/alert-sink.ts
 mirror	contracts/src/observability/alerts.ts
 mirror	contracts/src/observability/dedup.ts
 mirror	contracts/src/observability/index.ts
@@ -175,6 +176,7 @@ mirror	src/client/next.config.ts
 mirror	src/client/playwright.config.ts
 mirror	src/client/playwright/lightbox-gallery.spec.ts
 mirror	src/client/playwright/navigation.spec.ts
+mirror	src/client/playwright/observability.spec.ts
 mirror	src/client/playwright/side-panel.spec.ts
 mirror	src/client/playwright/smoke.spec.ts
 mirror	src/client/playwright/solo-playback.spec.ts
@@ -555,7 +557,6 @@ overlay	src/client/src/lib/media.test.ts
 overlay	src/client/src/lib/media.ts
 overlay	src/client/src/lib/menu-limits.test.ts
 overlay	src/client/src/lib/menu-limits.ts
-overlay	src/client/src/lib/observability/alert-sink.ts
 overlay	src/client/src/lib/observability/client-telemetry.ts
 overlay	src/client/src/lib/observability/health.ts
 overlay	src/client/src/lib/observability/observability.test.ts

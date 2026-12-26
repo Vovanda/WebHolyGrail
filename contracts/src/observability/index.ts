@@ -33,6 +33,7 @@ export {
   REDACTED_VALUE,
   collectEnvSecrets,
   isSensitiveLogKey,
+  sanitizeLogRoute,
   scrubLogText,
   scrubLogValue,
 } from './redact';
@@ -42,6 +43,14 @@ export type { LogDeduplicatorOptions } from './dedup';
 
 export { LogAlertEngine } from './alerts';
 export type { LogAlertEngineOptions } from './alerts';
+
+export {
+  dispatchAlert,
+  formatAlertMessage,
+  hasAlertSinkConfigured,
+  readAlertSinkConfig,
+} from './alert-sink';
+export type { AlertSinkConfig } from './alert-sink';
 
 export { createWindowRateLimiter } from './rate-limit';
 export type { WindowRateLimitResult, WindowRateLimitRule, WindowRateLimiter } from './rate-limit';

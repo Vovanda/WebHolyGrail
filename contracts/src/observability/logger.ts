@@ -1,5 +1,5 @@
 import { LogDeduplicator, type LogDeduplicatorOptions } from './dedup';
-import { scrubLogText, scrubLogValue } from './redact';
+import { sanitizeLogRoute, scrubLogText, scrubLogValue } from './redact';
 import {
   LOG_LEVEL_ORDER,
   resolveLogFormat,
@@ -63,6 +63,7 @@ export interface StructuredLogger {
   error(event: string, message: string, fields?: LogFields): void;
   log(level: LogLevel, event: string, message: string, fields?: LogFields): void;
   child(bindings: { readonly module?: string; readonly component?: string }): StructuredLogger;
+  flushDue(): void;
   flush(): void;
 }
 
@@ -151,14 +152,16 @@ function buildBoundLogger(
   function emitRecord(record: LogRecord): void {
     const line = formatLogRecord(record, runtime.format);
     runtime.writer(line, record);
-    runtime.onRecord?.(record);
   }
 
   function log(level: LogLevel, event: string, message: string, fields?: LogFields): void {
     if (LOG_LEVEL_ORDER[level] < LOG_LEVEL_ORDER[runtime.level]) return;
     const ctx = runtime.getContext?.();
     const correlationId = fields?.correlation_id ?? ctx?.correlation_id;
-    const route = fields?.route ?? ctx?.route;
+    const rawRoute = fields?.route ?? ctx?.route;
+    const route = rawRoute
+      ? sanitizeLogRoute(scrubLogText(rawRoute, runtime.extraSecrets))
+      : undefined;
     const component = fields?.component ?? componentName;
     const cleanMessage = scrubLogText(message, runtime.extraSecrets);
     const cleanMeta =
@@ -187,6 +190,10 @@ function buildBoundLogger(
       ...(cleanMeta && Object.keys(cleanMeta).length > 0 ? { meta: cleanMeta } : {}),
     };
 
+    // Алерты (onRecord) получают каждую запись ДО дедупликации, чтобы шторм
+    // одинаковых ошибок не зависал в бакете до истечения flushMs.
+    runtime.onRecord?.(record);
+
     if (runtime.deduplicator) {
       const batch = runtime.deduplicator.ingest(record);
       for (const item of batch) emitRecord(item);
@@ -209,6 +216,11 @@ function buildBoundLogger(
         bindings.module ?? moduleName,
         bindings.component ?? componentName,
       );
+    },
+    flushDue() {
+      if (!runtime.deduplicator) return;
+      const pending = runtime.deduplicator.flushDue();
+      for (const item of pending) emitRecord(item);
     },
     flush() {
       if (!runtime.deduplicator) return;

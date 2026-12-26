@@ -138,6 +138,13 @@ export function OrderActions({
       );
       fail(((await r.json().catch(() => ({}))) as { error?: string }).error);
     } catch {
+      trackClientEvent(
+        'error',
+        'shop',
+        action === 'report' ? 'invoice_confirm_paid' : `invoice_${action}`,
+        `Invoice action ${action} network error`,
+        { component: 'OrderActions', meta: { networkError: true } },
+      );
       fail();
     }
   };

@@ -73,14 +73,18 @@ async function cmsFetch(path: string, init?: RequestInit): Promise<Response> {
     }
     return response;
   } catch (err) {
-    const durationMs = Date.now() - startedAt;
-    const cleanRoute = path.split('?')[0] ?? path;
-    apiClientLog.error('cms_fetch_error', `CMS ${cleanRoute} unreachable`, {
-      correlation_id: reqId ?? undefined,
-      route: cleanRoute,
-      durationMs,
-      error: err,
-    });
+    const digest =
+      err && typeof err === 'object' ? (err as { digest?: unknown }).digest : undefined;
+    if (digest !== 'DYNAMIC_SERVER_USAGE') {
+      const durationMs = Date.now() - startedAt;
+      const cleanRoute = path.split('?')[0] ?? path;
+      apiClientLog.error('cms_fetch_error', `CMS ${cleanRoute} unreachable`, {
+        correlation_id: reqId ?? undefined,
+        route: cleanRoute,
+        durationMs,
+        error: err,
+      });
+    }
     throw err;
   }
 }

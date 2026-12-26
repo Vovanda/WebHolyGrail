@@ -12,6 +12,7 @@ import {
   normalizeLogSignature,
   parseTelemetryBatch,
   resolveStreamLogLevel,
+  sanitizeLogRoute,
   scrubLogText,
   scrubLogValue,
   type LogRecord,
@@ -92,10 +93,39 @@ describe('observability / redaction (маскировка секретов и П
       input: 'failed payload_secret=mySuperSecret123&ok=1',
       mustHide: 'mySuperSecret123',
     },
+    {
+      name: 'Cookie header с несколькими парами',
+      input: 'Cookie: session=abc123; whg-viewer=xyz789',
+      mustHide: 'xyz789',
+    },
+    {
+      name: 'Email и bearer-пути /order и /i',
+      input: 'user test.user@example.com opened /order/secretToken1234567890 and /i/inviteTok999',
+      mustHide: 'secretToken1234567890',
+    },
   ])('scrubLogText скрывает $name', ({ input, mustHide }) => {
     const cleaned = scrubLogText(input);
     expect(cleaned).not.toContain(mustHide);
     expect(cleaned).toContain(REDACTED_VALUE);
+  });
+
+  it('sanitizeLogRoute маскирует /order/<secret>, /i/<token> и срезает query string', () => {
+    expect(sanitizeLogRoute('/order/abcDEF123456789?foo=bar')).toBe(`/order/${REDACTED_VALUE}`);
+    expect(sanitizeLogRoute('/i/tok_987654#hash')).toBe(`/i/${REDACTED_VALUE}`);
+    expect(sanitizeLogRoute('/shop?q=secret')).toBe('/shop');
+  });
+
+  it('collectEnvSecrets ловит DATABASE_ENCRYPTION_KEY, VIDEO_MASTER_KEY и SMTP_PASS', () => {
+    const secrets = collectEnvSecrets({
+      DATABASE_ENCRYPTION_KEY: 'enc-key-999999',
+      VIDEO_MASTER_KEY: 'master-key-888888',
+      SMTP_PASS: 'smtp-pass-777777',
+      PUBLIC_SITE_NAME: 'WHG',
+    });
+    expect(secrets).toContain('enc-key-999999');
+    expect(secrets).toContain('master-key-888888');
+    expect(secrets).toContain('smtp-pass-777777');
+    expect(secrets).not.toContain('WHG');
   });
 
   it('scrubLogValue редактирует чувствительные ключи, extraSecrets и циклические ссылки', () => {
@@ -226,6 +256,58 @@ describe('observability / LogAlertEngine (Уровень 1)', () => {
       if (res.some((a) => a.ruleId === 'http-5xx')) fired5xx = true;
     }
     expect(fired5xx).toBe(true);
+  });
+
+  it('error-spike не срабатывает на client-ux, а slow-ttfb не срабатывает на media_slow и route_change', () => {
+    let clock = 60_000_000;
+    const engine = new LogAlertEngine({ now: () => clock });
+    for (let i = 0; i < 15; i += 1) {
+      clock += 1_000;
+      const uxAlerts = engine.evaluate({
+        ts: new Date(clock).toISOString(),
+        level: 'error',
+        stream: 'client-ux',
+        service: 'client',
+        site: 'whg',
+        module: 'window',
+        event: 'window_onerror',
+        message: 'client error',
+      });
+      expect(uxAlerts.some((a) => a.ruleId === 'error-spike')).toBe(false);
+
+      const slowAlerts = engine.evaluate({
+        ts: new Date(clock).toISOString(),
+        level: 'warn',
+        stream: 'client-ux',
+        service: 'client',
+        site: 'whg',
+        module: 'media',
+        event: 'media_slow',
+        message: 'slow image',
+        durationMs: 5000,
+      });
+      expect(slowAlerts.some((a) => a.ruleId === 'slow-ttfb')).toBe(false);
+    }
+  });
+
+  it('LogDeduplicator не схлопывает info-метрики (CWV/воронка) и включает route в отпечаток', () => {
+    const clock = 2_000_000;
+    const dedup = new LogDeduplicator({ now: () => clock });
+    const cwv1: LogRecord = {
+      ts: new Date(clock).toISOString(),
+      level: 'info',
+      stream: 'client-ux',
+      service: 'client',
+      site: 'whg',
+      module: 'web-vitals',
+      event: 'cwv_lcp',
+      message: 'LCP measured',
+      route: '/shop',
+      durationMs: 400,
+    };
+    const cwv2: LogRecord = { ...cwv1, route: '/blog', durationMs: 2500 };
+    expect(dedup.ingest(cwv1)).toHaveLength(1);
+    expect(dedup.ingest(cwv2)).toHaveLength(1);
   });
 });
 

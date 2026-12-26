@@ -31,7 +31,7 @@ groups:
           summary: 'Всплеск HTTP 5xx на {{ $labels.site }} {{ $labels.route }}: {{ $value }}'
 
       - alert: WhgSlowTtfb
-        expr: 'durationMs:>=1500 | stats by (site, stream, route) count() as total | filter total:>=10'
+        expr: 'event:in(ssr_slow_render, cms_slow_response, navigation_slow_resolve, cwv_ttfb) durationMs:>=1500 | stats by (site, stream, route) count() as total | filter total:>=10'
         for: 5m
         labels:
           severity: warn

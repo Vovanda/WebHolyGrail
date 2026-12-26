@@ -13,9 +13,9 @@ import { CMS_URL } from '../cms-url';
  * Покомпонентная проверка здоровья `client` (`/api/health`, ADR-009).
  *
  * @remarks
- * Вынесена в `lib/` (R11) для проверки без сети. Каждый чек ограничен 1000ms.
- * Поля `sha`, `fullSha`, `builtAt`, `color`, `hostname`, `now`, `ok` сохранены
- * для полной R10-совместимости с `deploy.sh`, `deploy.yml` и Docker healthcheck.
+ * Вынесена в `lib/` (R11) для проверки без сети. Внешний таймаут `1000ms`
+ * превышает внутренний таймаут CMS (`850ms`), чтобы даже при таймауте S3
+ * клиент успел получить точные статусы компонентов (`sqlite`, `s3`, `mail`).
  */
 
 export const HEALTH_CHECK_TIMEOUT_MS = 1_000;
@@ -32,13 +32,6 @@ export interface ClientHealthDeps {
 function classifyOverall(
   components: Readonly<Record<string, HealthCheckResult>>,
 ): OverallHealthStatus {
-  const critical = ['cms', 'sqlite'];
-  for (const key of critical) {
-    const check = components[key];
-    if (check && check.status !== 'ok' && check.status !== 'disabled') {
-      return 'degraded';
-    }
-  }
   for (const check of Object.values(components)) {
     if (check.status !== 'ok' && check.status !== 'disabled') {
       return 'degraded';
@@ -66,22 +59,20 @@ export async function collectClientHealth(deps?: ClientHealthDeps): Promise<Comp
         signal: AbortSignal.timeout(timeoutMs),
       });
       const cmsDuration = Math.max(0, Math.round(nowFn() - cmsStart));
-      if (!res.ok) {
-        components['cms'] = { status: `down: http ${res.status}`, durationMs: cmsDuration };
-      } else {
-        components['cms'] = { status: 'ok', durationMs: cmsDuration };
-        const body = (await res.json().catch(() => null)) as Partial<CmsHealthReport> | null;
-        if (body?.components && typeof body.components === 'object') {
-          for (const [name, check] of Object.entries(body.components)) {
-            if (check && typeof check.status === 'string') {
-              components[name] = {
-                status: check.status,
-                durationMs: typeof check.durationMs === 'number' ? check.durationMs : 0,
-              };
-            }
+      const body = (await res.json().catch(() => null)) as Partial<CmsHealthReport> | null;
+      if (body?.components && typeof body.components === 'object') {
+        for (const [name, check] of Object.entries(body.components)) {
+          if (check && typeof check.status === 'string') {
+            components[name] = {
+              status: check.status,
+              durationMs: typeof check.durationMs === 'number' ? check.durationMs : 0,
+            };
           }
         }
       }
+      components['cms'] = res.ok
+        ? { status: 'ok', durationMs: cmsDuration }
+        : { status: `down: http ${res.status}`, durationMs: cmsDuration };
     } catch (err) {
       const cmsDuration = Math.max(0, Math.round(nowFn() - cmsStart));
       const isTimeout =

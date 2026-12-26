@@ -9,22 +9,26 @@
 
 export const REDACTED_VALUE = '[REDACTED]';
 
+// Линейная (без ReDoS) маскировка PEM-блоков.
 const PEM_KEY_RE =
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
+  /-----BEGIN [A-Z0-9 ]{1,40}PRIVATE KEY-----[^-]{0,8192}-----END [A-Z0-9 ]{1,40}PRIVATE KEY-----/g;
 const URI_CRED_RE =
-  /\b((?:https?|postgres(?:ql)?|mysql|redis|amqps?|mongodb(?:\+srv)?):\/\/[^:\s/@]+):([^@\s/]+)@/gi;
+  /\b((?:https?|smtps?|postgres(?:ql)?|mysql|redis|amqps?|mongodb(?:\+srv)?):\/\/[^:\s/@]+):([^@\s/]+)@/gi;
 const AUTH_SCHEME_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi;
+const COOKIE_LINE_RE = /\b(set-cookie|cookie)(\s*[:=]\s*)[^\r\n]+/gi;
 const KV_SECRET_RE =
-  /\b(api[_-]?key|access[_-]?key|secret[_-]?key|client[_-]?secret|payload[_-]?secret|token|secret|password|passwd|pwd|authorization|cookie|set-cookie)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi;
+  /\b(api[_-]?key|access[_-]?key|secret[_-]?key|client[_-]?secret|payload[_-]?secret|encryption[_-]?key|master[_-]?key|token|secret|password|passwd|pwd|authorization)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi;
 const PROVIDER_TOKEN_RE =
   /\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|re_[A-Za-z0-9_]{16,}|(?:bot)?\d{8,10}:[A-Za-z0-9_-]{30,})\b/g;
 const JWT_RE = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
+const EMAIL_RE = /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,128}\.[A-Za-z]{2,24}\b/g;
+const CAPABILITY_PATH_RE = /(\/(?:order|i)\/)([A-Za-z0-9._~-]{6,})/gi;
 
 const SENSITIVE_KEY_EXACT_RE =
-  /^(pass(word|wd)?|pwd|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|client[-_]?secret|authorization|cookie|set[-_]?cookie|session|jwt|dsn|email|e[-_]?mail|phone|tel|mobile|csrf|signature|webhook)$/i;
+  /^(pass(word|wd)?|pwd|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|client[-_]?secret|authorization|cookie|set[-_]?cookie|session|jwt|dsn|email|e[-_]?mail|phone|tel|mobile|contact|csrf|signature|webhook)$/i;
 
 const SENSITIVE_KEY_SUFFIX_RE =
-  /(secret|token|password|passwd|apikey|api_key|accesskey|access_key|privatekey|private_key|cookie|authorization|webhookurl|webhook_url)$/i;
+  /(secret|token|password|passwd|pass|apikey|api_key|accesskey|access_key|privatekey|private_key|encryptionkey|encryption_key|masterkey|master_key|cookie|authorization|webhookurl|webhook_url|email|phone|mobile)$/i;
 
 /** Проверяет, содержит ли имя поля секрет или ПДн, которые нельзя писать в лог. */
 export function isSensitiveLogKey(key: string): boolean {
@@ -33,16 +37,26 @@ export function isSensitiveLogKey(key: string): boolean {
   return SENSITIVE_KEY_EXACT_RE.test(trimmed) || SENSITIVE_KEY_SUFFIX_RE.test(trimmed);
 }
 
-/** Очищает строку от известных паттернов секретов и переданных литералов. */
+/** Очищает URL-путь от query string и bearer-токенов (`/order/<secret>`, `/i/<token>`). */
+export function sanitizeLogRoute(route: string | undefined): string | undefined {
+  if (!route) return undefined;
+  const withoutQuery = route.split(/[?#]/)[0] ?? route;
+  return withoutQuery.replace(CAPABILITY_PATH_RE, `$1${REDACTED_VALUE}`);
+}
+
+/** Очищает строку от известных паттернов секретов, ПДн, capability-путей и переданных литералов. */
 export function scrubLogText(text: string, extraSecrets?: readonly string[]): string {
   if (!text) return text;
   let out = text
     .replace(PEM_KEY_RE, REDACTED_VALUE)
     .replace(URI_CRED_RE, `$1:${REDACTED_VALUE}@`)
     .replace(AUTH_SCHEME_RE, `$1 ${REDACTED_VALUE}`)
+    .replace(COOKIE_LINE_RE, `$1$2${REDACTED_VALUE}`)
     .replace(KV_SECRET_RE, `$1$2${REDACTED_VALUE}`)
     .replace(PROVIDER_TOKEN_RE, REDACTED_VALUE)
-    .replace(JWT_RE, REDACTED_VALUE);
+    .replace(JWT_RE, REDACTED_VALUE)
+    .replace(EMAIL_RE, REDACTED_VALUE)
+    .replace(CAPABILITY_PATH_RE, `$1${REDACTED_VALUE}`);
 
   if (extraSecrets && extraSecrets.length > 0) {
     for (const secret of extraSecrets) {

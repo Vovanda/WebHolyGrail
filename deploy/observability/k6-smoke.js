@@ -56,7 +56,7 @@ export default function () {
         },
       ],
     }),
-    { headers: { 'Content-Type': 'application/json' } },
+    { headers: { 'Content-Type': 'application/json', Origin: BASE_URL } },
   );
   check(telemetry, { 'telemetry 202 or 429': (r) => r.status === 202 || r.status === 429 });
 

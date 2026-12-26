@@ -123,7 +123,12 @@ export function AnalyticsScripts({
             />
           );
         }
-        return <VkPixel key={`${counter.provider}:${counter.counterId}`} id={counter.counterId} />;
+        if (counter.provider === 'vk_pixel') {
+          return (
+            <VkPixel key={`${counter.provider}:${counter.counterId}`} id={counter.counterId} />
+          );
+        }
+        return null;
       })}
     </>
   );

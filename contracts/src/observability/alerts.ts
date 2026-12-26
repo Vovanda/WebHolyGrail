@@ -18,9 +18,9 @@ export interface LogAlertEngineOptions {
   readonly extraSecrets?: readonly string[];
 }
 
-interface WindowSample {
-  readonly ts: number;
-  readonly weight: number;
+interface SecondBucket {
+  readonly sec: number;
+  weight: number;
 }
 
 const MAX_SAMPLE_LENGTH = 240;
@@ -28,7 +28,9 @@ const MAX_SAMPLE_LENGTH = 240;
 function matchesRule(rule: AlertRule, record: LogRecord): boolean {
   const m = rule.match;
   if (m.stream && record.stream !== m.stream) return false;
+  if (m.streams && m.streams.length > 0 && !m.streams.includes(record.stream)) return false;
   if (m.levels && m.levels.length > 0 && !m.levels.includes(record.level)) return false;
+  if (m.events && m.events.length > 0 && !m.events.includes(record.event)) return false;
   if (m.eventPrefix && !record.event.startsWith(m.eventPrefix)) return false;
   if (m.minStatus !== undefined) {
     if (record.status === undefined || record.status < m.minStatus) return false;
@@ -64,7 +66,7 @@ export class LogAlertEngine {
   private readonly rules: readonly AlertRule[];
   private readonly now: () => number;
   private readonly extraSecrets?: readonly string[] | undefined;
-  private readonly windows = new Map<string, WindowSample[]>();
+  private readonly windows = new Map<string, SecondBucket[]>();
   private readonly lastFiredAt = new Map<string, number>();
 
   constructor(options?: LogAlertEngineOptions) {
@@ -76,6 +78,7 @@ export class LogAlertEngine {
   /** Прогоняет запись через все активные правила и возвращает сработавшие алерты. */
   evaluate(record: LogRecord): AlertEvent[] {
     const nowMs = this.now();
+    const nowSec = Math.floor(nowMs / 1000);
     const weight = Math.max(1, record.repeat_count ?? 1);
     const triggered: AlertEvent[] = [];
 
@@ -83,20 +86,26 @@ export class LogAlertEngine {
       if (!rule.enabled) continue;
       if (!matchesRule(rule, record)) continue;
 
-      const cutoff = nowMs - rule.windowSeconds * 1000;
+      const cutoffSec = nowSec - rule.windowSeconds + 1;
       const list = this.windows.get(rule.id) ?? [];
       let writeIdx = 0;
       let total = 0;
       for (let i = 0; i < list.length; i += 1) {
         const entry = list[i]!;
-        if (entry.ts >= cutoff) {
+        if (entry.sec >= cutoffSec) {
           list[writeIdx] = entry;
           writeIdx += 1;
           total += entry.weight;
         }
       }
       list.length = writeIdx;
-      list.push({ ts: nowMs, weight });
+
+      const last = list[list.length - 1];
+      if (last && last.sec === nowSec) {
+        last.weight += weight;
+      } else {
+        list.push({ sec: nowSec, weight });
+      }
       total += weight;
       this.windows.set(rule.id, list);
 

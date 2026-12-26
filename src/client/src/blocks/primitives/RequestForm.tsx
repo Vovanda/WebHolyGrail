@@ -126,7 +126,14 @@ export function RequestForm({
       });
       setStatus('sent');
       form.reset();
-    } catch {
+    } catch (err) {
+      if (!(err instanceof Error && /^\d{3}$/.test(err.message))) {
+        trackClientEvent('error', 'funnel', 'form_submit', 'Form submit network error', {
+          component: 'RequestForm',
+          durationMs: Math.round(performance.now() - startedAt),
+          meta: { formType, ok: false, networkError: true },
+        });
+      }
       setStatus('error');
     }
   }

@@ -50,14 +50,14 @@ export const healthEndpoint: Endpoint = {
         }
         await req.payload.find({ collection: 'pages', limit: 1, depth: 0 });
       },
-      checkS3:
-        s3 && bucket
-          ? async () => {
-              await s3.send(new HeadBucketCommand({ Bucket: bucket }), {
-                abortSignal: AbortSignal.timeout(CMS_HEALTH_TIMEOUT_MS),
-              });
-            }
-          : undefined,
+      checkS3: bucket
+        ? async () => {
+            if (!s3) throw new Error('missing credentials');
+            await s3.send(new HeadBucketCommand({ Bucket: bucket }), {
+              abortSignal: AbortSignal.timeout(CMS_HEALTH_TIMEOUT_MS),
+            });
+          }
+        : undefined,
     });
 
     if (report.status !== 'ok') {

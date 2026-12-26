@@ -1,12 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import crypto from 'node:crypto';
 
 import {
   LogAlertEngine,
   collectEnvSecrets,
   createLogger,
+  dispatchAlert,
+  hasAlertSinkConfigured,
   isValidRequestId,
-  type AlertEvent,
+  readAlertSinkConfig,
   type LogContext,
   type LogRecord,
   type StructuredLogger,
@@ -17,16 +18,12 @@ import {
  *
  * @remarks
  * Пишет JSON в `stdout` с `stream: 'cms'`, пробрасывает `correlation_id` из
- * `x-request-id` и подключён к движку алертов Уровня 1 (Telegram / webhook).
+ * `x-request-id` и подключён к общему транспорту алертов Уровня 1 из `contracts`.
  */
 
 export const CMS_REQUEST_ID_HEADER = 'x-request-id';
 
 const cmsStorage = new AsyncLocalStorage<LogContext>();
-
-export function runWithCmsLogContext<T>(ctx: LogContext, fn: () => T): T {
-  return cmsStorage.run(ctx, fn);
-}
 
 export function resolveCmsRequestId(
   headers?:
@@ -44,7 +41,7 @@ export function resolveCmsRequestId(
     }
     if (isValidRequestId(raw)) return raw;
   }
-  return crypto.randomUUID();
+  return globalThis.crypto.randomUUID();
 }
 
 const siteName =
@@ -63,41 +60,12 @@ function stdoutWriter(line: string): void {
   }
 }
 
-async function sendAlert(alert: AlertEvent): Promise<void> {
-  const bot = process.env['WHG_ALERT_TELEGRAM_BOT_TOKEN']?.trim();
-  const chat = process.env['WHG_ALERT_TELEGRAM_CHAT_ID']?.trim();
-  const webhook = process.env['WHG_ALERT_WEBHOOK_URL']?.trim();
-  if (!bot && !webhook) return;
-
-  const tasks: Promise<unknown>[] = [];
-  if (bot && chat) {
-    const text = `[${alert.severity.toUpperCase()}] ${alert.site} - ${alert.ruleName} (${alert.count}/${alert.threshold} за ${alert.windowSeconds}s)\n${alert.sample}`;
-    tasks.push(
-      fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }),
-        signal: AbortSignal.timeout(3_000),
-      }).catch(() => undefined),
-    );
-  }
-  if (webhook && /^https?:\/\//i.test(webhook)) {
-    tasks.push(
-      fetch(webhook, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(alert),
-        signal: AbortSignal.timeout(3_000),
-      }).catch(() => undefined),
-    );
-  }
-  await Promise.all(tasks);
-}
-
 function handleRecordForAlerts(record: LogRecord): void {
+  const sinkCfg = readAlertSinkConfig(process.env);
+  if (!hasAlertSinkConfigured(sinkCfg)) return;
   const alerts = alertEngine.evaluate(record);
   for (const alert of alerts) {
-    void sendAlert(alert);
+    void dispatchAlert(alert, sinkCfg);
   }
 }
 
@@ -112,3 +80,12 @@ export const cmsLogger: StructuredLogger = createLogger({
   writer: stdoutWriter,
   onRecord: handleRecordForAlerts,
 });
+
+if (typeof setInterval === 'function' && process.env['NODE_ENV'] !== 'test') {
+  const timer = setInterval(() => {
+    cmsLogger.flushDue();
+  }, 5_000);
+  if (typeof (timer as { unref?: () => void }).unref === 'function') {
+    (timer as { unref: () => void }).unref();
+  }
+}

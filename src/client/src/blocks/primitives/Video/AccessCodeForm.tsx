@@ -142,6 +142,10 @@ export function AccessCodeForm({ className }: AccessCodeFormProps) {
         router.refresh();
       }, CLOSE_ANIMATION_MS);
     } catch {
+      trackClientEvent('error', 'funnel', 'access_redeem', 'Access code network error', {
+        component: 'AccessCodeForm',
+        meta: { ok: false, networkError: true },
+      });
       setError('Не получилось проверить код. Попробуйте ещё раз.');
     } finally {
       setBusy(false);

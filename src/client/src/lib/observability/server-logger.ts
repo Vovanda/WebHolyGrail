@@ -1,11 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import crypto from 'node:crypto';
 
 import {
   LogAlertEngine,
   collectEnvSecrets,
   createLogger,
+  dispatchAlert,
+  hasAlertSinkConfigured,
   isValidRequestId,
+  readAlertSinkConfig,
   type LogContext,
   type LogRecord,
   type StructuredLogger,
@@ -13,26 +15,13 @@ import {
 
 import { REQUEST_ID_HEADER } from '../pathname-header';
 
-import { dispatchAlert, readAlertSinkConfig } from './alert-sink';
-
 /**
  * Серверный leaf-логгер `client` с двумя раздельными потоками:
  * - `client-ssr`: SSR-рендер, `api-client`, route handlers, `instrumentation.ts`;
  * - `client-ux`: клиентские события из браузера через `POST /internal/telemetry`.
- *
- * Оба потока пишут структурированный JSON в `stdout` (для `json-file` ротации
- * и `VictoriaLogs`/`Vector`) и подключены к Уровню 1 алертинга (`LogAlertEngine`).
  */
 
 const logStorage = new AsyncLocalStorage<LogContext>();
-
-export function runWithLogContext<T>(ctx: LogContext, fn: () => T): T {
-  return logStorage.run(ctx, fn);
-}
-
-export function getLogContext(): LogContext | undefined {
-  return logStorage.getStore();
-}
 
 export function resolveRequestId(
   headers?:
@@ -50,7 +39,7 @@ export function resolveRequestId(
     }
     if (isValidRequestId(raw)) return raw;
   }
-  return crypto.randomUUID();
+  return globalThis.crypto.randomUUID();
 }
 
 const siteName =
@@ -70,10 +59,9 @@ function stdoutWriter(line: string): void {
 }
 
 function handleRecordForAlerts(record: LogRecord): void {
-  const alerts = alertEngine.evaluate(record);
-  if (alerts.length === 0) return;
   const sinkCfg = readAlertSinkConfig(process.env);
-  if (!sinkCfg.telegramBotToken && !sinkCfg.webhookUrl) return;
+  if (!hasAlertSinkConfigured(sinkCfg)) return;
+  const alerts = alertEngine.evaluate(record);
   for (const alert of alerts) {
     void dispatchAlert(alert, sinkCfg);
   }
@@ -102,6 +90,16 @@ export const uxIngestLogger: StructuredLogger = createLogger({
   writer: stdoutWriter,
   onRecord: handleRecordForAlerts,
 });
+
+if (typeof setInterval === 'function' && process.env['NODE_ENV'] !== 'test') {
+  const timer = setInterval(() => {
+    ssrLogger.flushDue();
+    uxIngestLogger.flushDue();
+  }, 5_000);
+  if (typeof (timer as { unref?: () => void }).unref === 'function') {
+    (timer as { unref: () => void }).unref();
+  }
+}
 
 export function flushServerLoggers(): void {
   ssrLogger.flush();

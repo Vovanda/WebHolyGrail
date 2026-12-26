@@ -1,17 +1,22 @@
 'use client';
 
-import type { LogLevel, TelemetryEventInput } from 'contracts';
+import {
+  isValidRequestId,
+  sanitizeLogRoute,
+  type LogLevel,
+  type TelemetryEventInput,
+} from 'contracts';
 
 /**
  * Тонкий браузерный адаптер телеметрии `client-ux` (~2 КБ, без кук и ПДн, ADR-009).
  *
  * @remarks
  * - Отправляет события батчами через `navigator.sendBeacon('/internal/telemetry')`
- *   (с fallback на `fetch(..., { keepalive: true })`), не блокируя главный поток.
- * - Ошибки (`level === 'error'`) уходят немедленно; остальные — раз в 4с или
- *   при скрытии вкладки (`visibilitychange` / `pagehide`).
- * - Управляется флагами `telemetry.enabled` (P1, по умолчанию `true`) и
- *   `telemetry.extended` (P2: scroll_depth, rage_click, longtask, по умолчанию `false`).
+ *   (с fallback на `fetch(..., { keepalive: true })`), привязывая `correlation_id`
+ *   из `body[data-request-id]` для сквозной трассировки с SSR.
+ * - Маскирует bearer-пути (`/order/<secret>`, `/i/<token>`) до отправки.
+ * - Полностью очищает `PerformanceObserver`, слушатели и таймеры при размонтировании
+ *   (безопасно под `reactStrictMode: true`).
  */
 
 const ENDPOINT = '/internal/telemetry';
@@ -23,6 +28,8 @@ let extended = false;
 let queue: TelemetryEventInput[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let observersInstalled = false;
+let pendingNavStartMs: number | null = null;
+const reportedScrollDepths = new Set<number>();
 
 export function configureClientTelemetry(config: {
   readonly enabled: boolean;
@@ -39,8 +46,17 @@ export function configureClientTelemetry(config: {
   }
 }
 
-export function isClientTelemetryEnabled(): boolean {
-  return enabled;
+/** Сбрасывает накопленные отметки `scroll_depth` при SPA-переходе на новую страницу. */
+export function resetScrollDepthTracking(): void {
+  reportedScrollDepths.clear();
+}
+
+/** Возвращает и сбрасывает время старта SPA-перехода (от клика по внутренней ссылке). */
+export function consumePendingNavDurationMs(): number | null {
+  if (pendingNavStartMs === null || typeof performance === 'undefined') return null;
+  const elapsed = Math.max(0, Math.round(performance.now() - pendingNavStartMs));
+  pendingNavStartMs = null;
+  return elapsed <= 15_000 ? elapsed : null;
 }
 
 export function viewportClass(): 'mobile' | 'tablet' | 'desktop' {
@@ -49,6 +65,12 @@ export function viewportClass(): 'mobile' | 'tablet' | 'desktop' {
   if (w < 768) return 'mobile';
   if (w < 1024) return 'tablet';
   return 'desktop';
+}
+
+function pageCorrelationId(): string | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const raw = document.body?.dataset?.['requestId'];
+  return isValidRequestId(raw) ? raw : undefined;
 }
 
 export function flushClientTelemetry(): void {
@@ -93,7 +115,7 @@ export function trackClientEvent(
   },
 ): void {
   if (!enabled || typeof window === 'undefined') return;
-  const route = fields?.route ?? window.location.pathname;
+  const route = sanitizeLogRoute(fields?.route ?? window.location.pathname);
   queue.push({
     level,
     module: moduleName,
@@ -103,7 +125,7 @@ export function trackClientEvent(
     route,
     status: fields?.status,
     durationMs: fields?.durationMs,
-    ts: new Date().toISOString(),
+    correlation_id: pageCorrelationId(),
     meta: fields?.meta,
   });
 
@@ -140,17 +162,22 @@ export function trackClientError(
   });
 }
 
-function observeCoreWebVitals(): void {
-  if (typeof PerformanceObserver === 'undefined' || typeof performance === 'undefined') return;
+function observeCoreWebVitals(): () => void {
+  if (typeof PerformanceObserver === 'undefined' || typeof performance === 'undefined') {
+    return () => {};
+  }
   const vp = viewportClass();
+  // Фиксируем исходный маршрут, чтобы при SPA-переходе CWV не приписывались новой странице.
+  const initialRoute = sanitizeLogRoute(window.location.pathname);
+  const observers: PerformanceObserver[] = [];
 
-  // TTFB из Navigation Timing
   try {
     const nav = performance.getEntriesByType('navigation')[0] as
       | PerformanceNavigationTiming
       | undefined;
     if (nav && nav.responseStart > 0) {
       trackClientEvent('info', 'web-vitals', 'cwv_ttfb', 'TTFB measured', {
+        route: initialRoute,
         durationMs: Math.round(nav.responseStart),
         meta: { metric: 'TTFB', viewport: vp },
       });
@@ -159,12 +186,12 @@ function observeCoreWebVitals(): void {
     /* unsupported */
   }
 
-  // FCP
   try {
     const fcpObs = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         if (entry.name === 'first-contentful-paint') {
           trackClientEvent('info', 'web-vitals', 'cwv_fcp', 'FCP measured', {
+            route: initialRoute,
             durationMs: Math.round(entry.startTime),
             meta: { metric: 'FCP', viewport: vp },
           });
@@ -173,11 +200,11 @@ function observeCoreWebVitals(): void {
       }
     });
     fcpObs.observe({ type: 'paint', buffered: true });
+    observers.push(fcpObs);
   } catch {
     /* unsupported */
   }
 
-  // LCP (фиксируем последний при уходе со страницы)
   let latestLcp = 0;
   try {
     const lcpObs = new PerformanceObserver((list) => {
@@ -186,11 +213,11 @@ function observeCoreWebVitals(): void {
       if (last) latestLcp = Math.round(last.startTime);
     });
     lcpObs.observe({ type: 'largest-contentful-paint', buffered: true });
+    observers.push(lcpObs);
   } catch {
     /* unsupported */
   }
 
-  // CLS
   let clsTotal = 0;
   try {
     const clsObs = new PerformanceObserver((list) => {
@@ -202,11 +229,11 @@ function observeCoreWebVitals(): void {
       }
     });
     clsObs.observe({ type: 'layout-shift', buffered: true });
+    observers.push(clsObs);
   } catch {
     /* unsupported */
   }
 
-  // INP (event timing, max interaction duration)
   let maxInp = 0;
   try {
     const inpObs = new PerformanceObserver((list) => {
@@ -218,11 +245,11 @@ function observeCoreWebVitals(): void {
       }
     });
     inpObs.observe({ type: 'event', buffered: true } as PerformanceObserverInit);
+    observers.push(inpObs);
   } catch {
     /* unsupported */
   }
 
-  // P2: Long Tasks (> 50ms) при включённом `telemetry.extended`
   if (extended) {
     try {
       const ltObs = new PerformanceObserver((list) => {
@@ -236,6 +263,7 @@ function observeCoreWebVitals(): void {
         }
       });
       ltObs.observe({ type: 'longtask', buffered: false });
+      observers.push(ltObs);
     } catch {
       /* unsupported */
     }
@@ -247,17 +275,20 @@ function observeCoreWebVitals(): void {
     vitalsFlushed = true;
     if (latestLcp > 0) {
       trackClientEvent('info', 'web-vitals', 'cwv_lcp', 'LCP measured', {
+        route: initialRoute,
         durationMs: latestLcp,
         meta: { metric: 'LCP', viewport: vp },
       });
     }
     if (clsTotal > 0) {
       trackClientEvent('info', 'web-vitals', 'cwv_cls', 'CLS measured', {
+        route: initialRoute,
         meta: { metric: 'CLS', value: Math.round(clsTotal * 1000) / 1000, viewport: vp },
       });
     }
     if (maxInp > 0) {
       trackClientEvent('info', 'web-vitals', 'cwv_inp', 'INP measured', {
+        route: initialRoute,
         durationMs: maxInp,
         meta: { metric: 'INP', viewport: vp },
       });
@@ -265,14 +296,22 @@ function observeCoreWebVitals(): void {
     flushClientTelemetry();
   };
 
-  document.addEventListener('visibilitychange', () => {
+  const onVisibility = () => {
     if (document.visibilityState === 'hidden') reportOnHide();
-  });
+  };
+
+  document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', reportOnHide);
+
+  return () => {
+    for (const obs of observers) obs.disconnect();
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', reportOnHide);
+  };
 }
 
 /**
- * Устанавливает глобальные браузерные слушатели один раз за жизнь вкладки:
+ * Устанавливает глобальные браузерные слушатели с полноценным cleanup:
  * `window.onerror`, `unhandledrejection`, Core Web Vitals, CTA/контакты и (при P2)
  * глубину скролла и rage clicks.
  */
@@ -298,8 +337,8 @@ export function installClientTelemetryObservers(): () => void {
     trackClientError('window', 'unhandled_rejection', event.reason);
   };
 
-  // Клики по контактам (tel:, mailto:, мессенджеры) и P2 rage-clicks.
-  let lastClickEl: EventTarget | null = null;
+  // WeakRef исключает удержание удалённого из DOM узла.
+  let lastClickRef: WeakRef<Element> | null = null;
   let clickTimes: number[] = [];
 
   const onClick = (event: MouseEvent) => {
@@ -318,19 +357,20 @@ export function installClientTelemetryObservers(): () => void {
         trackClientEvent('info', 'funnel', 'contact_click', `Contact link clicked (${kind})`, {
           meta: { kind },
         });
+      } else if (
+        href.startsWith('/') &&
+        !href.startsWith('//') &&
+        typeof performance !== 'undefined'
+      ) {
+        // Фиксируем момент клика по внутренней ссылке для точного route_change_ms.
+        pendingNavStartMs = performance.now();
       }
     }
 
-    const partEl = target.closest('[data-part]');
-    if (partEl) {
-      trackClientEvent('debug', 'ui', 'part_click', 'UI part clicked', {
-        component: partEl.getAttribute('data-part') ?? undefined,
-      });
-    }
-
     if (extended) {
+      const partEl = target.closest('[data-part]');
       const now = Date.now();
-      if (lastClickEl === target) {
+      if (lastClickRef?.deref() === target) {
         clickTimes = clickTimes.filter((t) => now - t <= 1000);
         clickTimes.push(now);
         if (clickTimes.length === 3) {
@@ -339,22 +379,20 @@ export function installClientTelemetryObservers(): () => void {
           });
         }
       } else {
-        lastClickEl = target;
+        lastClickRef = new WeakRef(target);
         clickTimes = [now];
       }
     }
   };
 
-  // P2: глубина прокрутки (25 / 50 / 75 / 100%)
-  const reportedDepths = new Set<number>();
   const onScroll = () => {
     if (!extended) return;
     const doc = document.documentElement;
     const total = Math.max(1, doc.scrollHeight - window.innerHeight);
     const pct = Math.min(100, Math.round((window.scrollY / total) * 100));
     for (const mark of [25, 50, 75, 100]) {
-      if (pct >= mark && !reportedDepths.has(mark)) {
-        reportedDepths.add(mark);
+      if (pct >= mark && !reportedScrollDepths.has(mark)) {
+        reportedScrollDepths.add(mark);
         trackClientEvent('info', 'engagement', 'scroll_depth', `Scroll depth ${mark}%`, {
           meta: { depth: mark },
         });
@@ -368,13 +406,20 @@ export function installClientTelemetryObservers(): () => void {
   if (extended) {
     window.addEventListener('scroll', onScroll, { passive: true });
   }
-  observeCoreWebVitals();
+  const cleanupVitals = observeCoreWebVitals();
 
   return () => {
+    cleanupVitals();
     window.removeEventListener('error', onError, true);
     window.removeEventListener('unhandledrejection', onRejection);
     document.removeEventListener('click', onClick);
     window.removeEventListener('scroll', onScroll);
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    lastClickRef = null;
+    clickTimes = [];
     observersInstalled = false;
   };
 }

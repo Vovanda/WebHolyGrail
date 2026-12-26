@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
-import { PATHNAME_HEADER, REQUEST_ID_HEADER } from '@/lib/pathname-header';
+import { PATHNAME_HEADER } from '@/lib/pathname-header';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { isTelemetryEnabled, isTelemetryExtendedEnabled } from 'contracts';
@@ -107,7 +107,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body
         suppressHydrationWarning
-        data-request-id={reqHeaders.get(REQUEST_ID_HEADER) ?? undefined}
+        data-request-id={correlationId}
         className="min-h-screen font-sans"
       >
         <SiteLayout

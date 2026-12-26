@@ -2,10 +2,13 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { sanitizeLogRoute } from 'contracts';
 
 import {
   configureClientTelemetry,
+  consumePendingNavDurationMs,
   installClientTelemetryObservers,
+  resetScrollDepthTracking,
   trackClientEvent,
 } from './client-telemetry';
 
@@ -14,8 +17,8 @@ import {
  *
  * @remarks
  * Нулевая работа при `enabled=false` (отключается флагом `telemetry.enabled`).
- * Измеряет `route_change_ms` при клиентских переходах и подключает слушатели
- * `window.onerror`, `unhandledrejection`, Core Web Vitals и CTA-кликов.
+ * Измеряет `route_change` от клика по внутренней ссылке (не время чтения),
+ * сбрасывает `scroll_depth` при смене страницы и маскирует bearer-пути.
  */
 export function TelemetryAgent({
   enabled,
@@ -26,7 +29,6 @@ export function TelemetryAgent({
 }) {
   const pathname = usePathname();
   const prevPathRef = useRef<string | null>(null);
-  const navStartRef = useRef<number>(0);
 
   useEffect(() => {
     configureClientTelemetry({ enabled, extended });
@@ -38,17 +40,17 @@ export function TelemetryAgent({
     if (!enabled) return;
     if (prevPathRef.current === null) {
       prevPathRef.current = pathname;
-      navStartRef.current = performance.now();
       return;
     }
     if (prevPathRef.current !== pathname) {
-      const from = prevPathRef.current;
+      const from = sanitizeLogRoute(prevPathRef.current);
+      const to = sanitizeLogRoute(pathname);
       prevPathRef.current = pathname;
-      const elapsed = Math.max(0, Math.round(performance.now() - navStartRef.current));
-      navStartRef.current = performance.now();
-      trackClientEvent('info', 'navigation', 'route_change', `Route changed to ${pathname}`, {
-        route: pathname,
-        durationMs: Math.min(elapsed, 60_000),
+      resetScrollDepthTracking();
+      const durationMs = consumePendingNavDurationMs();
+      trackClientEvent('info', 'navigation', 'route_change', 'Client route changed', {
+        route: to,
+        ...(durationMs !== null ? { durationMs } : {}),
         meta: { from },
       });
     }

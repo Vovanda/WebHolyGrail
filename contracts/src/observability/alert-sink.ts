@@ -1,11 +1,11 @@
-import type { AlertEvent } from 'contracts';
+import type { AlertEvent } from './types';
 
 /**
- * Транспорт доставки алертов Уровня 1 (Telegram Bot API и/или webhook, ADR-009).
+ * Общий транспорт доставки алертов Уровня 1 (Telegram Bot API и/или webhook, ADR-009).
  *
  * @remarks
- * Полностью опционален: если env-переменные не заданы, работает как no-op.
- * Жёсткий таймаут 3с, сетевые сбои глотаются без каскадного падения приложения.
+ * Используется и в `client`, и в `cms` (без дублирования и без `node:*`).
+ * Если env-переменные не заданы — no-op.
  */
 
 export interface AlertSinkConfig {
@@ -17,13 +17,18 @@ export interface AlertSinkConfig {
 }
 
 export function readAlertSinkConfig(
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env?: Readonly<Record<string, string | undefined>> | null,
 ): AlertSinkConfig {
+  if (!env) return {};
   return {
     telegramBotToken: env['WHG_ALERT_TELEGRAM_BOT_TOKEN']?.trim() || undefined,
     telegramChatId: env['WHG_ALERT_TELEGRAM_CHAT_ID']?.trim() || undefined,
     webhookUrl: env['WHG_ALERT_WEBHOOK_URL']?.trim() || undefined,
   };
+}
+
+export function hasAlertSinkConfigured(config: AlertSinkConfig): boolean {
+  return Boolean((config.telegramBotToken && config.telegramChatId) || config.webhookUrl);
 }
 
 export function formatAlertMessage(alert: AlertEvent): string {
@@ -37,7 +42,7 @@ export function formatAlertMessage(alert: AlertEvent): string {
 
 export async function dispatchAlert(
   alert: AlertEvent,
-  config: AlertSinkConfig = readAlertSinkConfig(),
+  config: AlertSinkConfig,
 ): Promise<{ readonly telegram: boolean; readonly webhook: boolean }> {
   const fetchFn = config.fetchImpl ?? globalThis.fetch;
   if (typeof fetchFn !== 'function') return { telegram: false, webhook: false };
@@ -45,7 +50,6 @@ export async function dispatchAlert(
   const timeoutMs = config.timeoutMs ?? 3_000;
   let telegramOk = false;
   let webhookOk = false;
-
   const tasks: Promise<void>[] = [];
 
   if (config.telegramBotToken && config.telegramChatId) {

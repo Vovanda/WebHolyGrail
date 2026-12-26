@@ -250,7 +250,9 @@ export type AlertSeverity = 'warn' | 'critical';
 
 export interface AlertMatchCriteria {
   readonly stream?: LogStream | undefined;
+  readonly streams?: readonly LogStream[] | undefined;
   readonly levels?: readonly LogLevel[] | undefined;
+  readonly events?: readonly string[] | undefined;
   readonly eventPrefix?: string | undefined;
   readonly minStatus?: number | undefined;
   readonly minDurationMs?: number | undefined;
@@ -301,7 +303,7 @@ export const DEFAULT_ALERT_RULES: readonly AlertRule[] = [
     threshold: 10,
     cooldownSeconds: 300,
     enabled: true,
-    match: { levels: ['error'] },
+    match: { streams: ['client-ssr', 'cms'], levels: ['error'] },
   },
   {
     id: 'http-5xx',
@@ -321,7 +323,10 @@ export const DEFAULT_ALERT_RULES: readonly AlertRule[] = [
     threshold: 10,
     cooldownSeconds: 600,
     enabled: true,
-    match: { minDurationMs: 1500 },
+    match: {
+      events: ['ssr_slow_render', 'cms_slow_response', 'navigation_slow_resolve', 'cwv_ttfb'],
+      minDurationMs: 1500,
+    },
   },
   {
     id: 'ux-crash-spike',

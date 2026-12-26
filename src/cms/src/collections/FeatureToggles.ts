@@ -141,14 +141,23 @@ export const FeatureToggles: CollectionConfig = {
         // обновляется тут же - по нему админка прячет разделы.
         forgetToggles();
         await refreshModules(req.payload).catch(() => undefined);
+        const prod = String(doc?.['production'] ?? '');
+        const stg = String(doc?.['staging'] ?? '');
+        const dev = String(doc?.['development'] ?? '');
         cmsLogger
           .child({ module: 'audit', component: 'FeatureToggles' })
           .info(
             'toggle_change',
-            `Toggle ${String(doc?.['key'] ?? '')} -> ${String(doc?.['enabled'])}`,
+            `Toggle ${String(doc?.['key'] ?? '')} (prod=${prod}, stg=${stg}, dev=${dev})`,
             {
               correlation_id: resolveCmsRequestId(req.headers),
-              meta: { key: doc?.['key'] ?? '', enabled: Boolean(doc?.['enabled']) },
+              meta: {
+                key: doc?.['key'] ?? '',
+                production: prod,
+                staging: stg,
+                development: dev,
+                enableAt: doc?.['enableAt'] ?? null,
+              },
             },
           );
         return doc;

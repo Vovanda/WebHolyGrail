@@ -12,7 +12,9 @@ import type {
  * Вынесена в `lib/` (R11) и тестируется без сети и без живого Payload.
  */
 
-export const CMS_HEALTH_TIMEOUT_MS = 1_000;
+// 850ms оставляет запас 150ms для внешнего таймаута `client` (1000ms),
+// чтобы при таймауте S3 клиент успел получить точные статусы компонентов.
+export const CMS_HEALTH_TIMEOUT_MS = 850;
 
 export interface CmsHealthDeps {
   readonly checkSqlite: () => Promise<void>;

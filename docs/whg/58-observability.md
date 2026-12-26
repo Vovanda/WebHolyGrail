@@ -45,7 +45,7 @@
 ## `/internal/telemetry` и безкуковая аналитика
 
 - `POST /internal/telemetry` принимает батчи до 50 событий (`application/json` и `text/plain` для `navigator.sendBeacon`), проверяет same-origin (`403`), лимит тела `32 КБ` (`413`), rate-limit `60 req / 60s` по IP (`429` + `Retry-After`) и схему (`400`).
-- В `SiteSettings.analytics.counters` поддержаны безкуковые провайдеры `umami` и `rybbit` (с полем `scriptUrl`): они грузятся сразу без cookie-баннера по 152-ФЗ.
+- В `contracts` и `AnalyticsScripts` поддержаны безкуковые провайдеры `umami` и `rybbit` (с полем `scriptUrl`): они грузятся сразу без cookie-баннера по 152-ФЗ (схема UI-формы админки `SiteSettings` расширяется при подключении внешнего провайдера).
 
 ## Ротация, алертинг Уровня 2 и стресс-тест
 

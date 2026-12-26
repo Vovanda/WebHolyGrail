@@ -1,12 +1,17 @@
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createLogger, createWindowRateLimiter, type LogRecord } from 'contracts';
+import {
+  createLogger,
+  createWindowRateLimiter,
+  dispatchAlert,
+  formatAlertMessage,
+  type LogRecord,
+} from 'contracts';
 
 import RouteError from '@/app/error';
-import { dispatchAlert, formatAlertMessage } from './alert-sink';
 import { collectClientHealth } from './health';
-import { ingestTelemetryPayload } from './telemetry-ingest';
+import { checkTelemetryPreconditions, ingestTelemetryPayload } from './telemetry-ingest';
 
 describe('client observability / health (покомпонентный /api/health)', () => {
   it('агрегирует статусы cms, sqlite, s3, mail и сохраняет R10-поля sha/color/ok', async () => {
@@ -61,53 +66,109 @@ describe('client observability / health (покомпонентный /api/healt
     expect(report.status).toBe('degraded');
     expect(report.components['cms']?.status).toBe('timeout');
   });
+
+  it('при 503 от CMS парсит components (sqlite: down), не теряя первопричину', async () => {
+    const fakeFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: false,
+            status: 'down',
+            components: {
+              sqlite: { status: 'down: SQLITE_BUSY', durationMs: 5 },
+              s3: { status: 'disabled', durationMs: 0 },
+            },
+          }),
+          { status: 503, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+
+    const report = await collectClientHealth({
+      cmsUrl: 'http://127.0.0.1:3001',
+      env: { BUILD_SHA: '1234567890' },
+      fetchImpl: fakeFetch as unknown as typeof fetch,
+    });
+    expect(report.status).toBe('degraded');
+    expect(report.components['cms']?.status).toBe('down: http 503');
+    expect(report.components['sqlite']?.status).toBe('down: SQLITE_BUSY');
+  });
 });
 
 describe('client observability / POST /internal/telemetry ingest', () => {
   it.each([
     {
-      name: 'чужой Origin отклоняется 403',
-      origin: 'https://evil.example',
+      name: 'отсутствие Origin и Referer отклоняется 403',
+      origin: null,
+      referer: null,
       host: 'whg.sawking.tech',
       contentType: 'application/json',
+      contentLength: null,
+      rawBody: JSON.stringify({ events: [{ level: 'info', event: 'ping' }] }),
+      expectedStatus: 403,
+    },
+    {
+      name: 'чужой Origin отклоняется 403',
+      origin: 'https://evil.example',
+      referer: null,
+      host: 'whg.sawking.tech',
+      contentType: 'application/json',
+      contentLength: null,
       rawBody: JSON.stringify({ events: [{ level: 'info', event: 'ping' }] }),
       expectedStatus: 403,
     },
     {
       name: 'неподдерживаемый Content-Type отклоняется 415',
       origin: 'https://whg.sawking.tech',
+      referer: null,
       host: 'whg.sawking.tech',
       contentType: 'multipart/form-data',
+      contentLength: null,
       rawBody: '{}',
       expectedStatus: 415,
     },
     {
-      name: 'переполнение > 32 КБ отклоняется 413',
+      name: 'Content-Length > 32 КБ отклоняется 413 до чтения тела',
       origin: 'https://whg.sawking.tech',
+      referer: null,
       host: 'whg.sawking.tech',
       contentType: 'application/json',
+      contentLength: String(50 * 1024),
+      rawBody: '{}',
+      expectedStatus: 413,
+    },
+    {
+      name: 'переполнение тела > 32 КБ отклоняется 413',
+      origin: 'https://whg.sawking.tech',
+      referer: null,
+      host: 'whg.sawking.tech',
+      contentType: 'application/json',
+      contentLength: null,
       rawBody: 'x'.repeat(33 * 1024),
       expectedStatus: 413,
     },
     {
       name: 'битый JSON отклоняется 400',
       origin: 'https://whg.sawking.tech',
+      referer: null,
       host: 'whg.sawking.tech',
       contentType: 'text/plain',
+      contentLength: null,
       rawBody: '{broken',
       expectedStatus: 400,
     },
     {
-      name: 'валидный text/plain sendBeacon принимается 202',
-      origin: 'https://whg.sawking.tech',
+      name: 'валидный text/plain sendBeacon с Referer принимается 202',
+      origin: null,
+      referer: 'https://whg.sawking.tech/shop',
       host: 'whg.sawking.tech',
       contentType: 'text/plain;charset=UTF-8',
+      contentLength: null,
       rawBody: JSON.stringify({
         events: [{ level: 'warn', module: 'media', event: 'media_slow', message: 'Slow img' }],
       }),
       expectedStatus: 202,
     },
-  ])('$name', ({ origin, host, contentType, rawBody, expectedStatus }) => {
+  ])('$name', ({ origin, referer, host, contentType, contentLength, rawBody, expectedStatus }) => {
     const records: LogRecord[] = [];
     const logger = createLogger({
       stream: 'client-ux',
@@ -121,7 +182,9 @@ describe('client observability / POST /internal/telemetry ingest', () => {
       {
         rawBody,
         contentType,
+        contentLength,
         origin,
+        referer,
         host,
         ip: '10.0.0.1',
         requestId: 'req-12345678',
@@ -136,11 +199,27 @@ describe('client observability / POST /internal/telemetry ingest', () => {
     }
   });
 
+  it('checkTelemetryPreconditions поддерживает x-forwarded-host без учёта регистра', () => {
+    const res = checkTelemetryPreconditions(
+      {
+        contentType: 'application/json',
+        contentLength: '128',
+        origin: 'https://WHG.SawKing.Tech',
+        host: '127.0.0.1:3000',
+        forwardedHost: 'whg.sawking.tech',
+        ip: '10.0.0.3',
+      },
+      { limiter: createWindowRateLimiter({ limit: 10, windowMs: 60_000 }) },
+    );
+    expect(res).toBeNull();
+  });
+
   it('возвращает 429 с retry-after при превышении лимита запросов', () => {
     const limiter = createWindowRateLimiter({ limit: 1, windowMs: 30_000 });
     const input = {
       rawBody: JSON.stringify({ events: [{ level: 'info', event: 'cwv_lcp' }] }),
       contentType: 'application/json',
+      contentLength: null,
       origin: 'https://whg.sawking.tech',
       host: 'whg.sawking.tech',
       ip: '10.0.0.2',

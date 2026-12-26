@@ -14,6 +14,8 @@ export interface LogDeduplicatorOptions {
   readonly maxKeys?: number;
   readonly flushMs?: number;
   readonly idleMs?: number;
+  /** Какие уровни схлопываются (по умолчанию только шум `warn`/`error`, не теряя `info`-метрики). */
+  readonly levels?: readonly LogRecord['level'][];
   readonly now?: () => number;
 }
 
@@ -43,7 +45,7 @@ export function normalizeLogSignature(text: string): string {
 
 function fingerprintOf(record: LogRecord): string {
   const sig = normalizeLogSignature(record.message);
-  return `${record.stream}|${record.level}|${record.module}|${record.component ?? ''}|${record.event}|${record.status ?? ''}|${sig}`;
+  return `${record.stream}|${record.level}|${record.module}|${record.component ?? ''}|${record.event}|${record.route ?? ''}|${record.status ?? ''}|${sig}`;
 }
 
 function buildSummaryRecord(bucket: DedupBucket): LogRecord {
@@ -63,6 +65,7 @@ export class LogDeduplicator {
   private readonly maxKeys: number;
   private readonly flushMs: number;
   private readonly idleMs: number;
+  private readonly levels: ReadonlySet<LogRecord['level']>;
   private readonly now: () => number;
   private readonly buckets = new Map<string, DedupBucket>();
 
@@ -70,6 +73,7 @@ export class LogDeduplicator {
     this.maxKeys = options?.maxKeys ?? 256;
     this.flushMs = options?.flushMs ?? 300_000;
     this.idleMs = options?.idleMs ?? 2_000;
+    this.levels = new Set(options?.levels ?? ['warn', 'error']);
     this.now = options?.now ?? (() => Date.now());
   }
 
@@ -81,6 +85,11 @@ export class LogDeduplicator {
     const out: LogRecord[] = [];
     const currentMs = this.now();
     this.collectDue(currentMs, out);
+
+    if (!this.levels.has(record.level)) {
+      out.push(record);
+      return out;
+    }
 
     const key = fingerprintOf(record);
     const existing = this.buckets.get(key);
