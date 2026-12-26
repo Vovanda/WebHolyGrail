@@ -1931,9 +1931,38 @@ html:has(body.yarl__no_scroll) {
 
 .lane .yarl__slide_image {
   width: var(--lane-frame-width, 100%) !important;
-  height: auto !important;
-  max-width: none !important;
+  height: var(--lane-frame-height, 100%) !important;
+  max-width: var(--lane-frame-width, 100%) !important;
   max-height: var(--lane-frame-height, 100%) !important;
+  object-fit: contain !important;
+}
+
+/* Короткие ландшафтные экраны (телефон лёжа 844x390 / 900x412):
+ * ужимаем кнопки тулбара и отступы подписи, чтобы они не съедали высоту кадра. */
+@media (max-height: 520px) {
+  .lane {
+    --yarl__icon_size: 22px !important;
+    --yarl__button_padding: 7px !important;
+    --yarl__navigation_button_padding: 7px !important;
+    --yarl__button_margin: 6px !important;
+  }
+
+  .lane [data-part='lane-caption-scrim'] {
+    padding-top: 0.75rem;
+  }
+
+  .lane [data-part='lane-caption'] {
+    padding-bottom: 0.75rem;
+    padding-left: 1rem;
+    padding-right: 7.5rem;
+  }
+
+  .lane [data-part='lane-file-button'] {
+    bottom: 0.5rem;
+    right: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
+  }
 }
 
 /* Внешний плеер, HLS-нарезка и файл живут в том же полотне, что и снимки: по его

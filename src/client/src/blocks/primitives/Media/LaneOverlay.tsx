@@ -75,6 +75,7 @@ export function LaneOverlay({
           href={shot.file}
           target="_blank"
           rel="noopener noreferrer"
+          data-part="lane-file-button"
           style={{ ...ROUND, ...HALO }}
           aria-label={`Открыть файл ${fileButtonLabel(shot.width, shot.height)}`}
           className="pointer-events-auto fixed bottom-4 right-4 inline-flex items-center px-4 py-2 text-sm font-medium leading-none tabular-nums text-on-media-soft no-underline hover:text-on-media"

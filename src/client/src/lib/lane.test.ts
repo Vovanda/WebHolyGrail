@@ -72,6 +72,22 @@ describe('полотно на разных экранах', () => {
     expect(got.width).toBe(820);
   });
 
+  it.each([
+    { label: 'телефон лёжа (iPhone 844x390)', viewport: { width: 844, height: 390 } },
+    { label: 'телефон лёжа (Android 900x412)', viewport: { width: 900, height: 412 } },
+    { label: 'компактный телефон лёжа (667x375)', viewport: { width: 667, height: 375 } },
+    { label: 'компактный планшет лёжа (1024x600)', viewport: { width: 1024, height: 600 } },
+  ])('$label занимает экран целиком без скукоживания', ({ viewport }) => {
+    const got = laneFrame({ viewport });
+    expect(got).toEqual({
+      width: viewport.width,
+      height: viewport.height,
+      left: 0,
+      right: 0,
+      bottom: viewport.height,
+    });
+  });
+
   it('на планшете лёжа поля возвращаются - ширины хватает', () => {
     const got = laneFrame({ viewport: { width: 1180, height: 820 } });
     expect(got.left).toBeGreaterThan(0);
@@ -157,6 +173,28 @@ describe('lanePlayerCaptionReserve: резерв высоты под подпи�
         compact: true,
       },
       expected: 64,
+    },
+    {
+      name: '844x390 (телефон лёжа), подпись + кнопка',
+      input: {
+        viewportHeight: 390,
+        frameBottom: 390,
+        hasCaption: true,
+        hasFileButton: true,
+        compact: true,
+      },
+      expected: 56,
+    },
+    {
+      name: '844x390 (телефон лёжа), только кнопка',
+      input: {
+        viewportHeight: 390,
+        frameBottom: 390,
+        hasCaption: false,
+        hasFileButton: true,
+        compact: true,
+      },
+      expected: 44,
     },
     {
       name: '390x844, без подписи и без кнопки',

@@ -40,6 +40,7 @@ export function LaneCaption({
 
   return (
     <div
+      data-part="lane-caption-scrim"
       className="pointer-events-none w-full pt-8"
       style={{ backgroundImage: 'var(--color-lane-caption-scrim)' }}
     >

@@ -80,6 +80,8 @@ export interface Viewport {
 const OF_HEIGHT = 0.8;
 const OF_WIDTH = 0.9;
 const SHAPE = 4 / 3;
+/** Минимальная высота экрана для полотна с полями: ниже (телефон и компактный планшет лёжа) кадр занимает экран целиком. */
+const MIN_PADDED_HEIGHT = 640;
 
 /** Полотно показа: его размеры и края на экране. */
 export interface LaneFrame {
@@ -115,7 +117,7 @@ export function laneFrame({
   const wanted = viewport.height * OF_HEIGHT * SHAPE;
   const room = viewport.width * OF_WIDTH;
 
-  if (zoomed || wanted > room) {
+  if (zoomed || wanted > room || viewport.height < MIN_PADDED_HEIGHT) {
     return {
       width: viewport.width,
       height: viewport.height,
@@ -253,15 +255,20 @@ export function lanePlayerCaptionReserve({
   readonly compact: boolean;
 }): number {
   if (!hasCaption && !hasFileButton) return 0;
-  const needBottom = compact
-    ? hasCaption && hasFileButton
-      ? 124
+  const shortLandscape = viewportHeight < 520;
+  const needBottom = shortLandscape
+    ? hasCaption
+      ? 56
+      : 44
+    : compact
+      ? hasCaption && hasFileButton
+        ? 124
+        : hasCaption
+          ? 84
+          : 64
       : hasCaption
-        ? 84
-        : 64
-    : hasCaption
-      ? 96
-      : 56;
+        ? 96
+        : 56;
   const bottomGap = Math.max(0, viewportHeight - frameBottom);
   return Math.max(0, needBottom - bottomGap);
 }
