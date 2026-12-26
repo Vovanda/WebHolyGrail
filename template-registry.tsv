@@ -97,6 +97,8 @@ overlay	docs/adr/004-multitenancy.md
 overlay	docs/adr/005-path-cascades.md
 overlay	docs/adr/006-business-rules.md
 overlay	docs/adr/007-pricing-layers.md
+overlay	docs/adr/008-testing-strategy.md
+overlay	docs/adr/009-observability-and-telemetry.md
 overlay	docs/adr/README.md
 overlay	docs/adr/TEMPLATE.md
 overlay	docs/bugs.md
