@@ -2,6 +2,7 @@ import type { GlobalConfig } from 'payload';
 import { BLOG_COLUMN_PX, BLOG_TEXT_PX, DEFAULT_PHONE_FORMAT, PHONE_FORMATS } from 'contracts';
 import { editorsOnly } from '../lib/access/editors';
 import { moduleOn } from '../lib/modules/enabled';
+import { cmsLogger, resolveCmsRequestId } from '../lib/observability/cms-logger';
 
 /**
  * SiteSettings — глобальные настройки сайта. Синглтон.
@@ -45,6 +46,17 @@ export const SiteSettings: GlobalConfig = {
   },
   hooks: {
     beforeValidate: [emptyDatesToNull],
+    afterChange: [
+      ({ doc, req }) => {
+        cmsLogger
+          .child({ module: 'audit', component: 'SiteSettings' })
+          .info('settings_update', 'SiteSettings updated', {
+            correlation_id: resolveCmsRequestId(req.headers),
+            meta: { siteName: doc?.['siteName'] ?? '' },
+          });
+        return doc;
+      },
+    ],
   },
   fields: [
     {

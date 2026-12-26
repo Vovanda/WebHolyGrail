@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload';
 import { refreshModules } from '../lib/modules/enabled';
 import { forgetToggles } from '../lib/toggles/source';
 import { editorsOnly, adminsOnly } from '../lib/access/editors';
+import { cmsLogger, resolveCmsRequestId } from '../lib/observability/cms-logger';
 
 /**
  * Переключатели возможностей.
@@ -140,6 +141,16 @@ export const FeatureToggles: CollectionConfig = {
         // обновляется тут же - по нему админка прячет разделы.
         forgetToggles();
         await refreshModules(req.payload).catch(() => undefined);
+        cmsLogger
+          .child({ module: 'audit', component: 'FeatureToggles' })
+          .info(
+            'toggle_change',
+            `Toggle ${String(doc?.['key'] ?? '')} -> ${String(doc?.['enabled'])}`,
+            {
+              correlation_id: resolveCmsRequestId(req.headers),
+              meta: { key: doc?.['key'] ?? '', enabled: Boolean(doc?.['enabled']) },
+            },
+          );
         return doc;
       },
     ],

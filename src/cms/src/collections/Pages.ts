@@ -8,6 +8,7 @@ import { previewPath } from '../lib/preview';
 import { editorsOnly, adminsOnly } from '../lib/access/editors';
 import { PAGE_PRIORITY_SKIP_KEY, resolveDefaultPagePriority } from '../lib/admin/page-priority';
 import { groupedByModule, moduleBlockFilter } from '../lib/modules/blocks';
+import { cmsLogger, resolveCmsRequestId } from '../lib/observability/cms-logger';
 
 /**
  * Pages — страницы сайта из блоков.
@@ -41,6 +42,15 @@ export const Pages: CollectionConfig = {
   hooks: {
     afterChange: [
       async ({ doc, req, context }) => {
+        if (doc?.['_status'] === 'published' && !context?.[PAGE_PRIORITY_SKIP_KEY]) {
+          cmsLogger
+            .child({ module: 'audit', component: 'Pages' })
+            .info('page_publish', `Page published: /${String(doc['slug'] ?? '')}`, {
+              correlation_id: resolveCmsRequestId(req.headers),
+              route: `/${String(doc['slug'] ?? '')}`,
+              meta: { id: doc['id'], slug: doc['slug'] ?? '' },
+            });
+        }
         const nextPriority = resolveDefaultPagePriority(
           doc?.['priority'],
           doc?.['id'],

@@ -1,4 +1,5 @@
 import { blockPartsEndpoint } from './block-parts';
+import { healthEndpoint } from './health';
 import { navigationSitemapEndpoint, navigationSlotsEndpoint } from './navigation';
 import { withModuleEndpoints } from '../lib/modules/endpoint';
 import { shopEndpoints } from './shop';
@@ -33,6 +34,7 @@ import {
  * ручка движка не была подключена, и обложка играла файл целиком мимо нарезки.
  */
 export const engineEndpoints = [
+  healthEndpoint,
   blockPartsEndpoint,
   navigationSlotsEndpoint,
   navigationSitemapEndpoint,
