@@ -495,6 +495,8 @@ mirror	src/client/src/layouts/site-layout/RoutePanelGate.tsx
 mirror	src/client/src/layouts/site-layout/SiteLayout.test.tsx
 mirror	src/client/src/layouts/site-layout/SiteLayout.tsx
 overlay	src/client/src/lib/analytics.tsx
+overlay	src/client/src/lib/anchor-highlight.test.ts
+overlay	src/client/src/lib/anchor-highlight.ts
 overlay	src/client/src/lib/api-client-hidden-threads.test.ts
 overlay	src/client/src/lib/api-client.engine.ts
 overlay	src/client/src/lib/aspect-rows.test.ts

@@ -2087,3 +2087,47 @@ html:has(body.yarl__no_scroll) {
   pointer-events: none;
   z-index: 15;
 }
+
+/* Отступ под липкую шапку и мягкая подсветка заголовка/секции при прыжке по якорю из оглавления. */
+h2[id],
+h3[id],
+h4[id],
+[id^='faq-'] {
+  scroll-margin-top: calc(var(--header-height, 4rem) + 1.5rem);
+}
+
+@keyframes whg-jump-highlight {
+  0% {
+    background-color: var(--color-accent-soft);
+    box-shadow:
+      -4px 0 0 var(--color-accent),
+      0 0 0 4px var(--color-accent-soft);
+  }
+  70% {
+    background-color: var(--color-accent-soft);
+    box-shadow:
+      -4px 0 0 var(--color-accent),
+      0 0 0 4px var(--color-accent-soft);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow:
+      -4px 0 0 transparent,
+      0 0 0 4px transparent;
+  }
+}
+
+[data-jump-highlight='true'] {
+  border-radius: 6px;
+  animation: whg-jump-highlight 1.55s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-jump-highlight='true'] {
+    animation: none;
+    background-color: var(--color-accent-soft);
+    box-shadow:
+      -4px 0 0 var(--color-accent),
+      0 0 0 4px var(--color-accent-soft);
+  }
+}

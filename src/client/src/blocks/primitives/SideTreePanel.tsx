@@ -5,6 +5,7 @@ import { ChevronRight, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { findActiveTrail, type NavNode } from 'contracts';
 
+import { triggerAnchorJumpHighlight } from '@/lib/anchor-highlight';
 import {
   countTreeNodes,
   filterTreeNodes,
@@ -32,7 +33,9 @@ function collectAnchorIds(nodes: readonly NavNode[]): string[] {
 }
 
 /** Отслеживает текущий видимый заголовок на странице для подсветки TOC в `SideTreePanel`. */
-function useActiveAnchor(nodes: readonly NavNode[]): string | undefined {
+function useActiveAnchor(
+  nodes: readonly NavNode[],
+): readonly [string | undefined, (hash: string) => void] {
   const anchorIds = useMemo(() => collectAnchorIds(nodes), [nodes]);
   const [activeHash, setActiveHash] = useState<string | undefined>(undefined);
 
@@ -42,17 +45,19 @@ function useActiveAnchor(nodes: readonly NavNode[]): string | undefined {
       return;
     }
 
-    const syncHash = () => {
+    const syncHash = (highlight: boolean) => {
       const hash = window.location.hash;
       if (hash && anchorIds.includes(hash.slice(1))) {
         setActiveHash(hash);
+        if (highlight) triggerAnchorJumpHighlight(hash);
       }
     };
-    syncHash();
-    window.addEventListener('hashchange', syncHash);
+    syncHash(false);
+    const onHashChange = () => syncHash(true);
+    window.addEventListener('hashchange', onHashChange);
 
     if (typeof IntersectionObserver === 'undefined') {
-      return () => window.removeEventListener('hashchange', syncHash);
+      return () => window.removeEventListener('hashchange', onHashChange);
     }
 
     const visible = new Set<string>();
@@ -61,7 +66,7 @@ function useActiveAnchor(nodes: readonly NavNode[]): string | undefined {
       .filter((el): el is HTMLElement => el !== null);
 
     if (elements.length === 0) {
-      return () => window.removeEventListener('hashchange', syncHash);
+      return () => window.removeEventListener('hashchange', onHashChange);
     }
 
     const observer = new IntersectionObserver(
@@ -81,11 +86,11 @@ function useActiveAnchor(nodes: readonly NavNode[]): string | undefined {
     for (const el of elements) observer.observe(el);
     return () => {
       observer.disconnect();
-      window.removeEventListener('hashchange', syncHash);
+      window.removeEventListener('hashchange', onHashChange);
     };
   }, [anchorIds]);
 
-  return activeHash;
+  return [activeHash, setActiveHash] as const;
 }
 
 /**
@@ -130,7 +135,7 @@ export function SideTreePanel({
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
-  const activeAnchor = useActiveAnchor(nodes);
+  const [activeAnchor, selectActiveAnchor] = useActiveAnchor(nodes);
   const isControlled = open !== undefined;
   const currentOpen = isControlled ? open : ownOpen;
   const handleOpenChange = useCallback(
@@ -203,7 +208,14 @@ export function SideTreePanel({
         data-part={`${partPrefix}-tree`}
         aria-label={ariaLabel}
         onClick={(e) => {
-          if ((e.target as Element).closest('a[href]') && !isDockedLayout()) {
+          const anchorEl = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
+          if (!anchorEl) return;
+          const rawHref = anchorEl.getAttribute('href') ?? '';
+          if (rawHref.startsWith('#') && rawHref.length > 1) {
+            selectActiveAnchor(rawHref);
+            triggerAnchorJumpHighlight(rawHref);
+          }
+          if (!isDockedLayout()) {
             // Закрываем через автомат с reason='link', без window.history.back(),
             // чтобы не отменять переход Next.js <Link> и якорные прыжки #section.
             if (!notifyLinkNavigation(side)) {
