@@ -1,13 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import {
   getBrowserHistoryController,
   isOwnedPanelHistoryState,
   readDetailHash,
 } from './panel-history';
-import { DESKTOP_MIN_PX, type PanelSide } from './panel-layout';
+import {
+  choosePanelLayout,
+  DESKTOP_MIN_PX,
+  shouldSnapSettle,
+  type LayoutMode,
+  type PanelSide,
+} from './panel-layout';
 import {
   createInitialDockState,
   transitionDock,
@@ -19,6 +25,8 @@ import {
   type PanelOpenOrigin,
 } from './panel-machine';
 import { MODAL_OVERLAY_SELECTOR } from './useEscapeClose';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /**
  * Запись панели в реестре стороны (`left` или `right`).
@@ -84,7 +92,90 @@ const listeners = new Set<() => void>();
 const EMPTY: readonly DockPanelEntry[] = [];
 let snapshots: Record<PanelSide, readonly DockPanelEntry[]> = { left: EMPTY, right: EMPTY };
 let machineState: DockMachineState = createInitialDockState();
-let globalListenersAttached = false;
+let popstateHandler: (() => void) | null = null;
+const pendingUnmountRaf: Record<PanelSide, number> = { left: 0, right: 0 };
+
+function cancelPendingUnmount(side: PanelSide): void {
+  if (pendingUnmountRaf[side] && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(pendingUnmountRaf[side]);
+  }
+  pendingUnmountRaf[side] = 0;
+}
+
+function clearBodySide(side: PanelSide): void {
+  if (typeof document === 'undefined' || !document.body) return;
+  const dataKey = side === 'left' ? 'sidePanelLeft' : 'sidePanelRight';
+  const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
+  delete document.body.dataset[dataKey];
+  document.body.style.removeProperty(cssKey);
+}
+
+/**
+ * [DOCK-I3] Единственная точка проекции состояния автомата `panel-machine` в `document.body`.
+ * Синхронно держит `data-panel-layout`, `data-panel-last`, `data-side-panel-*` и `--side-panel-*`.
+ */
+function syncBodyFromDockState(
+  state: DockMachineState,
+  options?: { readonly deferUnmountSide?: PanelSide | null },
+): void {
+  if (typeof document === 'undefined' || !document.body) return;
+  const body = document.body;
+  body.dataset['panelLayout'] = state.layout;
+  if (state.lastSide) {
+    body.dataset['panelLast'] = state.lastSide;
+  } else {
+    delete body.dataset['panelLast'];
+  }
+
+  for (const side of ['left', 'right'] as const) {
+    const sideState = state[side];
+    const dataKey = side === 'left' ? 'sidePanelLeft' : 'sidePanelRight';
+    const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
+
+    if (sideState.status === 'open') {
+      cancelPendingUnmount(side);
+      body.dataset[dataKey] = 'open';
+      if (sideState.activeWidth) {
+        body.style.setProperty(cssKey, sideState.activeWidth);
+      }
+      continue;
+    }
+
+    if (options?.deferUnmountSide === side && typeof requestAnimationFrame === 'function') {
+      cancelPendingUnmount(side);
+      pendingUnmountRaf[side] = requestAnimationFrame(() => {
+        pendingUnmountRaf[side] = 0;
+        if (machineState[side].status !== 'open') {
+          clearBodySide(side);
+        }
+      });
+    } else {
+      cancelPendingUnmount(side);
+      clearBodySide(side);
+    }
+  }
+}
+
+/** [DOCK-I3] Инициализирует `body[data-panel-layout]` до первого кадра, если панели ещё не открыты. */
+export function syncInitialDockLayout(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
+  if (machineState.left.status === 'open' || machineState.right.status === 'open') return;
+  const desktop =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia(`(min-width: ${DESKTOP_MIN_PX}px)`).matches
+      : window.innerWidth >= DESKTOP_MIN_PX;
+  const layout: LayoutMode = desktop ? 'squeeze' : 'overlay';
+  machineState = { ...machineState, layout };
+  document.body.dataset['panelLayout'] = layout;
+}
+
+/** [DOCK-T2] Временная ширина стороны на кадр 0 подмены панели (`swapInWidth`), синхронная с центром. */
+export function setBodySwapWidth(side: PanelSide, width: string): void {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (machineState[side].status !== 'open') return;
+  const cssKey = side === 'left' ? '--side-panel-left' : '--side-panel-right';
+  document.body.style.setProperty(cssKey, width);
+}
 
 function rebuildSnapshots(): void {
   snapshots = {
@@ -100,7 +191,9 @@ function emit(): void {
 
 function measureSidePx(side: PanelSide): number {
   if (typeof document === 'undefined') return 352;
-  const el = document.querySelector(`aside[data-side="${side}"]`);
+  const el =
+    document.querySelector(`aside[data-side="${side}"][data-open="true"]`) ??
+    document.querySelector(`aside[data-side="${side}"]`);
   const rectW = el ? el.getBoundingClientRect().width : 0;
   return rectW > 0 ? rectW : 352;
 }
@@ -112,7 +205,10 @@ function readBrowserEnv(overrideSide?: {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return { desktop: true, viewport: 1440, widths: { left: 352, right: 352 }, modalOpen: false };
   }
-  const desktop = window.matchMedia(`(min-width: ${DESKTOP_MIN_PX}px)`).matches;
+  const desktop =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia(`(min-width: ${DESKTOP_MIN_PX}px)`).matches
+      : window.innerWidth >= DESKTOP_MIN_PX;
   const viewport = document.documentElement.clientWidth || window.innerWidth || 1440;
   const leftW =
     overrideSide?.side === 'left' && overrideSide.px ? overrideSide.px : measureSidePx('left');
@@ -125,6 +221,22 @@ function readBrowserEnv(overrideSide?: {
     widths: { left: leftW, right: rightW },
     modalOpen,
   };
+}
+
+/** [DOCK-T5] Проверяет, сменится ли режим `DOCK-S1 <-> DOCK-S2` при новой ширине вьюпорта на `settle()`. */
+export function willDockLayoutChange(nextViewport: number): boolean {
+  if (machineState.left.status !== 'open' && machineState.right.status !== 'open') {
+    return false;
+  }
+  const env = readBrowserEnv();
+  const nextDecision = choosePanelLayout({
+    desktop: env.desktop,
+    viewport: nextViewport,
+    left: machineState.left.status === 'open' ? Math.max(1, env.widths.left) : 0,
+    right: machineState.right.status === 'open' ? Math.max(1, env.widths.right) : 0,
+    last: machineState.lastSide ?? undefined,
+  });
+  return shouldSnapSettle(machineState.layout, nextDecision);
 }
 
 function runEffects(effects: readonly DockEffect[], supersededId: string | null): void {
@@ -166,6 +278,8 @@ function dispatchDock(event: DockEvent, env?: DockEnv): DockMachineState {
   const prev = machineState;
   const res = transitionDock(prev, event, env ?? readBrowserEnv());
   machineState = res.state;
+  const deferUnmountSide = event.type === 'CLOSE' && event.reason === 'unmount' ? event.side : null;
+  syncBodyFromDockState(machineState, { deferUnmountSide });
   const supersededId =
     res.state.left.supersededId !== prev.left.supersededId
       ? res.state.left.supersededId
@@ -177,15 +291,14 @@ function dispatchDock(event: DockEvent, env?: DockEnv): DockMachineState {
 }
 
 function ensureGlobalListeners(): void {
-  if (globalListenersAttached || typeof window === 'undefined') return;
-  globalListenersAttached = true;
-
-  window.addEventListener('popstate', () => {
+  if (popstateHandler || typeof window === 'undefined') return;
+  popstateHandler = () => {
     const historyCtrl = getBrowserHistoryController();
     if (historyCtrl?.consumePendingSelfBack()) return;
     const hash = readDetailHash(window.location.hash);
     dispatchDock({ type: 'POPSTATE', hash });
-  });
+  };
+  window.addEventListener('popstate', popstateHandler);
 }
 
 /**
@@ -333,16 +446,28 @@ export function useSideDockOpen(side: PanelSide): boolean {
   );
 }
 
-/** Сброс реестра и состояния автомата для изоляции unit-тестов. */
+/** Сброс реестра, слушателей и состояния автомата для изоляции unit-тестов. */
 export function resetDockRegistryForTests(): void {
+  cancelPendingUnmount('left');
+  cancelPendingUnmount('right');
+  if (popstateHandler && typeof window !== 'undefined') {
+    window.removeEventListener('popstate', popstateHandler);
+  }
+  popstateHandler = null;
   registry.clear();
   snapshots = { left: EMPTY, right: EMPTY };
   machineState = createInitialDockState();
+  if (typeof document !== 'undefined' && document.body) {
+    clearBodySide('left');
+    clearBodySide('right');
+    delete document.body.dataset['panelLast'];
+    delete document.body.dataset['panelLayout'];
+  }
 }
 
 /**
  * Регистрирует текущую `SidePanel` в реестре стороны и возвращает список видимых табов
- * на этой стороне.
+ * на этой стороне (`useLayoutEffect` — синхронно до `notifyPanelOpened`).
  */
 export function usePanelDock(entry: DockPanelEntry): readonly DockPanelEntry[] {
   const { id, side, title, width, icon, open, pinTab } = entry;
@@ -361,7 +486,7 @@ export function usePanelDock(entry: DockPanelEntry): readonly DockPanelEntry[] {
     icon,
   };
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     upsertDockPanel({
       id,
       side,

@@ -6,13 +6,18 @@
  * чтобы панель не моргала и не захлопывалась при клике на раздел или «Применить».
  */
 
-const DESKTOP_MIN_WIDTH = 1024;
+import { DESKTOP_MIN_PX } from '../SidePanel/panel-layout';
 
 let filtersOpenDesktop = false;
 let catalogOpenDesktop = false;
 
+/** [DOCK-S1] Совпадает с порогом ПК в `panel-layout.ts` (`matchMedia` + fallback `innerWidth`). */
 export function isDesktopViewport(): boolean {
-  return typeof window !== 'undefined' && window.innerWidth >= DESKTOP_MIN_WIDTH;
+  if (typeof window === 'undefined') return false;
+  if (typeof window.matchMedia === 'function') {
+    return window.matchMedia(`(min-width: ${DESKTOP_MIN_PX}px)`).matches;
+  }
+  return window.innerWidth >= DESKTOP_MIN_PX;
 }
 
 export function getDesktopFiltersOpen(): boolean {

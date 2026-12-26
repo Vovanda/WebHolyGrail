@@ -19,6 +19,7 @@ export function useSwipeClose({
   close,
   panelRef,
   sheetRef,
+  slitHostRef,
 }: {
   readonly open: boolean;
   readonly mounted: boolean;
@@ -27,6 +28,7 @@ export function useSwipeClose({
   readonly close: () => void;
   readonly panelRef: RefObject<HTMLElement | null>;
   readonly sheetRef: RefObject<HTMLDivElement | null>;
+  readonly slitHostRef?: RefObject<HTMLDivElement | null> | undefined;
 }): void {
   useEffect(() => {
     if (!open || !mounted) return;
@@ -61,6 +63,7 @@ export function useSwipeClose({
       delete document.body.dataset['resizing'];
       panel.style.removeProperty('transform');
       sheetRef.current?.style.removeProperty('transform');
+      slitHostRef?.current?.style.removeProperty('transform');
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -97,9 +100,11 @@ export function useSwipeClose({
 
       if (e.cancelable) e.preventDefault();
       dragPx = Math.max(0, Math.min(panelW, dx * dir));
+      // [DOCK-I1] Все 3 слоя (лист, контент, тени щели) едут за пальцем 1:1.
       const tx = `translateX(${dir * dragPx}px)`;
       panel.style.transform = tx;
       if (sheetRef.current) sheetRef.current.style.transform = tx;
+      if (slitHostRef?.current) slitHostRef.current.style.transform = tx;
       document.body.style.setProperty(cssKey, `max(0px, calc(${width} - ${dragPx}px))`);
     };
 
@@ -139,5 +144,5 @@ export function useSwipeClose({
         document.body.style.setProperty(cssKey, width);
       }
     };
-  }, [open, mounted, side, width, close, panelRef, sheetRef]);
+  }, [open, mounted, side, width, close, panelRef, sheetRef, slitHostRef]);
 }

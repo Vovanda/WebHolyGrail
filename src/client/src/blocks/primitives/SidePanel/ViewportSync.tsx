@@ -1,11 +1,17 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 
-import { notifyRouteChanged, notifyViewportSettled } from './panel-dock';
-import { syncPanelLayout } from './panel-layout';
+import {
+  notifyRouteChanged,
+  notifyViewportSettled,
+  syncInitialDockLayout,
+  willDockLayoutChange,
+} from './panel-dock';
 import { useViewportSync, VIEWPORT_SETTLED_EVENT } from './useViewportSync';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 function useSafePathname(): string | null {
   try {
@@ -26,13 +32,18 @@ function useSafePathname(): string | null {
  * решение о раскладке и одна уступка (`side-panel:yield`) на каждое отпускание окна.
  */
 export function ViewportSync(): null {
-  useViewportSync();
+  useViewportSync({ shouldSnapSettle: willDockLayoutChange });
   const pathname = useSafePathname();
   const prevPathnameRef = useRef<string | null>(pathname);
 
+  // [DOCK-I3] Инициализируем `body[data-panel-layout]` до первого paint, чтобы CSS знал режим с кадра 0.
+  useIsomorphicLayoutEffect(() => {
+    syncInitialDockLayout();
+  }, []);
+
+  // [DOCK-T5] Единственный слушатель `viewport:settled` — передаёт событие в автомат дока.
   useEffect(() => {
     const onSettled = () => {
-      syncPanelLayout();
       notifyViewportSettled();
     };
     window.addEventListener(VIEWPORT_SETTLED_EVENT, onSettled);

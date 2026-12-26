@@ -1,35 +1,17 @@
 /**
- * Раскладка панелей на странице: «рядом» или «поверх».
+ * Чистая геометрия боковых панелей: выбор режима «рядом» (`squeeze`) или «поверх» (`overlay`).
  *
  * @remarks
- * На ПК боковая панель стоит в раскладке и ужимает центр до полосы между панелями.
- * Центру нужна минимальная ширина: пока полоса её даёт, раскладка `squeeze`; когда
- * нет (узкое окно, две широкие панели), панели работают как на телефоне - выезжают
- * и отодвигают страницу целиком, `overlay`, и закрываются кликом мимо.
+ * [DOCK-S1] `squeeze`: ПК (`desktop && viewport - occupied >= 640px`), центр сжимается и стоит рядом.
+ * [DOCK-S2] `overlay`: узкий экран или центру тесно (< 640px), страница уезжает целиком, максимум 1 панель.
+ * [DOCK-T3] `YIELD`: если обе панели не влезают, уступает более ранняя, а режим считается по оставшейся.
+ * [DOCK-T5] `VIEWPORT_SETTLED`: при смене режима `S1 <-> S2` нужен атомарный snap (`shouldSnapSettle`).
  *
- * Режим пересчитывается при открытии панели, при закрытии соседней (оставшейся может
- * хватить места рядом) и когда окно перестали тянуть (`viewport:settled`). Порог ПК
- * берётся тем же медиазапросом, что и в стилях, чтобы JS и CSS не расходились на
- * ширину полосы прокрутки.
+ * DOM-мутации и CustomEvent здесь отсутствуют (R11): проекцию в `document.body` держит `panel-dock.ts`.
  */
 export const DESKTOP_MIN_PX = 1024;
-/** Меньше этого центр не сжимается: дальше панели переходят в режим телефона. */
+/** Меньше этого центр не сжимается: дальше панели переходят в режим телефона (`DOCK-S2`). */
 export const CENTER_MIN_PX = 640;
-
-/** Событие: панель этой стороны уступает место другой и закрывается. */
-export const YIELD_EVENT = 'side-panel:yield';
-
-/**
- * Событие: новая панель заняла сторону (`left` или `right`).
- * На одной стороне одновременно открыта максимум одна push-панель:
- * любая прежняя панель на той же стороне обязана закрыться.
- */
-export const CLAIM_EVENT = 'side-panel:claim';
-
-export interface PanelClaimDetail {
-  readonly side: PanelSide;
-  readonly id: string;
-}
 
 export type PanelSide = 'left' | 'right';
 export type LayoutMode = 'squeeze' | 'overlay';
@@ -49,12 +31,12 @@ export interface PanelLayoutInput {
 
 export interface PanelLayoutDecision {
   readonly mode: LayoutMode;
-  /** Сторона, что уступает место и закрывается, или `null`. */
+  /** Сторона, что уступает место и закрывается (`DOCK-T3`), или `null`. */
   readonly yielding: PanelSide | null;
 }
 
 /**
- * Решение о раскладке по открытым панелям; `null`, если открытых нет.
+ * [DOCK-S1/S2/T3] Решение о раскладке по открытым панелям; `null`, если открытых нет.
  *
  * @remarks
  * Обе панели не помещаются: уступает та, что открыта раньше. Режим сразу выбирается по
@@ -70,35 +52,23 @@ export function choosePanelLayout(input: PanelLayoutInput): PanelLayoutDecision 
   return { mode: fitsWith(occupied) ? 'squeeze' : 'overlay', yielding };
 }
 
-function openWidth(side: PanelSide): number {
-  const panel = document.querySelector(`aside[data-side="${side}"][data-open="true"]`);
-  return panel ? panel.getBoundingClientRect().width : 0;
+/**
+ * [DOCK-T5] Нужен ли атомарный переход (`reflowNow`) вместо плавного `settling` после ресайза.
+ *
+ * @remarks
+ * В `squeeze` центр позиционируется через `width` + `margin-left` (`transform: none`),
+ * в `overlay` — через `transform: translateX(...)`. При смене режима на `settle()` эти
+ * свойства в CSS не интерполируются друг в друга, поэтому смена идёт атомарно без щели.
+ */
+export function shouldSnapSettle(
+  prevMode: LayoutMode | null,
+  nextDecision: PanelLayoutDecision | null,
+): boolean {
+  if (!prevMode || !nextDecision) return false;
+  return prevMode !== nextDecision.mode;
 }
 
-/** Выбирает режим по открытым сейчас панелям и публикует его на `body`. */
-export function syncPanelLayout(): void {
-  const last = document.body.dataset['panelLast'];
-  const decision = choosePanelLayout({
-    desktop: window.matchMedia(`(min-width: ${DESKTOP_MIN_PX}px)`).matches,
-    viewport: document.documentElement.clientWidth,
-    left: openWidth('left'),
-    right: openWidth('right'),
-    last: last === 'left' || last === 'right' ? last : undefined,
-  });
-  if (!decision) return;
-  document.body.dataset['panelLayout'] = decision.mode;
-  if (decision.yielding) {
-    // Синхронно снимаем уступившую панель с body до старта CSS-перехода центра,
-    // иначе при settle() центр и оставшаяся панель разъезжаются на кадры.
-    const yieldDataKey = decision.yielding === 'left' ? 'sidePanelLeft' : 'sidePanelRight';
-    const yieldCssKey = decision.yielding === 'left' ? '--side-panel-left' : '--side-panel-right';
-    delete document.body.dataset[yieldDataKey];
-    document.body.style.removeProperty(yieldCssKey);
-    window.dispatchEvent(new CustomEvent(YIELD_EVENT, { detail: decision.yielding }));
-  }
-}
-
-/** Панели стоят рядом с содержимым (ПК), клик мимо их не закрывает. */
+/** [DOCK-S1] Панели стоят рядом с содержимым (ПК), клик мимо и ссылка их не закрывают. */
 export function isDockedLayout(): boolean {
-  return document.body.dataset['panelLayout'] === 'squeeze';
+  return typeof document !== 'undefined' && document.body.dataset['panelLayout'] === 'squeeze';
 }

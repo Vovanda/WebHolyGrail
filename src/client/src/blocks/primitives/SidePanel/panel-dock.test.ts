@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   activeDockPanelWidth,
@@ -9,11 +9,14 @@ import {
   notifyPanelClosed,
   notifyPanelOpened,
   notifyRouteChanged,
+  notifyViewportSettled,
   removeDockPanel,
   resetDockRegistryForTests,
   subscribeDock,
+  syncInitialDockLayout,
   upsertDockPanel,
   visibleDockTabs,
+  willDockLayoutChange,
   type DockPanelEntry,
 } from './panel-dock';
 
@@ -171,7 +174,7 @@ describe('panel-dock registry', () => {
     resetDockRegistryForTests();
   });
 
-  it('notifyLinkNavigation не ломает squeeze на ПК', () => {
+  it('[DOCK-T4/S1] notifyLinkNavigation не ломает squeeze на ПК', () => {
     resetDockRegistryForTests();
     const deactivateFromDock = vi.fn();
     upsertDockPanel(makeEntry({ id: 'nav', side: 'left', open: true, deactivateFromDock }));
@@ -179,5 +182,101 @@ describe('panel-dock registry', () => {
     expect(notifyLinkNavigation('left')).toBe(false);
     expect(getDockMachineState().left.status).toBe('open');
     resetDockRegistryForTests();
+  });
+});
+
+describe('[DOCK-I3 / DOCK-T3 / DOCK-T5] проекция FSM в document.body', () => {
+  afterEach(() => {
+    resetDockRegistryForTests();
+    vi.unstubAllGlobals();
+  });
+
+  function stubDom(viewport: number, desktop: boolean) {
+    const dataset: Record<string, string> = {};
+    const props = new Map<string, string>();
+    vi.stubGlobal('document', {
+      body: {
+        dataset,
+        style: {
+          setProperty: (k: string, v: string) => {
+            props.set(k, v);
+          },
+          removeProperty: (k: string) => {
+            props.delete(k);
+          },
+        },
+      },
+      documentElement: { clientWidth: viewport },
+      querySelector: () => ({ getBoundingClientRect: () => ({ width: 352 }) }),
+    });
+    vi.stubGlobal('window', {
+      innerWidth: viewport,
+      matchMedia: () => ({ matches: desktop }),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      location: { pathname: '/', search: '', hash: '' },
+      history: { state: null, pushState: vi.fn(), replaceState: vi.fn(), back: vi.fn() },
+    });
+    return { dataset, props };
+  }
+
+  it('[DOCK-I3] OPEN и CLOSE синхронно обновляют body.dataset и CSS-переменные', () => {
+    const { dataset, props } = stubDom(1440, true);
+    syncInitialDockLayout();
+    expect(dataset['panelLayout']).toBe('squeeze');
+
+    upsertDockPanel(makeEntry({ id: 'nav', side: 'left', width: '22rem', open: true }));
+    notifyPanelOpened({ id: 'nav', side: 'left', width: '22rem', origin: 'user' });
+    expect(dataset['sidePanelLeft']).toBe('open');
+    expect(dataset['panelLast']).toBe('left');
+    expect(props.get('--side-panel-left')).toBe('22rem');
+
+    notifyPanelClosed({ id: 'nav', side: 'left', reason: 'button' });
+    expect(dataset['sidePanelLeft']).toBeUndefined();
+    expect(props.has('--side-panel-left')).toBe(false);
+  });
+
+  it('[DOCK-T3/I3] при уступке (1600 -> 1250 с двумя панелями) синхронно снимает уступившую сторону с body', () => {
+    const { dataset, props } = stubDom(1600, true);
+    const deactivateLeft = vi.fn();
+    upsertDockPanel(
+      makeEntry({
+        id: 'l',
+        side: 'left',
+        width: '352px',
+        open: true,
+        deactivateFromDock: deactivateLeft,
+      }),
+    );
+    upsertDockPanel(makeEntry({ id: 'r', side: 'right', width: '352px', open: true }));
+    notifyPanelOpened({ id: 'l', side: 'left', width: '352px', origin: 'user' });
+    notifyPanelOpened({ id: 'r', side: 'right', width: '352px', origin: 'user' });
+    expect(dataset['sidePanelLeft']).toBe('open');
+    expect(dataset['sidePanelRight']).toBe('open');
+
+    // Сужаем до 1250px: две панели по 352 не влезают с 640px центра, левая уступает.
+    (document.documentElement as unknown as { clientWidth: number }).clientWidth = 1250;
+    notifyViewportSettled();
+
+    expect(deactivateLeft).toHaveBeenCalledTimes(1);
+    expect(dataset['panelLayout']).toBe('squeeze');
+    expect(dataset['sidePanelLeft']).toBeUndefined();
+    expect(props.has('--side-panel-left')).toBe(false);
+    expect(dataset['sidePanelRight']).toBe('open');
+    expect(props.get('--side-panel-right')).toBe('352px');
+  });
+
+  it('[DOCK-T5] willDockLayoutChange детектирует смену squeeze <-> overlay на settle()', () => {
+    stubDom(1440, true);
+    upsertDockPanel(makeEntry({ id: 'nav', side: 'left', width: '352px', open: true }));
+    notifyPanelOpened({ id: 'nav', side: 'left', width: '352px', origin: 'user' });
+    expect(willDockLayoutChange(1150)).toBe(false);
+
+    vi.stubGlobal('window', {
+      ...window,
+      innerWidth: 900,
+      matchMedia: () => ({ matches: false }),
+    });
+    expect(willDockLayoutChange(885)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { cn } from '@/lib/utils';
@@ -9,19 +9,19 @@ import {
   getActiveDockWidth,
   notifyPanelClosed,
   notifyPanelOpened,
+  setBodySwapWidth,
   usePanelDock,
   type DockPanelEntry,
 } from './SidePanel/panel-dock';
 import type { CloseReason, PanelOpenOrigin } from './SidePanel/panel-machine';
 import { useEscapeClose } from './SidePanel/useEscapeClose';
 import { useOutsideClose } from './SidePanel/useOutsideClose';
-import { usePanelBodyState } from './SidePanel/usePanelBodyState';
 import { usePanelMount } from './SidePanel/usePanelMount';
 import { usePanelOpen } from './SidePanel/usePanelOpen';
 import { usePanelSettled } from './SidePanel/usePanelSettled';
-import { usePanelTop } from './SidePanel/usePanelTop';
-import { usePanelYield } from './SidePanel/usePanelYield';
 import { useSwipeClose } from './SidePanel/useSwipeClose';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /**
  * Боковая панель, которая сдвигает контент, а не перекрывает его.
@@ -81,18 +81,9 @@ export interface SidePanelProps {
   readonly title?: string | undefined;
   /** Иконка панели для переключения иконками-табами, когда на одной стороне открыто/зарегистрировано `>= 2` панелей. */
   readonly icon?: React.ReactNode | undefined;
-  /** Наименьший отступ сверху, когда кнопка уехала за верх экрана: под шапку сайта. */
+  /** @deprecated Не используется (R10-совместимость сигнатуры). */
   readonly minTop?: number;
-  /**
-   * Откуда панель начинается по высоте.
-   *
-   * @remarks
-   * `screen` - от верхнего края, во всю высоту: так ведёт себя навигация.
-   * `trigger` - от кнопки, которой её открыли. Второе нужно там, где выше
-   * кнопки на странице стоит что-то своё - баннер, заголовок плейлиста, - и
-   * панель во весь экран накрывала бы его, а список оказывался бы далеко от
-   * места, куда человек нажал.
-   */
+  /** @deprecated Панель всегда начинается от верхнего края экрана (R10-совместимость сигнатуры). */
   readonly alignTop?: 'screen' | 'trigger';
   /** В режиме «рядом» (`squeeze`) не закрывать панель кликом мимо — закрытие по крестику или Esc. По умолчанию `true` для всех сдвигающих панелей. */
   readonly keepOpenOnDesktop?: boolean;
@@ -110,7 +101,6 @@ export function SidePanel({
   width = 'min(20rem, 86vw)',
   title,
   icon,
-  minTop = 80,
   alignTop = 'screen',
   open: openFromOutside,
   onOpenChange,
@@ -131,6 +121,11 @@ export function SidePanel({
   const mounted = usePanelMount();
   const settled = usePanelSettled(open);
 
+  const triggerRef = useRef<HTMLSpanElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const slitHostRef = useRef<HTMLDivElement | null>(null);
+
   const closeFromDock = useCallback(() => {
     dockClosingRef.current = true;
     close();
@@ -146,14 +141,44 @@ export function SidePanel({
     [panelId, side, keepOpenOnDesktop, close],
   );
 
+  const handleSuperseded = useCallback(() => setSwapped(true), []);
+  const activate = useCallback(() => {
+    userActionRef.current = true;
+    setOpen(true);
+  }, [setOpen]);
+  const closeByButton = useCallback(() => requestClose('button'), [requestClose]);
+  const closeByEscape = useCallback(() => requestClose('escape'), [requestClose]);
+  const closeBySwipe = useCallback(() => requestClose('swipe'), [requestClose]);
+  const setOpenFromOutsideClick = useCallback(
+    (next: boolean | ((value: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(open) : next;
+      if (!resolved) requestClose('outside');
+    },
+    [open, requestClose],
+  );
+
+  // [DOCK-I3] Регистрация в реестре выполняется в useLayoutEffect до notifyPanelOpened.
+  const dockTabs = usePanelDock({
+    id: panelId,
+    side,
+    title: title ?? 'Панель',
+    width,
+    icon,
+    open,
+    pinTab: Boolean(trigger),
+    activate,
+    deactivate: closeByButton,
+    deactivateFromDock: closeFromDock,
+    onSuperseded: handleSuperseded,
+  });
+
   /*
-    Синхронизация с конечным автоматом дока:
-    - при открытии поверх другой панели той же стороны новая панель на 1 кадр
-      встаёт в прежнюю ширину (`data-swap-in="snap"`), а на следующем кадре
-      синхронно с центром перетекает в собственную ширину `width`;
-    - при закрытии снаружи (контролируемый `open={false}`) обновляет автомат.
+    [DOCK-T1 / DOCK-T2 / DOCK-I3] Синхронная (до paint) отправка переходов в конечный автомат дока:
+    - при подмене панели на той же стороне (`DOCK-T2`) новая панель и `body` на 1 кадр встают
+      в прежнюю ширину (`data-swap-in="snap"`), а затем синхронно перетекают в собственную `width`;
+    - при контролируемом закрытии снаружи (`open={false}`) обновляет автомат и `body`.
   */
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const wasOpen = prevOpenRef.current;
     const prevHash = prevHashRef.current;
     const prevWidthVal = prevWidthRef.current;
@@ -192,9 +217,13 @@ export function SidePanel({
       const startWidth = swapFromWidth ?? fallbackWidth;
       if (!startWidth || startWidth === width) return;
       setSwapInWidth(startWidth);
+      setBodySwapWidth(side, startWidth);
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => setSwapInWidth(null));
+        raf2 = requestAnimationFrame(() => {
+          setSwapInWidth(null);
+          setBodySwapWidth(side, width);
+        });
       });
       return () => {
         cancelAnimationFrame(raf1);
@@ -217,36 +246,6 @@ export function SidePanel({
 
   const effectiveWidth = swapInWidth ?? width;
 
-  const triggerRef = useRef<HTMLSpanElement | null>(null);
-  const panelRef = useRef<HTMLElement | null>(null);
-  const sheetRef = useRef<HTMLDivElement | null>(null);
-
-  const { top, followTrigger } = usePanelTop({
-    open,
-    mounted,
-    alignTop,
-    minTop,
-    triggerRef,
-    panelRef,
-  });
-  const handleSuperseded = useCallback(() => setSwapped(true), []);
-  const activate = useCallback(() => {
-    userActionRef.current = true;
-    followTrigger();
-    setOpen(true);
-  }, [followTrigger, setOpen]);
-  const closeByButton = useCallback(() => requestClose('button'), [requestClose]);
-  const closeByEscape = useCallback(() => requestClose('escape'), [requestClose]);
-  const closeBySwipe = useCallback(() => requestClose('swipe'), [requestClose]);
-  const setOpenFromOutsideClick = useCallback(
-    (next: boolean | ((value: boolean) => boolean)) => {
-      const resolved = typeof next === 'function' ? next(open) : next;
-      if (!resolved) requestClose('outside');
-    },
-    [open, requestClose],
-  );
-
-  usePanelBodyState({ open, side, width: effectiveWidth, ownerId: panelId });
   useOutsideClose({
     open,
     keepOpenOnDesktop,
@@ -255,21 +254,15 @@ export function SidePanel({
     triggerRef,
   });
   useEscapeClose({ open, close: closeByEscape });
-  usePanelYield({ open, side, id: panelId, close: closeFromDock, onSuperseded: handleSuperseded });
-  useSwipeClose({ open, mounted, side, width, close: closeBySwipe, panelRef, sheetRef });
-
-  const dockTabs = usePanelDock({
-    id: panelId,
-    side,
-    title: title ?? 'Панель',
-    width,
-    icon,
+  useSwipeClose({
     open,
-    pinTab: Boolean(trigger),
-    activate,
-    deactivate: closeByButton,
-    deactivateFromDock: closeFromDock,
-    onSuperseded: handleSuperseded,
+    mounted,
+    side,
+    width,
+    close: closeBySwipe,
+    panelRef,
+    sheetRef,
+    slitHostRef,
   });
 
   const toggle = useCallback(() => {
@@ -278,13 +271,11 @@ export function SidePanel({
       return;
     }
     userActionRef.current = true;
-    followTrigger();
     setOpen(true);
-  }, [open, requestClose, followTrigger, setOpen]);
+  }, [open, requestClose, setOpen]);
 
   const layerStyle = {
     '--side-panel-width': effectiveWidth,
-    ...(alignTop === 'trigger' ? { top: `${top}px` } : {}),
   } as React.CSSProperties;
 
   return (
@@ -384,6 +375,7 @@ export function SidePanel({
               PageBackdrop ([data-backdrop]) или в момент закрытия.
             */}
             <div
+              ref={slitHostRef}
               aria-hidden="true"
               data-open={open ? 'true' : 'false'}
               data-swapped={swapped ? 'true' : undefined}

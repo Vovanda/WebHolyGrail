@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 import { SidePanel } from './SidePanel';
 import { panelMotionMs } from './SidePanel/motion';
-import { isOwnedPanelHistoryState } from './SidePanel/panel-history';
+import { getBrowserHistoryController, isOwnedPanelHistoryState } from './SidePanel/panel-history';
 
 /**
  * DetailDrawer — выезжающая слева панель «карточка детали» (item / щенок /
@@ -106,31 +106,18 @@ export function openDetail(slug: string): void {
 export function closeDetail(): void {
   try {
     if (!window.location.hash.startsWith('#d=')) return;
+    const ctrl = getBrowserHistoryController();
     const ours = (window.history.state as { d?: string } | null)?.d;
-    if (ours) {
-      // Сохраняем текущую позицию прокрутки: history.back() иначе возвращает
-      // scrollY к моменту открытия панели и телепортирует страницу наверх.
-      const prevX = window.scrollX;
-      const prevY = window.scrollY;
-      const prevRestoration =
-        'scrollRestoration' in window.history ? window.history.scrollRestoration : undefined;
-      if (prevRestoration !== undefined) {
-        window.history.scrollRestoration = 'manual';
-      }
-      const restore = () => {
-        window.scrollTo({ left: prevX, top: prevY, behavior: 'instant' });
-        requestAnimationFrame(() => {
-          window.scrollTo({ left: prevX, top: prevY, behavior: 'instant' });
-          if (prevRestoration !== undefined) {
-            window.history.scrollRestoration = prevRestoration;
-          }
-        });
-      };
-      window.addEventListener('popstate', restore, { once: true });
-      window.history.back();
+    if (ours && ctrl) {
+      // [DOCK-T6] Делегируем единому контроллеру истории (scrollRestoration + восстановление скролла).
+      ctrl.back();
       return;
     }
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (ctrl) {
+      ctrl.replace(null, true);
+    } else {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   } catch {
     /* SSR */
@@ -331,19 +318,9 @@ export function DetailDrawer({
             Растворение короче открытия: уходящее окно не должно задерживать.
           */
           'transition-opacity ease-out',
-          placement === 'center'
-            ? cn(
-                'left-1/2 top-1/2 flex w-[min(92vw,560px)] max-h-[88dvh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden',
-                'rounded-2xl border border-border shadow-[var(--shadow-overlay)]',
-                open ? 'opacity-100 duration-200' : 'pointer-events-none opacity-0 duration-150',
-              )
-            : cn(
-                'overflow-y-auto overscroll-contain transition-transform duration-300',
-                'top-0 left-0 h-full w-full max-w-[440px]',
-                'shadow-[var(--shadow-overlay-side)]',
-                open ? 'translate-x-0' : '-translate-x-full',
-                className,
-              ),
+          'left-1/2 top-1/2 flex w-[min(92vw,560px)] max-h-[88dvh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden',
+          'rounded-2xl border border-border shadow-[var(--shadow-overlay)]',
+          open ? 'opacity-100 duration-200' : 'pointer-events-none opacity-0 duration-150',
         )}
       >
         {/* Закрытие — та же кнопка-действие, что бургер и закрытие панели. */}
@@ -360,7 +337,7 @@ export function DetailDrawer({
               произвольным значением схлопывался при сборке, и кнопка теряла
               и место, и слой - на телефоне закрыть карточку было нечем.
             */
-            placement === 'center' ? 'absolute top-3 right-3 z-[62]' : 'detail-drawer__close',
+            'absolute top-3 right-3 z-[62]',
           )}
         >
           <svg
@@ -375,13 +352,9 @@ export function DetailDrawer({
             <path d="M6 6l12 12M6 18L18 6" />
           </svg>
         </button>
-        {placement === 'center' ? (
-          <div className={cn('overflow-y-auto overscroll-contain', className)}>
-            {(open || leaving) && children}
-          </div>
-        ) : (
-          (open || leaving) && children
-        )}
+        <div className={cn('overflow-y-auto overscroll-contain', className)}>
+          {(open || leaving) && children}
+        </div>
       </aside>
     </>
   );

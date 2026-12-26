@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { panelMotionMs } from './motion';
 
@@ -64,7 +64,16 @@ export function settledViewportWidth(rootWidth: number, gutter: number): number 
  * что от `--vw` зависят центр, шапка и бургер на любой странице, а не только там, где
  * есть панели.
  */
-export function useViewportSync(): void {
+/**
+ * [DOCK-T5 / DOCK-I1] Синхронизация ширины листа в `--vw` и заморозка раскладки на время растягивания.
+ */
+export function useViewportSync(options?: {
+  /** Возвращает `true`, если после ресайза сменится режим `DOCK-S1 <-> DOCK-S2` и нужен атомарный `reflowNow`. */
+  readonly shouldSnapSettle?: (nextViewport: number) => boolean;
+}): void {
+  const shouldSnapRef = useRef(options?.shouldSnapSettle);
+  shouldSnapRef.current = options?.shouldSnapSettle;
+
   useEffect(() => {
     const body = document.body;
     const root = document.documentElement;
@@ -101,13 +110,20 @@ export function useViewportSync(): void {
     ro?.observe(body);
 
     function settle(): void {
+      const nextVw = settledViewportWidth(root.clientWidth, lastGutter);
+      /* [DOCK-T5] Смена `squeeze <-> overlay` переключает механизм центра (`margin` <-> `transform`):
+         плавный доезд здесь даёт провал/наезд, поэтому переиспользуем атомарный `reflowNow()`. */
+      if (shouldSnapRef.current?.(nextVw)) {
+        reflowNow();
+        return;
+      }
       frozen = false;
       delete body.dataset['viewportFrozen'];
       delete body.dataset['resizing'];
       body.dataset['viewportSettling'] = 'true';
       /* Ширина `body` ещё держится по старому `--vw`, поэтому читаем окно и вычитаем
          последнюю известную ширину полосы прокрутки (`scrollbar-gutter: stable`). */
-      publish(settledViewportWidth(root.clientWidth, lastGutter));
+      publish(nextVw);
       window.dispatchEvent(new Event(VIEWPORT_SETTLED_EVENT));
       if (settlingTimer) clearTimeout(settlingTimer);
       settlingTimer = setTimeout(() => {

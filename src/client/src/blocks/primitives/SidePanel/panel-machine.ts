@@ -12,15 +12,33 @@ import { choosePanelLayout, type LayoutMode, type PanelSide } from './panel-layo
  *   закрывается ли панель кликом мимо / переходом по ссылке;
  * - способ ввода (сенсорный свайп, мышь, клавиатура) порождает те же события `OPEN`/`CLOSE`.
  *
- * Инварианты:
- * 1. На одной стороне открыта максимум одна панель (`swap` мгновенно заменяет прежнюю и
- *    сохраняет `swapFromWidth` для плавного перетекания ширины вместе с центром).
- * 2. В браузерной истории держится максимум 1 слот на весь открытый док (`historyDepth: 0 | 1`):
- *    первое пользовательское открытие делает `push`, смена таба/карточки - `replace`,
- *    закрытие последней панели - `back` (1 нажатие «Назад» скрывает док целиком).
- * 3. Начально открытые панели (`origin: 'initial'`, например F5 с `#d=...` или `sessionStorage`)
- *    не кладут лишнюю запись в историю и при закрытии не уводят с сайта.
+ * Коды сценариев и инвариантов (сквозная трассировка: Автомат -> TS/CSS -> тесты):
+ * - `DOCK-S1`: режим `squeeze` (ПК >= 1024px и центр >= 640px, центр сжимается рядом).
+ * - `DOCK-S2`: режим `overlay` (< 1024px или центру < 640px, страница уезжает целиком, 1 панель).
+ * - `DOCK-T1`: `OPEN` — открытие панели, публикация на `body`, 1-слотный `history-push` для `user`.
+ * - `DOCK-T2`: `SWAP` — подмена панели на той же стороне (`supersededId` + `swapFromWidth`).
+ * - `DOCK-T3`: `YIELD` — уступка более ранней стороны, когда обе не помещаются с центром 640px.
+ * - `DOCK-T4`: `CLOSE` — закрытие с гейтами (`modalOpen`, `squeeze + keepOpenOnDesktop`, `squeeze + link`).
+ * - `DOCK-T5`: `VIEWPORT_SETTLED` — пересчёт режима после ресайза (`settling` или атомарный `reflowNow`).
+ * - `DOCK-T6`: `POPSTATE` / `ROUTE_CHANGE` — «Назад» закрывает док; смена маршрута держит `S1` и закрывает `S2`.
+ * - `DOCK-I1`: монолит без щелей (`0px` gap между панелью и центром на каждом кадре).
+ * - `DOCK-I2`: 100% непрозрачная видимая часть, физическая обрезка под центром (`z-13`/`z-15`/`z-18`).
+ * - `DOCK-I3`: единственный источник правды — `panel-dock.ts` синхронно проецирует состояние в `body`.
  */
+
+export const DOCK_CODES = {
+  SQUEEZE: 'DOCK-S1',
+  OVERLAY: 'DOCK-S2',
+  OPEN: 'DOCK-T1',
+  SWAP: 'DOCK-T2',
+  YIELD: 'DOCK-T3',
+  CLOSE: 'DOCK-T4',
+  VIEWPORT_SETTLED: 'DOCK-T5',
+  HISTORY_ROUTE: 'DOCK-T6',
+  MONOLITH: 'DOCK-I1',
+  OPAQUE_CLIP: 'DOCK-I2',
+  SINGLE_SOURCE: 'DOCK-I3',
+} as const;
 
 export type SideDockStatus = 'closed' | 'open';
 export type PanelOpenOrigin = 'user' | 'initial' | 'hash';
@@ -192,6 +210,7 @@ export function transitionDock(
   }
 }
 
+/** [DOCK-T1 / DOCK-T2 / DOCK-T3] Открытие, подмена на стороне или уступка противоположной стороны. */
 function handleOpen(
   state: DockMachineState,
   event: Extract<DockEvent, { type: 'OPEN' }>,
@@ -304,6 +323,7 @@ function handleOpen(
   };
 }
 
+/** [DOCK-T4] Закрытие с гейтами модалов, `squeeze` и 1-слотной историей. */
 function handleClose(
   state: DockMachineState,
   event: Extract<DockEvent, { type: 'CLOSE' }>,
@@ -373,6 +393,7 @@ function handleClose(
   };
 }
 
+/** [DOCK-T6] Закрытие дока по системной кнопке «Назад» / `popstate`. */
 function handlePopstate(
   state: DockMachineState,
   event: Extract<DockEvent, { type: 'POPSTATE' }>,
@@ -459,6 +480,7 @@ function handlePopstate(
   };
 }
 
+/** [DOCK-T5 / DOCK-T3] Пересчёт режима и возможная уступка после завершения ресайза. */
 function handleViewportSettled(state: DockMachineState, env: DockEnv): DockTransitionResult {
   let nextLeft = state.left;
   let nextRight = state.right;
@@ -499,6 +521,7 @@ function handleViewportSettled(state: DockMachineState, env: DockEnv): DockTrans
   };
 }
 
+/** [DOCK-T6] Реакция дока на клиентский переход по маршруту: `S1` остаётся открыт, `S2` закрывается. */
 function handleRouteChange(state: DockMachineState, env: DockEnv): DockTransitionResult {
   // Next.js положил новую запись истории для маршрута - старая запись дока больше не текущая.
   const baseState: DockMachineState = {
