@@ -1391,6 +1391,19 @@
     padding-top: var(--header-height);
   }
 
+  /* Если шапка на странице скрыта (headerMode: hide), но видны плавающие кнопки
+     навигации, освобождаем под них верхнюю полосу на узких экранах, чтобы кнопки
+     не наезжали на заголовок Hero. */
+  @media (max-width: 1023px) {
+    [data-site-shell]:not(:has(header)):has(
+        [data-part='context-nav-toggle'],
+        [data-part='nav-drawer-toggle']
+      )
+      [data-slot='center'] {
+      padding-top: var(--header-height);
+    }
+  }
+
   [data-slot='top'] {
     position: relative;
   }

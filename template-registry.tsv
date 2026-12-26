@@ -118,6 +118,7 @@ overlay	docs/ux/primitives/carousel.md
 overlay	docs/ux/primitives/media-image.md
 overlay	docs/ux/primitives/README.md
 overlay	docs/ux/primitives/side-tree-panel.md
+overlay	docs/ux/primitives/smooth-jump.md
 overlay	docs/ux/primitives/tiles-notation.md
 overlay	docs/ux/primitives/tiles.md
 overlay	docs/ux/primitives/video-player.en.md
