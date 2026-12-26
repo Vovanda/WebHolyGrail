@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
 
 import { cn } from '@/lib/utils';
 
@@ -94,6 +95,11 @@ export function AccessCodeForm({ className }: AccessCodeFormProps) {
 
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string };
+        trackClientEvent('warn', 'funnel', 'access_redeem', 'Access code denied', {
+          component: 'AccessCodeForm',
+          status: response.status,
+          meta: { ok: false, reason: body.error ?? 'invalid' },
+        });
         setError(REASON[body.error ?? ''] ?? REASON['invalid']!);
         return;
       }
@@ -102,6 +108,11 @@ export function AccessCodeForm({ className }: AccessCodeFormProps) {
         accessId?: string | number;
         granted?: ReadonlyArray<{ kind: 'playlists' | 'media'; id: string | number }>;
       };
+      trackClientEvent('info', 'funnel', 'access_redeem', 'Access code redeemed', {
+        component: 'AccessCodeForm',
+        status: response.status,
+        meta: { ok: true, grantedCount: data.granted?.length ?? 0 },
+      });
 
       // Порядок важен. Сначала закрывается окно и уходит затемнение, и только
       // потом снимаются замки: иначе анимация проигрывается под размытым фоном,

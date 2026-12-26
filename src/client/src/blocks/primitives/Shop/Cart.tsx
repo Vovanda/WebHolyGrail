@@ -22,6 +22,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 
 import { MediaImage } from '@/blocks/primitives/Media';
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
 import { cart, rememberedOrders, rememberOrder, useCart } from '@/lib/shop/cart';
 import { OFFER_SNAPSHOTS, readSnapshots, writeSnapshots } from '@/lib/shop/snapshots';
 
@@ -180,23 +181,43 @@ export function Cart({
     setErrors({});
     setMessage(null);
     setBusy(true);
+    const startedAt = performance.now();
     try {
       const r = await fetch('/internal/shop/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cart: fit.lines, buyer: raw }),
       });
+      const durationMs = Math.round(performance.now() - startedAt);
       const res = (await r.json().catch(() => ({}))) as {
         secret?: string;
         error?: string;
         detail?: unknown;
       };
       if (r.ok && res.secret) {
+        trackClientEvent('info', 'shop', 'checkout_submit', 'Order placed', {
+          component: 'Cart',
+          status: r.status,
+          durationMs,
+          meta: { ok: true, lines: fit.lines.length },
+        });
         cart.clear();
         rememberOrder(res.secret);
         window.location.assign(`/order/${res.secret}`);
         return;
       }
+      trackClientEvent(
+        r.status >= 500 ? 'error' : 'warn',
+        'shop',
+        'checkout_submit',
+        'Order submit failed',
+        {
+          component: 'Cart',
+          status: r.status,
+          durationMs,
+          meta: { ok: false, error: res.error ?? 'unknown' },
+        },
+      );
       if (res.error === 'invalid' && res.detail) return setErrors(res.detail as BuyerErrors);
       if (res.error === 'shortage' && Array.isArray(res.detail)) {
         for (const s of res.detail as { offer: number; available: number }[])

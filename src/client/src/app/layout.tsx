@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
-import { PATHNAME_HEADER } from '@/lib/pathname-header';
+import { PATHNAME_HEADER, REQUEST_ID_HEADER } from '@/lib/pathname-header';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
+import { isTelemetryEnabled, isTelemetryExtendedEnabled } from 'contracts';
 
 import { getNavigationSlots, getSiteSettings } from '@/lib/api-client';
 import { resolveMediaUrl } from '@/lib/media';
@@ -18,6 +19,8 @@ import { PreviewScrollFollower } from '@/blocks/primitives/PreviewScrollFollower
 import { SiteLayout } from '@/layouts/site-layout';
 import { WhgBackdropOverlay } from '@/blocks/domain/whg/WhgBackdropOverlay';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
+import { TelemetryAgent } from '@/lib/observability/TelemetryAgent';
+import { resolveRequestId, ssrLogger } from '@/lib/observability/server-logger';
 import '@/styles/globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -54,11 +57,32 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Адрес кладёт middleware: серверной раскладке его больше взять негде,
   // а панели вроде плейлиста и переопределения меню нужны не на каждой странице.
-  const pathname = (await headers()).get(PATHNAME_HEADER);
+  const reqHeaders = await headers();
+  const pathname = reqHeaders.get(PATHNAME_HEADER);
+  const correlationId = resolveRequestId(reqHeaders);
+  const renderStart = Date.now();
   const [rawSettings, navigation] = await Promise.all([
     getSiteSettings().catch(() => null),
     getNavigationSlots(pathname).catch(() => null),
   ]);
+  if (!rawSettings) {
+    ssrLogger
+      .child({ module: 'layout', component: 'RootLayout' })
+      .warn('fallback_site_settings', 'CMS unavailable: falling back to FALLBACK_SITE_SETTINGS', {
+        correlation_id: correlationId,
+        route: pathname ?? '/',
+      });
+  }
+  const layoutDuration = Date.now() - renderStart;
+  if (layoutDuration > 800) {
+    ssrLogger
+      .child({ module: 'layout', component: 'RootLayout' })
+      .warn('ssr_slow_render', `RootLayout settings+navigation took ${layoutDuration}ms`, {
+        correlation_id: correlationId,
+        route: pathname ?? '/',
+        durationMs: layoutDuration,
+      });
+  }
   const baseSettings = rawSettings ?? FALLBACK_SITE_SETTINGS;
   const settings = navigation ? { ...baseSettings, navigation } : baseSettings;
   const layoutConfig = settings.layout ?? FALLBACK_SITE_SETTINGS.layout!;
@@ -68,6 +92,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     process.env.NEXT_PUBLIC_YM_ID,
   );
   const showCookieBanner = shouldShowCookieBanner(settings, process.env.NEXT_PUBLIC_YM_ID);
+  const telemetryEnabled = isTelemetryEnabled(settings.toggles);
+  const telemetryExtended = isTelemetryExtendedEnabled(settings.toggles);
 
   return (
     <html
@@ -79,7 +105,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <ThemeBootstrap config={themeConfig} />
         <PaletteOverride config={themeConfig} />
       </head>
-      <body suppressHydrationWarning className="min-h-screen font-sans">
+      <body
+        suppressHydrationWarning
+        data-request-id={reqHeaders.get(REQUEST_ID_HEADER) ?? undefined}
+        className="min-h-screen font-sans"
+      >
         <SiteLayout
           config={layoutConfig}
           settings={settings}
@@ -91,6 +121,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <CookieConsentBanner enabled={showCookieBanner} />
         <PreviewScrollFollower />
         <PreviewLinkGuard />
+        <TelemetryAgent enabled={telemetryEnabled} extended={telemetryExtended} />
         <AnalyticsScripts counters={activeCounters} />
       </body>
     </html>

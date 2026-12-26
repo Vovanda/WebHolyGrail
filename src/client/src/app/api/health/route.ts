@@ -14,28 +14,26 @@
  *   - debug: which build + which colour is actually live
  */
 
-import os from 'node:os';
+import type { NextRequest } from 'next/server';
+
+import { collectClientHealth } from '@/lib/observability/health';
+import { REQUEST_ID_HEADER } from '@/lib/pathname-header';
+import { resolveRequestId } from '@/lib/observability/server-logger';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET() {
-  return Response.json(
-    {
-      sha: (process.env.BUILD_SHA ?? 'unknown').slice(0, 7),
-      fullSha: process.env.BUILD_SHA ?? 'unknown',
-      builtAt: process.env.BUILD_TIME ?? 'unknown',
-      color: process.env.COLOR ?? 'unknown',
-      // os.hostname() = the real container_name (e.g. `${SITE_SLUG}-client-blue|green`).
-      // process.env.HOSTNAME = Next bind-address ('0.0.0.0'), misleading.
-      hostname: os.hostname(),
-      now: new Date().toISOString(),
-      ok: true,
+export async function GET(request?: NextRequest) {
+  const requestId = resolveRequestId(request?.headers);
+  const strict = request?.nextUrl?.searchParams.get('strict') === '1';
+  const report = await collectClientHealth();
+  const httpStatus = strict && report.status !== 'ok' ? 503 : 200;
+
+  return Response.json(report, {
+    status: httpStatus,
+    headers: {
+      'cache-control': 'no-store, max-age=0',
+      [REQUEST_ID_HEADER]: requestId,
     },
-    {
-      headers: {
-        'cache-control': 'no-store, max-age=0',
-      },
-    },
-  );
+  });
 }

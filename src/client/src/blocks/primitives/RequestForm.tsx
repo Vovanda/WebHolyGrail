@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import type { BlockNode, SiteSettings } from 'contracts';
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
 
 /**
  * RequestForm — форма заявки: имя, город, способ связи, сообщение.
@@ -82,6 +83,8 @@ export function RequestForm({
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
     setStatus('sending');
+    const startedAt = performance.now();
+    const formType = data.requestType ?? 'general';
     try {
       const cmsUrl = process.env['NEXT_PUBLIC_CMS_URL'] ?? '';
       const res = await fetch(`${cmsUrl}/api/form-submissions`, {
@@ -91,7 +94,7 @@ export function RequestForm({
         credentials: 'omit',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          formType: data.requestType ?? 'general',
+          formType,
           source: typeof window === 'undefined' ? '' : window.location.pathname,
           // specialistId кладём внутрь data: по нему CMS засчитывает заявку
           // конкретному специалисту.
@@ -105,7 +108,22 @@ export function RequestForm({
           },
         }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      const durationMs = Math.round(performance.now() - startedAt);
+      if (!res.ok) {
+        trackClientEvent('error', 'funnel', 'form_submit', `Form submit failed (${res.status})`, {
+          component: 'RequestForm',
+          status: res.status,
+          durationMs,
+          meta: { formType, ok: false },
+        });
+        throw new Error(String(res.status));
+      }
+      trackClientEvent('info', 'funnel', 'form_submit', 'Form submitted', {
+        component: 'RequestForm',
+        status: res.status,
+        durationMs,
+        meta: { formType, ok: true },
+      });
       setStatus('sent');
       form.reset();
     } catch {

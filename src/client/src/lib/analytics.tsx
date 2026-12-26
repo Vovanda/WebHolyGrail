@@ -7,6 +7,7 @@ import {
   COOKIE_CONSENT_EVENT,
   type CookieConsentState,
   hasConsentFor,
+  isCookielessProvider,
   readCookieConsent,
   type ResolvedAnalyticsCounter,
 } from '@/lib/cookie-consent';
@@ -47,8 +48,21 @@ function VkPixel({ id }: { readonly id: string }) {
   );
 }
 
+function UmamiScript({ id, scriptUrl }: { readonly id: string; readonly scriptUrl: string }) {
+  return (
+    <Script id={`umami-${id}`} src={scriptUrl} data-website-id={id} strategy="afterInteractive" />
+  );
+}
+
+function RybbitScript({ id, scriptUrl }: { readonly id: string; readonly scriptUrl: string }) {
+  return (
+    <Script id={`rybbit-${id}`} src={scriptUrl} data-site-id={id} strategy="afterInteractive" />
+  );
+}
+
 /**
- * Загружает подключённые счётчики только после явного согласия нужной категории.
+ * Загружает подключённые счётчики: безкуковые (`umami`, `rybbit`) сразу,
+ * остальные — только после явного согласия нужной категории.
  */
 export function AnalyticsScripts({
   counters,
@@ -72,7 +86,27 @@ export function AnalyticsScripts({
   return (
     <>
       {counters.map((counter) => {
-        if (!hasConsentFor(counter.category, consent)) return null;
+        if (!isCookielessProvider(counter.provider) && !hasConsentFor(counter.category, consent)) {
+          return null;
+        }
+        if (counter.provider === 'umami' && counter.scriptUrl) {
+          return (
+            <UmamiScript
+              key={`${counter.provider}:${counter.counterId}`}
+              id={counter.counterId}
+              scriptUrl={counter.scriptUrl}
+            />
+          );
+        }
+        if (counter.provider === 'rybbit' && counter.scriptUrl) {
+          return (
+            <RybbitScript
+              key={`${counter.provider}:${counter.counterId}`}
+              id={counter.counterId}
+              scriptUrl={counter.scriptUrl}
+            />
+          );
+        }
         if (counter.provider === 'yandex_metrika') {
           return (
             <YandexMetrika

@@ -2,6 +2,7 @@
 
 import { type CartLine, cleanCart, MAX_QUANTITY } from 'contracts';
 import { useSyncExternalStore } from 'react';
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
 
 /**
  * Корзина гостя в браузере (docs/whg/43-shop.md, «Корзина»).
@@ -74,6 +75,9 @@ export function useCart(): CartLine[] {
 export const cart = {
   add(offer: number, quantity = 1): void {
     write([...read(), { offer, quantity }]);
+    trackClientEvent('info', 'shop', 'cart_add', 'Item added to cart', {
+      meta: { offer, quantity },
+    });
   },
   set(offer: number, quantity: number): void {
     const q = Math.min(Math.max(Math.floor(quantity), 0), MAX_QUANTITY);
@@ -85,6 +89,9 @@ export const cart = {
   },
   remove(offer: number): void {
     write(read().filter((l) => l.offer !== offer));
+    trackClientEvent('info', 'shop', 'cart_remove', 'Item removed from cart', {
+      meta: { offer },
+    });
   },
   clear(): void {
     write([]);

@@ -66,12 +66,33 @@ export function writeCookieConsent(state: CookieConsentState): void {
   window.dispatchEvent(new CustomEvent(COOKIE_CONSENT_EVENT, { detail: state }));
 }
 
-const SAFE_COUNTER_ID = /^[A-Za-z0-9_-]{3,40}$/;
+const SAFE_COUNTER_ID = /^[A-Za-z0-9_-]{3,64}$/;
+
+/** Безкуковые провайдеры (Umami, Rybbit) не требуют cookie-баннера по 152-ФЗ (ADR-009). */
+export function isCookielessProvider(provider: AnalyticsCounter['provider']): boolean {
+  return provider === 'umami' || provider === 'rybbit';
+}
+
+function sanitizeScriptUrl(raw: string | null | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    const isHttps = parsed.protocol === 'https:';
+    const isLocalHttp =
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    return isHttps || isLocalHttp ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface ResolvedAnalyticsCounter {
   readonly provider: AnalyticsCounter['provider'];
   readonly counterId: string;
   readonly category: 'analytics' | 'marketing';
+  readonly scriptUrl?: string | undefined;
 }
 
 export function resolveActiveCounters(
@@ -85,18 +106,26 @@ export function resolveActiveCounters(
     provider: AnalyticsCounter['provider'],
     rawId: string | null | undefined,
     category: 'analytics' | 'marketing',
+    rawScriptUrl?: string | null,
   ) => {
     const id = rawId?.trim() ?? '';
     if (!id || !SAFE_COUNTER_ID.test(id)) return;
+    const scriptUrl = sanitizeScriptUrl(rawScriptUrl);
+    if (isCookielessProvider(provider) && !scriptUrl) return;
     const key = `${provider}:${id}`;
     if (seen.has(key)) return;
     seen.add(key);
-    result.push({ provider, counterId: id, category });
+    result.push({
+      provider,
+      counterId: id,
+      category,
+      ...(scriptUrl ? { scriptUrl } : {}),
+    });
   };
 
   for (const item of counters ?? []) {
     const category = item.category ?? (item.provider === 'vk_pixel' ? 'marketing' : 'analytics');
-    push(item.provider, item.counterId, category);
+    push(item.provider, item.counterId, category, item.scriptUrl);
   }
 
   if (envYmId) {
@@ -108,5 +137,7 @@ export function resolveActiveCounters(
 
 export function shouldShowCookieBanner(settings: SiteSettings, envYmId?: string | null): boolean {
   if (settings.toggles?.[COOKIE_BANNER_KEY] === true) return true;
-  return resolveActiveCounters(settings.analytics?.counters, envYmId).length > 0;
+  return resolveActiveCounters(settings.analytics?.counters, envYmId).some(
+    (c) => !isCookielessProvider(c.provider),
+  );
 }

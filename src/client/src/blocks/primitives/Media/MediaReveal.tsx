@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { MEDIA_RENDITIONS } from 'contracts';
 
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
 import { readNetworkHints, widthCapFor } from '@/lib/media-network';
 
 /** Кадры, которые наводит помощник: их помечает кубик картинки. */
@@ -126,24 +127,42 @@ export function MediaReveal() {
       */
       const target = event.target;
       if (!(target instanceof HTMLImageElement) || !target.matches(SELECTOR)) return;
-      applyMediaOutcome(
-        target,
-        frameDatasetOf(target),
-        event.type === 'error' ? 'error' : 'load',
-        first,
-        cap,
-      );
+      const isErr = event.type === 'error';
+      applyMediaOutcome(target, frameDatasetOf(target), isErr ? 'error' : 'load', first, cap);
+      if (isErr) {
+        trackClientEvent('warn', 'media', 'media_error', 'Image failed to load', {
+          component: 'MediaReveal',
+          meta: { src: (target.currentSrc || target.getAttribute('src') || '').slice(0, 180) },
+        });
+      }
     };
 
     document.addEventListener('load', onLoad, true);
     document.addEventListener('error', onLoad, true);
 
     const hint = window.setTimeout(() => {
+      let slowCount = 0;
       document.querySelectorAll<HTMLImageElement>(SELECTOR).forEach((img) => {
         if (img.complete && img.naturalWidth > 0) return;
         const ds = frameDatasetOf(img);
-        if (ds && !('failed' in ds)) ds['slow'] = '';
+        if (ds && !('failed' in ds)) {
+          ds['slow'] = '';
+          slowCount += 1;
+        }
       });
+      if (slowCount > 0) {
+        trackClientEvent(
+          'warn',
+          'media',
+          'media_slow',
+          `Slow images detected (> ${SLOW_HINT_MS}ms)`,
+          {
+            component: 'MediaReveal',
+            durationMs: SLOW_HINT_MS,
+            meta: { count: slowCount },
+          },
+        );
+      }
     }, SLOW_HINT_MS);
 
     return () => {

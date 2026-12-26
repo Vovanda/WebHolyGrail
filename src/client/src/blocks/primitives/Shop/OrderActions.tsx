@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
 
 import { ConfirmDialog } from './ConfirmDialog';
 import { primaryButton, secondaryButton } from './ui';
@@ -117,7 +118,24 @@ export function OrderActions({
         headers: { 'Content-Type': 'application/json', 'X-Order-Secret': token },
         body: JSON.stringify(payload),
       });
-      if (r.ok) return window.location.reload();
+      const eventName = action === 'report' ? 'invoice_confirm_paid' : `invoice_${action}`;
+      if (r.ok) {
+        trackClientEvent('info', 'shop', eventName, `Invoice action ${action} ok`, {
+          component: 'OrderActions',
+          status: r.status,
+        });
+        return window.location.reload();
+      }
+      trackClientEvent(
+        r.status >= 500 ? 'error' : 'warn',
+        'shop',
+        eventName,
+        `Invoice action ${action} failed`,
+        {
+          component: 'OrderActions',
+          status: r.status,
+        },
+      );
       fail(((await r.json().catch(() => ({}))) as { error?: string }).error);
     } catch {
       fail();

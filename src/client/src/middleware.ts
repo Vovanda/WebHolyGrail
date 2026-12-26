@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isValidRequestId } from 'contracts';
 
-import { PATHNAME_HEADER, SEARCH_HEADER } from '@/lib/pathname-header';
+import { PATHNAME_HEADER, REQUEST_ID_HEADER, SEARCH_HEADER } from '@/lib/pathname-header';
 
 /**
  * Адрес страницы для серверной раскладки и маркер посетителя.
@@ -24,10 +25,14 @@ const CMS_URL = process.env['NEXT_PUBLIC_CMS_URL'] ?? '';
 
 export async function middleware(request: NextRequest) {
   const headers = new Headers(request.headers);
+  const incomingId = request.headers.get(REQUEST_ID_HEADER);
+  const requestId = isValidRequestId(incomingId) ? incomingId : crypto.randomUUID();
+  headers.set(REQUEST_ID_HEADER, requestId);
   headers.set(PATHNAME_HEADER, request.nextUrl.pathname);
   headers.set(SEARCH_HEADER, request.nextUrl.search);
 
   const response = NextResponse.next({ request: { headers } });
+  response.headers.set(REQUEST_ID_HEADER, requestId);
 
   /*
     Маркер выдаётся вместе со страницей, а не по промаху.
@@ -40,6 +45,7 @@ export async function middleware(request: NextRequest) {
     const issued = await fetch(`${CMS_URL}/api/video/token`, {
       method: 'POST',
       cache: 'no-store',
+      headers: { [REQUEST_ID_HEADER]: requestId },
     }).catch(() => null);
 
     const saved = issued?.headers.get('set-cookie');

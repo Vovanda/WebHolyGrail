@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { triggerAnchorJumpHighlight } from '@/lib/anchor-highlight';
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
 import { normalizeMenuPath } from '@/lib/menu-limits';
 import { createSmoothJumper, type SmoothJumpBox } from '@/lib/smooth-jump';
 
@@ -133,7 +134,19 @@ export function SmoothJump({ enabled }: { readonly enabled: boolean }) {
         window.history.pushState(null, '', nextUrl);
       }
 
-      if (!isTop && !target) return;
+      if (!isTop && !target) {
+        trackClientEvent(
+          'warn',
+          'navigation',
+          'smooth_jump_missing_anchor',
+          'Anchor target not found',
+          {
+            component: 'SmoothJump',
+            meta: { anchor: decoded.slice(0, 64) },
+          },
+        );
+        return;
+      }
 
       window.dispatchEvent(new CustomEvent(SMOOTH_JUMP_EVENT, { detail: { hash } }));
 

@@ -31,6 +31,59 @@ import type {
 
 import { CMS_URL } from './cms-url';
 import { editorHeaders } from './editor';
+import { REQUEST_ID_HEADER } from './pathname-header';
+import { ssrLogger } from './observability/server-logger';
+
+const CMS_SLOW_MS = 300;
+const apiClientLog = ssrLogger.child({ module: 'api-client' });
+
+async function cmsFetch(path: string, init?: RequestInit): Promise<Response> {
+  let reqId: string | null = null;
+  try {
+    reqId = (await headers()).get(REQUEST_ID_HEADER);
+  } catch {
+    // Вне request-контекста (unit-тесты / статическая генерация).
+  }
+  const mergedHeaders = new Headers(init?.headers);
+  if (reqId && !mergedHeaders.has(REQUEST_ID_HEADER)) {
+    mergedHeaders.set(REQUEST_ID_HEADER, reqId);
+  }
+  const startedAt = Date.now();
+  try {
+    const response = await fetch(`${CMS_URL}${path}`, {
+      ...init,
+      headers: mergedHeaders,
+    });
+    const durationMs = Date.now() - startedAt;
+    const cleanRoute = path.split('?')[0] ?? path;
+    if (response.status >= 500) {
+      apiClientLog.error('cms_http_5xx', `CMS ${cleanRoute} returned ${response.status}`, {
+        correlation_id: reqId ?? undefined,
+        route: cleanRoute,
+        status: response.status,
+        durationMs,
+      });
+    } else if (durationMs > CMS_SLOW_MS) {
+      apiClientLog.warn('cms_slow_response', `CMS ${cleanRoute} took ${durationMs}ms`, {
+        correlation_id: reqId ?? undefined,
+        route: cleanRoute,
+        status: response.status,
+        durationMs,
+      });
+    }
+    return response;
+  } catch (err) {
+    const durationMs = Date.now() - startedAt;
+    const cleanRoute = path.split('?')[0] ?? path;
+    apiClientLog.error('cms_fetch_error', `CMS ${cleanRoute} unreachable`, {
+      correlation_id: reqId ?? undefined,
+      route: cleanRoute,
+      durationMs,
+      error: err,
+    });
+    throw err;
+  }
+}
 
 /**
  * Минимальный generic-клиент к Payload CMS REST API для template-уровневых
@@ -68,7 +121,7 @@ export async function getPageBySlug(slug: string, viewer = ''): Promise<PageDoc 
     ...(draft ? { draft: 'true' } : { 'where[_status][equals]': 'published' }),
   });
 
-  const response = await fetch(`${CMS_URL}/api/pages?${query.toString()}`, {
+  const response = await cmsFetch(`/api/pages?${query.toString()}`, {
     cache: 'no-store',
     headers: editorHeaders(viewer),
   });
@@ -142,7 +195,7 @@ export async function getPageById(id: string | number): Promise<PageDoc | null> 
  */
 export async function getSiteSettings(): Promise<SiteSettings | null> {
   const [response, toggles] = await Promise.all([
-    fetch(`${CMS_URL}/api/globals/site-settings?depth=1`, { cache: 'no-store' }),
+    cmsFetch('/api/globals/site-settings?depth=1', { cache: 'no-store' }),
     getToggles(),
   ]);
 
@@ -160,7 +213,7 @@ export async function getNavigationSlots(
   pathname?: string | null,
 ): Promise<ResolvedSiteNavigation | null> {
   const path = pathname?.trim() || '/';
-  const response = await fetch(`${CMS_URL}/api/navigation/slots?path=${encodeURIComponent(path)}`, {
+  const response = await cmsFetch(`/api/navigation/slots?path=${encodeURIComponent(path)}`, {
     cache: 'no-store',
   }).catch(() => null);
   if (!response?.ok) return null;

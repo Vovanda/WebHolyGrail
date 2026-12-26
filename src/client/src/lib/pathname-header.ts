@@ -19,3 +19,6 @@ export const PATHNAME_HEADER = 'x-pathname';
  * плейлист на странице отдельного видео приходит именно оттуда.
  */
 export const SEARCH_HEADER = 'x-search';
+
+/** Сквозной идентификатор запроса (`correlation_id`) от nginx через middleware до CMS (ADR-009). */
+export const REQUEST_ID_HEADER = 'x-request-id';

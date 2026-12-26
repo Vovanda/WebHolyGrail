@@ -1,5 +1,7 @@
 import Hls from 'hls.js';
 
+import { trackClientEvent } from '@/lib/observability/client-telemetry';
+
 /**
  * Загрузчик потока, который умеет получать ключ шифрования.
  *
@@ -111,7 +113,12 @@ export function createKeyLoader({ onFailure }: KeyLoaderOptions) {
           );
         })
         .catch((error: Error) => {
-          onFailure(KNOWN.includes(error.message) ? (error.message as KeyFailure) : 'error');
+          const reason = KNOWN.includes(error.message) ? (error.message as KeyFailure) : 'error';
+          trackClientEvent('warn', 'video', 'hls_key_error', `HLS key load failed: ${reason}`, {
+            component: 'KeyAwareLoader',
+            meta: { reason },
+          });
+          onFailure(reason);
           callbacks.onError({ code: 403, text: error.message }, context, null, {});
         });
     }
