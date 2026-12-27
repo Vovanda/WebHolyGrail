@@ -1,6 +1,14 @@
 {
-  "version": "0.8.8",
+  "version": "0.8.9",
   "releaseNotes": {
+    "0.8.9": {
+      "headline": "Поддержка безкуковых счётчиков Umami и Rybbit в админке SiteSettings и производственные правки стека observability (Vector 0.44 и порт Umami 9430).",
+      "highlights": [
+        "В SiteSettings.analytics.counters добавлены безкуковые провайдеры umami и rybbit с условным полем scriptUrl и expand-only миграцией 20261227_000903_analytics_script_url (@safe-bluegreen)",
+        "В deploy/observability/vector.toml исправлена VRL-ошибка merge(., obj) для Vector 0.44 (проверено в живом docker compose на VPS)",
+        "Дефолтный UMAMI_PORT перенесён с 3100 на 9430 (вне диапазона 3000–3199 blue-green портов сайтов)"
+      ]
+    },
     "0.8.8": {
       "headline": "Монолитный SidePanel без щелей, наблюдаемость ADR-009 со встроенным дашбордом /admin/observability и стеком VictoriaLogs+Umami, эталонный QA-стенд (seed:qa), API-тесты Bruno и полный PR CI.",
       "highlights": [
