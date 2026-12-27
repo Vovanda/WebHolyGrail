@@ -102,6 +102,7 @@ import * as migration_20261225_204848_thread_hide_from_blog_feed from './2026122
 import * as migration_20261226_073232_thread_author_and_block_filters from './20261226_073232_thread_author_and_block_filters';
 import * as migration_20261226_150852_blog_inline_toc from './20261226_150852_blog_inline_toc';
 import * as migration_20261226_161740_block_anchor from './20261226_161740_block_anchor';
+import * as migration_20261227_000903_analytics_script_url from './20261227_000903_analytics_script_url';
 
 export const migrations = [
   {
@@ -623,5 +624,10 @@ export const migrations = [
     up: migration_20261226_161740_block_anchor.up,
     down: migration_20261226_161740_block_anchor.down,
     name: '20261226_161740_block_anchor',
+  },
+  {
+    up: migration_20261227_000903_analytics_script_url.up,
+    down: migration_20261227_000903_analytics_script_url.down,
+    name: '20261227_000903_analytics_script_url',
   },
 ];

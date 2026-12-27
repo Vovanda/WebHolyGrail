@@ -1379,7 +1379,7 @@ export const SiteSettings: GlobalConfig = {
               type: 'group',
               admin: {
                 description:
-                  'Подключаются по ID без правки кода. Скрипты нужной категории (аналитика / маркетинг) загружаются только после согласия посетителя в cookie-баннере.',
+                  'Подключаются по ID без правки кода. Безкуковые (Umami, Rybbit) работают сразу без баннера по 152-ФЗ; остальные загружаются после согласия в cookie-баннере.',
               },
               fields: [
                 {
@@ -1398,6 +1398,8 @@ export const SiteSettings: GlobalConfig = {
                         { label: 'Яндекс.Метрика', value: 'yandex_metrika' },
                         { label: 'Google Analytics (GA4)', value: 'google_analytics' },
                         { label: 'VK Pixel', value: 'vk_pixel' },
+                        { label: 'Umami (без cookie)', value: 'umami' },
+                        { label: 'Rybbit (без cookie)', value: 'rybbit' },
                       ],
                     },
                     {
@@ -1406,7 +1408,19 @@ export const SiteSettings: GlobalConfig = {
                       type: 'text',
                       required: true,
                       admin: {
-                        placeholder: '12345678 / G-XXXXXXXXXX / VK-RTRG-123456-abc',
+                        placeholder: '12345678 / G-XXXXXXXXXX / UUID сайта Umami',
+                      },
+                    },
+                    {
+                      name: 'scriptUrl',
+                      label: 'URL скрипта (Umami / Rybbit)',
+                      type: 'text',
+                      admin: {
+                        placeholder: 'https://stats.example.com/script.js',
+                        description:
+                          'Обязательно для self-hosted Umami и Rybbit (поддерживается https://).',
+                        condition: (_, siblingData) =>
+                          siblingData?.provider === 'umami' || siblingData?.provider === 'rybbit',
                       },
                     },
                     {
