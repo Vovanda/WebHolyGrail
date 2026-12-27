@@ -12,15 +12,21 @@ source = '''
   raw_msg = string(.message) ?? ""
   parsed, err = parse_json(raw_msg)
   if err == null && is_object(parsed) {
-    . = merge(., parsed)
-    ._msg = string(parsed.message) ?? string(parsed.event) ?? raw_msg
-    ._time = string(parsed.ts) ?? .timestamp
+    obj, obj_err = object(parsed)
+    if obj_err == null {
+      . = merge(., obj)
+      ._msg = string(obj.message) ?? string(obj.event) ?? raw_msg
+      ._time = string(obj.ts) ?? .timestamp
+    } else {
+      ._msg = raw_msg
+      ._time = .timestamp
+    }
   } else {
     ._msg = raw_msg
     ._time = .timestamp
   }
   if !exists(.site) || !is_string(.site) {
-    .site = replace(.container, r'-(cms|client)-(blue|green)$', "")
+    .site = replace(string!(.container), r'-(cms|client)-(blue|green)$', "")
   }
   if !exists(.stream) || !is_string(.stream) {
     .stream = "container"

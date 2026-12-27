@@ -1,7 +1,7 @@
 # Централизованный стек наблюдаемости для VPS-флота Web Holy Grail (ADR-009):
 #   - VictoriaLogs (127.0.0.1:9428) — единое хранилище и поиск JSON-логов всех сайтов;
 #   - Vector — сборщик Docker-логов контейнеров WHG в VictoriaLogs;
-#   - Umami + PostgreSQL (127.0.0.1:3100) — безкуковая веб-аналитика (152-ФЗ).
+#   - Umami + PostgreSQL (127.0.0.1:9430) — безкуковая веб-аналитика (152-ФЗ).
 #
 # Запуск:
 #   cp .env.example .env && editor .env
@@ -75,7 +75,7 @@ services:
       DISABLE_TELEMETRY: '1'
       PORT: '3000'
     ports:
-      - '127.0.0.1:${UMAMI_PORT:-3100}:3000'
+      - '127.0.0.1:${UMAMI_PORT:-9430}:3000'
     depends_on:
       umami-db:
         condition: service_healthy
