@@ -169,41 +169,50 @@ ssh deploy@<vps> 'docker ps --format "{{.Names}} {{.Status}}" | grep <slug>'
 База сайта живёт одним файлом на диске, и всё, что владелец набрал руками, существует
 в единственном экземпляре. Снимок ставится один раз и дальше снимается сам.
 
-Снимаем через `VACUUM INTO`: он делает целую копию на ходу, не останавливая сайт.
-Простое копирование файла такой гарантии не даёт - рядом лежит журнал, и копия без
-него бесполезна.
+Снимаем через готовый скрипт `deploy/prod/backup-db.sh` прямо на VPS (без GitHub Actions).
+Внутри он вызывает `pnpm backup:db` (`VACUUM INTO`) в живом CMS-контейнере активного цвета,
+поэтому не останавливает сайт, безопасен при WAL и одинаково работает для открытой (`.db.gz`)
+и зашифрованной ключом `DATABASE_ENCRYPTION_KEY` базы (`.db.enc`, AES-256-GCM с заголовком
+`WHGBAK01`). Простое копирование файла такой гарантии не даёт - рядом лежит журнал, и копия
+без него бесполезна.
 
 ```bash
-# на хосте, от имени пользователя деплоя
-sudo apt-get install -y sqlite3
-sudo mkdir -p /opt/backups/db && sudo chown "$USER":"$USER" /opt/backups/db
+# ручной прогон с выгрузкой в S3 (ключи берутся из Infisical)
+INFISICAL_HOST_URL=https://infisical.<your-host> /opt/sites/<slug>/deploy/prod/backup-db.sh
 
-sqlite3 /opt/sites/<slug>/src/cms/data/<slug>.db   "VACUUM INTO '/opt/backups/db/<slug>-$(date +%Y%m%d).db'"
+# только локальный снимок без S3
+LOCAL_ONLY=1 /opt/sites/<slug>/deploy/prod/backup-db.sh
 ```
 
-Дальше это заворачивается в службу и таймер systemd - ежедневно, с разбросом по времени
-и хранением в две недели. Готовые файлы: `holygrail-db-backup.service` и `.timer` рядом
-со скриптом обхода всех сайтов хоста.
+Подключение ежедневного таймера systemd (один раз на сайт, шаблоны лежат рядом со скриптом):
+
+```bash
+SLUG=<slug>
+HOST=https://infisical.<your-host>
+sudo sed -e "s|__SITE_SLUG__|$SLUG|g" -e "s|__INFISICAL_HOST_URL__|$HOST|g" \
+  /opt/sites/$SLUG/deploy/prod/whg-backup.service.template \
+  > /etc/systemd/system/whg-backup-$SLUG.service
+sudo sed -e "s|__SITE_SLUG__|$SLUG|g" \
+  /opt/sites/$SLUG/deploy/prod/whg-backup.timer.template \
+  > /etc/systemd/system/whg-backup-$SLUG.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now whg-backup-$SLUG.timer
+```
+
+По умолчанию скрипт держит `LOCAL_KEEP_DAYS=14` дней локально в `/opt/backups/db/<slug>/`
+и `S3_KEEP_COUNT=7` последних версий в S3 (обе настройки меняются через env). Ключи S3
+хранятся в **Infisical** (`BACKUP_S3_*` или обычные `S3_*`), не в админке Payload: скрипт
+забирает их через REST в tmpfs `/dev/shm` (`chmod 600`) и удаляет временный файл по `trap`.
 
 **Проверять надо не наличие файла, а восстановление.** Распакуйте свежий снимок в сторону
 и спросите у него `PRAGMA integrity_check` и число записей в паре таблиц - иначе копия
 годится только для спокойствия.
 
-**Зашифрованную базу снаружи не снять.** Если у сайта задан `DATABASE_ENCRYPTION_KEY`,
-внешний `sqlite3` файл не откроет - ключ знает только сам сайт. Снимок для неё делает он же:
-
-```bash
-docker exec <slug>-cms-<цвет> sh -c 'pnpm --filter cms backup:db /tmp/snap.db'
-docker cp <slug>-cms-<цвет>:/tmp/snap.db.enc /opt/backups/db/<slug>-$(date +%Y%m%d).db.enc
-docker exec <slug>-cms-<цвет> sh -c 'rm -f /tmp/snap.db*'
-```
-
-Такой снимок закрыт тем же ключом: открытая копия рядом с закрытой базой свела бы
-шифрование на нет. Разворачивается он командой сайта - `pnpm --filter cms open:backup
+Зашифрованный снимок `.db.enc` разворачивается командой сайта - `pnpm --filter cms open:backup
 <файл>.enc <куда>`; чужой ключ даёт отказ, а не половину базы.
 
 **Снимок рядом с базой - половина дела.** Он спасает от ошибки в админке и неудачной
-миграции, но не от потери машины. Копию нужно уносить с хоста: во внешнее хранилище,
+миграции, но не от потери машины. Копию нужно уносить с хоста: во внешнее хранилище S3,
 на второй сервер или к себе.
 
 ## Перевод базы под ключ
