@@ -90,9 +90,12 @@ mirror	deploy/observability/k6-smoke.js
 mirror	deploy/observability/README.md
 mirror	deploy/observability/vector.toml
 mirror	deploy/observability/vmalert-rules.yml
+mirror	deploy/prod/backup-db.sh
 mirror	deploy/prod/compose.bluegreen.yml
 mirror	deploy/prod/deploy.sh
 mirror	deploy/prod/README.md
+mirror	deploy/prod/whg-backup.service.template
+mirror	deploy/prod/whg-backup.timer.template
 mirror	deploy/proxy-stack/docker-compose.yml
 mirror	deploy/proxy-stack/nginx/conf.d/00-limits.conf
 mirror	deploy/proxy-stack/nginx/conf.d/site-redirect.conf.template

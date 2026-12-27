@@ -6,11 +6,14 @@ Stack: Payload CMS + Next 15 client, blue-green за shared host-nginx (`/opt/pr
 
 ## Что есть в этой папке
 
-| Файл                    | Зачем                                                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `compose.bluegreen.yml` | Per-color compose (blue=3000/3001, green=3010/3011). Запускается через `deploy.sh`, напрямую не дёргать. |
-| `deploy.sh`             | Скрипт деплоя на VPS. Вызывается через SSH из GH Actions с `TAG=<sha>`. Идемпотентный pre-flight внутри. |
-| `README.md`             | Этот файл.                                                                                               |
+| Файл                          | Зачем                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `compose.bluegreen.yml`       | Per-color compose (blue=3000/3001, green=3010/3011). Запускается через `deploy.sh`, напрямую не дёргать. |
+| `deploy.sh`                   | Скрипт деплоя на VPS. Вызывается через SSH из GH Actions с `TAG=<sha>`. Идемпотентный pre-flight внутри. |
+| `backup-db.sh`                | Скрипт горячего бэкапа БД (запускается systemd-таймером на VPS, без GitHub Actions).                     |
+| `whg-backup.service.template` | Шаблон systemd service для ежедневного бэкапа одного сайта.                                              |
+| `whg-backup.timer.template`   | Шаблон systemd timer (03:00 UTC, разброс до 15 мин, `Persistent=true`).                                  |
+| `README.md`                   | Этот файл.                                                                                               |
 
 ## VPS prerequisites (один раз)
 
@@ -101,7 +104,25 @@ ssh deploy@<vps> "TAG=<previous-sha> GHCR_OWNER=<owner> /opt/sites/<slug>/deploy
 
 ## Backup
 
-- **DB (SQLite)** — bind-mount `/opt/sites/<slug>/src/cms/data`. Backup через `cp` или `sqlite3 .backup`.
+- **DB (SQLite/libSQL)** — локальный скрипт `deploy/prod/backup-db.sh` на VPS (без GitHub Actions). Он вызывает `pnpm backup:db` (`VACUUM INTO`) прямо внутри живого CMS-контейнера, поэтому безопасен при WAL и поддерживает зашифрованные базы (`DATABASE_ENCRYPTION_KEY`, файл `.db.enc` с заголовком `WHGBAK01`). Для выгрузки в S3 берёт `BACKUP_S3_*` (или обычные `S3_*`) из Infisical через REST в tmpfs `/dev/shm` и удаляет временный файл по `trap`. Ротация: локально `LOCAL_KEEP_DAYS=14`, в S3 `S3_KEEP_COUNT=7` последних версий (переопределяется env).
+
+  Подключение systemd-таймера на сайте:
+
+  ```bash
+  SLUG=<slug>
+  HOST=https://infisical.<your-host>
+  sudo sed -e "s|__SITE_SLUG__|$SLUG|g" -e "s|__INFISICAL_HOST_URL__|$HOST|g" \
+    /opt/sites/$SLUG/deploy/prod/whg-backup.service.template \
+    > /etc/systemd/system/whg-backup-$SLUG.service
+  sudo sed -e "s|__SITE_SLUG__|$SLUG|g" \
+    /opt/sites/$SLUG/deploy/prod/whg-backup.timer.template \
+    > /etc/systemd/system/whg-backup-$SLUG.timer
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now whg-backup-$SLUG.timer
+  ```
+
+  Ручная проверка без S3: `LOCAL_ONLY=1 /opt/sites/<slug>/deploy/prod/backup-db.sh`.
+
 - **Media** — в MinIO bucket `<slug>-media`. Через `mc mirror local/<slug>-media s3://offsite-backup/` (offsite TODO).
 - **Secrets** — в Infisical, project per site. Export через `infisical secrets export`.
 

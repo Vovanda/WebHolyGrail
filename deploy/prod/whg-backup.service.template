@@ -1,0 +1,12 @@
+[Unit]
+Description=WHG daily SQLite backup for __SITE_SLUG__
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Environment=SITE_SLUG=__SITE_SLUG__
+Environment=INFISICAL_HOST_URL=__INFISICAL_HOST_URL__
+ExecStart=/opt/sites/__SITE_SLUG__/deploy/prod/backup-db.sh
+TimeoutStartSec=600
