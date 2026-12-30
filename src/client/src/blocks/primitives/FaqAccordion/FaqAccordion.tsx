@@ -2,6 +2,8 @@ import type { BlockNode, FaqAccordionBlockData, FaqGroupDoc, SiteSettings } from
 
 import { cn } from '@/lib/utils';
 import { listFaqGroups } from '@/lib/api-client';
+import { jsonLd } from '@/lib/seo/json-ld';
+import { faqPageJsonLd } from '@/lib/seo/structured-data';
 import { FaqToggleAllButtons } from '@/blocks/primitives/FaqAccordion/FaqToggleAllButtons';
 
 /**
@@ -27,7 +29,9 @@ import { FaqToggleAllButtons } from '@/blocks/primitives/FaqAccordion/FaqToggleA
 export async function FaqAccordion({
   node,
 }: {
-  readonly node: BlockNode & { data?: Partial<FaqAccordionBlockData> };
+  readonly node: BlockNode & {
+    data?: Partial<FaqAccordionBlockData> & { headingLevel?: 'h1' | 'h2' };
+  };
   readonly settings: SiteSettings;
 }) {
   const data = node.data ?? {};
@@ -52,17 +56,25 @@ export async function FaqAccordion({
   const lead = data.lead;
   const showChips = data.showChips !== false;
   const cta = data.cta;
+  const HeadingTag = data.headingLevel === 'h2' ? 'h2' : 'h1';
+  const faqSchema = faqPageJsonLd(groups);
 
   return (
     <section className="block-space bg-bg">
+      {faqSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema) }}
+        />
+      )}
       <div className="mx-auto max-w-[880px] px-4 md:px-6">
-        <h1
+        <HeadingTag
           data-part="title"
           className="font-display font-semibold text-center leading-tight text-[clamp(30px,5vw,46px)] text-ink m-0 tracking-[-0.6px]"
         >
           {titleEmoji && <span className="mr-2">{titleEmoji}</span>}
           {title}
-        </h1>
+        </HeadingTag>
         <div className="mx-auto mt-3.5 h-[1.5px] w-[60px] bg-accent opacity-85 rounded-full" />
 
         {lead && (

@@ -61,7 +61,9 @@ describe('PostList', () => {
       />,
     );
 
-    expect(html).toContain('<h1');
+    expect(html).toContain('text-h2');
+    expect(html).toContain('<h2');
+    expect(html).not.toContain('<h1');
     expect(html).toContain('Крупная');
     expect(html).toContain('Обычная');
   });

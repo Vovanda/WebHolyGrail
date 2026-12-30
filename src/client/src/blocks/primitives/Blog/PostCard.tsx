@@ -72,11 +72,11 @@ export function PostCard({ article, globalBlog, variant = 'card', className }: P
           byline
           className={cn('mb-3', ABOVE_STRETCHED)}
         />
-        <h1 data-part="card-title" className="text-h2 font-display text-ink tracking-tight">
+        <h2 data-part="card-title" className="text-h2 font-display text-ink tracking-tight">
           <a href={href} className={cn(STRETCHED, 'group-hover:underline')}>
             {article.title}
           </a>
-        </h1>
+        </h2>
         {article.subtitle && (
           <p data-part="card-subtitle" className="mt-2 text-h4 text-muted font-display italic">
             {article.subtitle}

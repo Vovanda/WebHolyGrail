@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { MediaRef } from 'contracts';
 
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import {
@@ -9,6 +10,8 @@ import {
   listThreadSummaries,
 } from '@/lib/api-client';
 import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
+import { pageShareImage } from '@/lib/share-image';
+import { shareImageMeta } from '@/lib/seo/structured-data';
 import { PostList } from '@/blocks/primitives/Blog/PostList';
 import { Pagination } from '@/blocks/primitives/Pagination';
 import { SectionEyebrow } from '@/blocks/primitives/SectionEyebrow';
@@ -29,10 +32,31 @@ type SearchParams = { page?: string };
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
+  const [settings, latest] = await Promise.all([
+    getSiteSettings().catch(() => null),
+    listArticles({ page: 1, limit: 1, excludeHiddenThreads: true }).catch(() => null),
+  ]);
+  const siteName = settings?.siteName;
+  const title = 'Блог';
+  const description = siteName ? `Статьи и разборы — ${siteName}.` : 'Статьи и материалы блога.';
+  const latestCover = (latest?.docs?.[0]?.cover ?? null) as MediaRef | null;
+  const shareImage = shareImageMeta(pageShareImage(latestCover, [], settings?.logo), title);
+
   return {
     alternates: { canonical: '/blog' },
-    title: 'Блог',
-    description: 'Статьи и материалы блога.',
+    title,
+    description,
+    openGraph: {
+      type: 'website',
+      ...(siteName ? { siteName } : {}),
+      locale: 'ru_RU',
+      title,
+      description,
+      ...(shareImage ? { images: [shareImage] } : {}),
+    },
+    ...(shareImage
+      ? { twitter: { card: 'summary_large_image' as const, images: [shareImage.url] } }
+      : {}),
   };
 }
 

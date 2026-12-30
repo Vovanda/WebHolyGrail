@@ -4,6 +4,7 @@ import { extractLexicalHeadings, resolveDisplay } from 'contracts';
 import type { MediaRef } from 'contracts';
 
 import { getArticleBySlug, getSiteSettings, listArticles } from '@/lib/api-client';
+import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
 import { buildArticleBreadcrumbs } from '@/lib/blog-navigation';
 import { editorPass } from '@/lib/editor';
 import { RefreshOnSave } from '@/blocks/primitives/RefreshOnSave';
@@ -11,8 +12,9 @@ import { PreviewLiveData } from '@/blocks/primitives/PreviewLiveData';
 import { withPreviewDraft } from '@/lib/preview-draft';
 import { blogColumn, resolveBlogSettings } from '@/lib/blog-settings';
 import { lexicalToParagraphs } from '@/lib/lexical-text';
-import { resolveMediaUrl } from '@/lib/media';
 import { pageShareImage } from '@/lib/share-image';
+import { jsonLd } from '@/lib/seo/json-ld';
+import { articleJsonLd, shareImageMeta } from '@/lib/seo/structured-data';
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { PublishedDateBadge } from '@/blocks/primitives/Blog/PublishedDateBadge';
 import { ReadingTimeBadge } from '@/blocks/primitives/Blog/ReadingTimeBadge';
@@ -76,19 +78,37 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
   const article = await getArticleBySlug(slug).catch(() => null);
   if (!article) return { title: 'Статья не найдена' };
   const settings = await getSiteSettings().catch(() => null);
+  const title = article.seo?.title ?? article.title;
+  const description = article.seo?.description ?? article.lead;
   // Своя картинка, обложка, первая картинка в тексте, логотип - превью есть всегда
-  const image = resolveMediaUrl(
+  const shareImage = shareImageMeta(
     pageShareImage(
       (article.seo?.ogImage ?? article.cover) as MediaRef | null | undefined,
       [{ blockType: 'body', id: 'body', data: { body: article.body } }],
       settings?.logo,
     ),
+    title,
   );
+  const tags = (article.tags ?? []).map((t) => t.label).filter(Boolean);
+
   return {
-    title: article.seo?.title ?? article.title,
-    description: article.seo?.description ?? article.lead,
+    title,
+    ...(description ? { description } : {}),
     alternates: { canonical: `/blog/${slug}` },
-    ...(image ? { openGraph: { images: [image] } } : {}),
+    openGraph: {
+      type: 'article',
+      ...(settings?.siteName ? { siteName: settings.siteName } : {}),
+      locale: 'ru_RU',
+      title,
+      ...(description ? { description } : {}),
+      ...(article.publishedAt ? { publishedTime: article.publishedAt } : {}),
+      ...(article.updatedAt ? { modifiedTime: article.updatedAt } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(shareImage ? { images: [shareImage] } : {}),
+    },
+    ...(shareImage
+      ? { twitter: { card: 'summary_large_image' as const, images: [shareImage.url] } }
+      : {}),
   };
 }
 
@@ -115,11 +135,32 @@ export default async function BlogArticlePage({ params }: { params: Promise<Para
   const threadSiblings = threadAllArticles.filter((a) => a.id !== article.id);
   const breadcrumbs = buildArticleBreadcrumbs(article, threadAllArticles);
   const articleHeadings = display.showInlineToc ? extractLexicalHeadings(article.body) : [];
+  const shareImage = shareImageMeta(
+    pageShareImage(
+      (article.seo?.ogImage ?? article.cover) as MediaRef | null | undefined,
+      [{ blockType: 'body', id: 'body', data: { body: article.body } }],
+      settings?.logo,
+    ),
+    article.seo?.title ?? article.title,
+  );
 
   return (
     <article
       className={`article-flow mx-auto ${column.className} px-4 md:px-6 pt-2 pb-8 md:pt-4 md:pb-12 flex flex-col gap-6`}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: jsonLd(
+            articleJsonLd({
+              article,
+              settings: settings ?? FALLBACK_SITE_SETTINGS,
+              imageUrl: shareImage?.url ?? null,
+              path: `/blog/${slug}`,
+            }),
+          ),
+        }}
+      />
       <div className="flow-wide">
         <Breadcrumbs items={breadcrumbs} copyLink currentPath={`/blog/${slug}`} />
       </div>

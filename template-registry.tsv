@@ -595,6 +595,8 @@ overlay	src/client/src/lib/preview-link-guard.ts
 overlay	src/client/src/lib/seo/index.ts
 overlay	src/client/src/lib/seo/json-ld.test.ts
 overlay	src/client/src/lib/seo/json-ld.ts
+overlay	src/client/src/lib/seo/structured-data.test.ts
+overlay	src/client/src/lib/seo/structured-data.ts
 overlay	src/client/src/lib/share-image.test.ts
 overlay	src/client/src/lib/share-image.ts
 overlay	src/client/src/lib/shop/add-offer.ts

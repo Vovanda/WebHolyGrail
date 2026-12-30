@@ -1,6 +1,6 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 
-import { resolvePageSectionAnchors, type SiteSettings } from 'contracts';
+import { resolvePageSectionAnchors } from 'contracts';
 
 import { getArticleBySlug, getPageBySlug, getSiteSettings } from '@/lib/api-client';
 import { editorPass } from '@/lib/editor';
@@ -9,10 +9,10 @@ import { PreviewLiveData } from '@/blocks/primitives/PreviewLiveData';
 import { withPreviewDraft } from '@/lib/preview-draft';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
 import { renderBlockNode } from '@/layouts/site-layout';
-import { resolveMediaUrl } from '@/lib/media';
 import { pageShareImage } from '@/lib/share-image';
 import { Breadcrumbs } from '@/blocks/primitives/Breadcrumbs';
 import { jsonLd } from '@/lib/seo/json-ld';
+import { shareImageMeta, siteHomeGraphJsonLd } from '@/lib/seo/structured-data';
 
 /**
  * Catchall публичный маршрут — рендерит страницу из Payload `Pages` по slug.
@@ -49,7 +49,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
   const settings = await getSiteSettings().catch(() => null);
   const title = page.seo?.title ?? page.title;
   const description = page.seo?.description;
-  const image = resolveMediaUrl(pageShareImage(page.seo?.ogImage, page.blocks, settings?.logo));
+  const shareImage = shareImageMeta(
+    pageShareImage(page.seo?.ogImage, page.blocks, settings?.logo),
+    title,
+  );
   const canonical = page.seo?.canonical ?? (resolved === 'home' ? '/' : `/${resolved}`);
 
   return {
@@ -60,44 +63,18 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
     ...(page.seo?.noindex ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       type: 'website',
+      ...(settings?.siteName ? { siteName: settings.siteName } : {}),
+      locale: 'ru_RU',
       title,
       ...(description ? { description } : {}),
       // Next не сливает openGraph страницы с корневым - заменяет целиком, поэтому
-      // картинка ставится здесь всегда: своя, первая со страницы или логотип.
-      ...(image ? { images: [{ url: image, alt: title }] } : {}),
+      // картинка, siteName и locale ставятся здесь всегда.
+      ...(shareImage ? { images: [shareImage] } : {}),
     },
-    ...(image ? { twitter: { card: 'summary_large_image' as const, images: [image] } } : {}),
-  };
-}
-
-/**
- * Разметка сайта и владельца — только на главной: на остальных страницах она
- * дублируется и robots считает это шумом.
- */
-function siteJsonLd(settings: SiteSettings): string {
-  const siteUrl = process.env['NEXT_PUBLIC_SITE_URL'];
-  const logo = resolveMediaUrl(settings.logo);
-  const sameAs = (settings.social ?? []).map((s) => s.url).filter(Boolean);
-  const { phone, email } = settings.contacts ?? {};
-
-  return jsonLd({
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: settings.siteName,
-    ...(siteUrl ? { url: siteUrl } : {}),
-    ...(logo ? { logo } : {}),
-    ...(sameAs.length > 0 ? { sameAs } : {}),
-    ...(phone || email
-      ? {
-          contactPoint: {
-            '@type': 'ContactPoint',
-            contactType: 'customer support',
-            ...(phone ? { telephone: phone } : {}),
-            ...(email ? { email } : {}),
-          },
-        }
+    ...(shareImage
+      ? { twitter: { card: 'summary_large_image' as const, images: [shareImage.url] } }
       : {}),
-  });
+  };
 }
 
 export default async function CatchallPage({ params }: { params: Promise<Params> }) {
@@ -128,21 +105,23 @@ export default async function CatchallPage({ params }: { params: Promise<Params>
   // Главная — корень, возвращаться с неё некуда. На остальных страницах крошки
   // нужны: сюда приходят по прямой ссылке, и без них единственный путь дальше —
   // кнопка «назад» в браузере.
-  const crumbs = resolveSlug(slug) === 'home' ? [] : [{ label: 'Главная', href: '/' }];
+  const resolved = resolveSlug(slug);
+  const crumbs = resolved === 'home' ? [] : [{ label: 'Главная', href: '/' }];
+  const currentPath = resolved === 'home' ? '/' : `/${resolved}`;
 
   return (
     <>
       <RefreshOnSave />
       <PreviewLiveData />
-      {resolveSlug(slug) === 'home' && (
+      {resolved === 'home' && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: siteJsonLd(activeSettings) }}
+          dangerouslySetInnerHTML={{ __html: jsonLd(siteHomeGraphJsonLd(activeSettings)) }}
         />
       )}
       {crumbs.length > 0 && (
         <div className="mx-auto max-w-wide px-4 md:px-6">
-          <Breadcrumbs items={[...crumbs, { label: page.title }]} />
+          <Breadcrumbs items={[...crumbs, { label: page.title }]} currentPath={currentPath} />
         </div>
       )}
       {page.blocks.length === 0 ? (
@@ -163,7 +142,12 @@ export default async function CatchallPage({ params }: { params: Promise<Params>
           return page.blocks.map((block, index) => {
             const resolvedAnchor = anchorByIndex.get(index);
             const rawData = block as unknown as Record<string, unknown>;
-            const blockData = resolvedAnchor ? { ...rawData, anchor: resolvedAnchor } : rawData;
+            const blockData = {
+              ...rawData,
+              ...(resolvedAnchor ? { anchor: resolvedAnchor } : {}),
+              // FAQ-аккордеон в середине страницы (после hero) не дублирует <h1>.
+              ...(block.blockType === 'faq-accordion' && index > 0 ? { headingLevel: 'h2' } : {}),
+            };
             return (
               <div key={block.id} data-block-index={index} data-block-id={block.id}>
                 {renderBlockNode(
