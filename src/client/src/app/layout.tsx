@@ -118,7 +118,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           {children}
         </SiteLayout>
-        <CookieConsentBanner enabled={showCookieBanner} />
+        <CookieConsentBanner enabled={showCookieBanner} counters={activeCounters} />
         <PreviewScrollFollower />
         <PreviewLinkGuard />
         <TelemetryAgent enabled={telemetryEnabled} extended={telemetryExtended} />

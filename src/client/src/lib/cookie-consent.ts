@@ -141,3 +141,87 @@ export function shouldShowCookieBanner(settings: SiteSettings, envYmId?: string 
     (c) => !isCookielessProvider(c.provider),
   );
 }
+
+const PROVIDER_LABELS: Partial<Record<AnalyticsCounter['provider'], string>> = {
+  yandex_metrika: 'Яндекс Метрика',
+  google_analytics: 'Google Analytics',
+  vk_pixel: 'VK Pixel',
+};
+
+function formatProviderList(labels: readonly string[]): string {
+  if (labels.length === 0) return '';
+  if (labels.length === 1) return labels[0]!;
+  return `${labels.slice(0, -1).join(', ')} и ${labels[labels.length - 1]}`;
+}
+
+export interface CookieBannerViewModel {
+  readonly hasAnalytics: boolean;
+  readonly hasMarketing: boolean;
+  readonly analyticsProviders: readonly string[];
+  readonly marketingProviders: readonly string[];
+  readonly summaryText: string;
+  readonly analyticsDescription: string;
+  readonly marketingDescription: string;
+}
+
+/**
+ * Формирует честный текст и набор категорий cookie-баннера строго по подключённым
+ * провайдерам (без упоминания рекламы и чужих сервисов, которых нет на сайте).
+ *
+ * Если `counters === undefined`, сохраняет обратную совместимость (R10) для старых
+ * вызовов `CookieConsentBanner` без пропа `counters`.
+ */
+export function describeCookieBanner(
+  counters?: readonly ResolvedAnalyticsCounter[],
+): CookieBannerViewModel {
+  const analyticsSet = new Set<string>();
+  const marketingSet = new Set<string>();
+
+  if (counters === undefined) {
+    analyticsSet.add('Яндекс Метрика');
+    analyticsSet.add('Google Analytics');
+    marketingSet.add('VK Pixel');
+  } else {
+    for (const item of counters) {
+      if (isCookielessProvider(item.provider)) continue;
+      const label = PROVIDER_LABELS[item.provider] ?? item.provider;
+      if (item.category === 'marketing') {
+        marketingSet.add(label);
+      } else {
+        analyticsSet.add(label);
+      }
+    }
+  }
+
+  const analyticsProviders = [...analyticsSet];
+  const marketingProviders = [...marketingSet];
+  const hasAnalytics = analyticsProviders.length > 0;
+  const hasMarketing = marketingProviders.length > 0;
+
+  let summaryText = 'Мы используем технические cookie для работы и безопасности сайта.';
+  if (hasAnalytics && hasMarketing) {
+    summaryText =
+      'Мы используем cookie для работы сайта и, с вашего согласия, для аналитики и рекламы.';
+  } else if (hasAnalytics) {
+    summaryText = 'Мы используем cookie для работы сайта и, с вашего согласия, для аналитики.';
+  } else if (hasMarketing) {
+    summaryText = 'Мы используем cookie для работы сайта и, с вашего согласия, для рекламы.';
+  }
+
+  const analyticsDescription = hasAnalytics
+    ? `${formatProviderList(analyticsProviders)} — для оценки посещаемости и улучшения сайта.`
+    : '';
+  const marketingDescription = hasMarketing
+    ? `${formatProviderList(marketingProviders)} — для оценки эффективности рекламы.`
+    : '';
+
+  return {
+    hasAnalytics,
+    hasMarketing,
+    analyticsProviders,
+    marketingProviders,
+    summaryText,
+    analyticsDescription,
+    marketingDescription,
+  };
+}
