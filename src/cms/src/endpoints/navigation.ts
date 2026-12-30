@@ -6,6 +6,7 @@ import {
   cmsLogger,
   resolveCmsRequestId,
 } from '../lib/observability/cms-logger';
+import { siteUrl } from '../lib/preview';
 
 const NAV_SLOW_MS = 300;
 const navLog = cmsLogger.child({ module: 'navigation' });
@@ -57,10 +58,7 @@ export const navigationSitemapEndpoint: Endpoint = {
   method: 'get',
   handler: async (req) => {
     const requestId = resolveCmsRequestId(req.headers);
-    const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(
-      /\/+$/,
-      '',
-    );
+    const baseUrl = siteUrl();
     const entries = await resolveSiteSitemap({ payload: req.payload, baseUrl });
     return jsonResponse({ entries }, 'public, max-age=60, stale-while-revalidate=300', requestId);
   },

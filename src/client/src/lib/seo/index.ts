@@ -16,13 +16,44 @@
  */
 
 const DEFAULT_BASE_URL = 'https://example.com';
+const SITE_URL_KEYS = ['NEXT_PUBLIC_SITE_URL', 'SITE_URL'] as const;
 // Нейтральная марка из `public`: логотип сайта живёт в настройках и в разметку
 // подставляется вызывающей стороной. Ссылка на файл, которого нет, дала бы
 // битую картинку в поисковой выдаче и мессенджерах.
 const DEFAULT_OG_IMAGE = '/favicon.svg';
 
+export function isUsableSiteUrl(value: string | undefined): value is string {
+  const trimmed = value?.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.replace(/\.$/, '').toLowerCase();
+    return Boolean(host) && host !== 'invalid' && !host.endsWith('.invalid');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Адрес сайта в рантайме без хвостового `/`.
+ *
+ * Чтение через цикл по ключам не даёт сборщику Next.js заинлайнить
+ * build-заглушку `https://build.invalid` в переиспользуемые Docker-образы.
+ */
+export function resolveRuntimeSiteUrl(
+  fallback = DEFAULT_BASE_URL,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  for (const key of SITE_URL_KEYS) {
+    const candidate = env[key];
+    if (isUsableSiteUrl(candidate)) return candidate.trim().replace(/\/+$/, '');
+  }
+  return fallback.replace(/\/+$/, '');
+}
+
 export function baseUrl(): string {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? DEFAULT_BASE_URL;
+  return resolveRuntimeSiteUrl(DEFAULT_BASE_URL);
 }
 
 /** Absolute canonical URL — ALWAYS on our own domain. */

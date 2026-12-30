@@ -2,7 +2,7 @@ import type { BlogArticle, FaqGroupDoc, MediaDoc, SiteSettings } from 'contracts
 
 import { lexicalToPlainText } from '@/lib/lexical-text';
 import { resolveMediaUrl } from '@/lib/media';
-import { canonical } from '@/lib/seo';
+import { canonical, isUsableSiteUrl, resolveRuntimeSiteUrl } from '@/lib/seo';
 
 export interface ShareImageMeta {
   readonly url: string;
@@ -43,9 +43,10 @@ export function shareImageMeta(
  */
 export function siteHomeGraphJsonLd(
   settings: SiteSettings,
-  siteUrl = process.env['NEXT_PUBLIC_SITE_URL'],
+  siteUrl?: string,
 ): Record<string, unknown> {
-  const normalizedUrl = siteUrl?.replace(/\/+$/, '') || undefined;
+  const resolved = siteUrl !== undefined ? siteUrl : resolveRuntimeSiteUrl('');
+  const normalizedUrl = isUsableSiteUrl(resolved) ? resolved.trim().replace(/\/+$/, '') : undefined;
   const logo = resolveMediaUrl(settings.logo);
   const sameAs = (settings.social ?? []).map((s) => s.url).filter(Boolean);
   const { phone, email, address } = settings.contacts ?? {};
@@ -106,14 +107,15 @@ export function articleJsonLd(opts: {
 }): Record<string, unknown> {
   const { article, settings, imageUrl, path } = opts;
   const pageUrl = canonical(path);
-  const description = article.seo?.description ?? article.lead ?? article.subtitle;
+  const description =
+    article.seo?.description?.trim() || article.lead?.trim() || article.subtitle?.trim();
   const logo = resolveMediaUrl(settings.logo);
   const tags = (article.tags ?? []).map((t) => t.label).filter(Boolean);
 
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
-    headline: article.seo?.title ?? article.title,
+    headline: article.seo?.title?.trim() || article.title,
     inLanguage: 'ru-RU',
     mainEntityOfPage: {
       '@type': 'WebPage',

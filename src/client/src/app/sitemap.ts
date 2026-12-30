@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { collectSitemapEntries, type NavNode } from 'contracts';
 
 import { getSitemapEntries, listAllPages } from '@/lib/api-client';
+import { resolveRuntimeSiteUrl } from '@/lib/seo';
 
 /**
  * `/sitemap.xml` — единый sitemap из реестра провайдеров навигации CMS.
@@ -18,7 +19,7 @@ import { getSitemapEntries, listAllPages } from '@/lib/api-client';
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  const baseUrl = resolveRuntimeSiteUrl('http://localhost:3000');
   const now = new Date();
 
   const fromCms = await getSitemapEntries().catch(() => null);

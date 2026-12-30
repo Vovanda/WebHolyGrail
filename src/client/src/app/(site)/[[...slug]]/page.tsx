@@ -47,13 +47,13 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
   if (!page) return {};
 
   const settings = await getSiteSettings().catch(() => null);
-  const title = page.seo?.title ?? page.title;
-  const description = page.seo?.description;
+  const title = page.seo?.title?.trim() || page.title;
+  const description = page.seo?.description?.trim() || undefined;
   const shareImage = shareImageMeta(
     pageShareImage(page.seo?.ogImage, page.blocks, settings?.logo),
     title,
   );
-  const canonical = page.seo?.canonical ?? (resolved === 'home' ? '/' : `/${resolved}`);
+  const canonical = page.seo?.canonical?.trim() || (resolved === 'home' ? '/' : `/${resolved}`);
 
   return {
     title,

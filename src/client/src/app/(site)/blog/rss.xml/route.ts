@@ -1,6 +1,7 @@
 import { isModuleEnabled } from 'contracts';
 
 import { getSiteSettings, getToggles, listArticles } from '@/lib/api-client';
+import { resolveRuntimeSiteUrl } from '@/lib/seo';
 
 /**
  * /blog/rss.xml — RSS 2.0 лента последних статей.
@@ -17,7 +18,7 @@ const FEED_LIMIT = 50;
 export async function GET() {
   // Ручка не под разметкой раздела: выключенный блог проверяется здесь же.
   if (!isModuleEnabled(await getToggles(), 'blog')) return new Response(null, { status: 404 });
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  const siteUrl = resolveRuntimeSiteUrl('http://localhost:3000');
   const [settings, { docs }] = await Promise.all([
     getSiteSettings(),
     listArticles({ limit: FEED_LIMIT, sort: 'newest', excludeHiddenThreads: true }),

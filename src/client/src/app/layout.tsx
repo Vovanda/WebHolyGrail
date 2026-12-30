@@ -21,11 +21,14 @@ import { WhgBackdropOverlay } from '@/blocks/domain/whg/WhgBackdropOverlay';
 import { FALLBACK_SITE_SETTINGS } from '@/layouts/presets/fallback-site-settings';
 import { TelemetryAgent } from '@/lib/observability/TelemetryAgent';
 import { resolveRequestId, ssrLogger } from '@/lib/observability/server-logger';
+import { resolveRuntimeSiteUrl } from '@/lib/seo';
 import '@/styles/globals.css';
+
+const LEGACY_YM_ENV_KEY = 'NEXT_PUBLIC_YM_ID';
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = (await getSiteSettings().catch(() => null)) ?? FALLBACK_SITE_SETTINGS;
-  const siteUrl = process.env['NEXT_PUBLIC_SITE_URL'];
+  const siteUrl = resolveRuntimeSiteUrl('');
   // Логотип — контент: его загружают в настройках сайта, а не кладут файлом в
   // сборку. Пока его нет, иконкой служит нейтральная марка из `public`, а
   // og:image не заполняется вовсе: ссылка на несуществующий файл даёт битую
@@ -87,11 +90,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const settings = navigation ? { ...baseSettings, navigation } : baseSettings;
   const layoutConfig = settings.layout ?? FALLBACK_SITE_SETTINGS.layout!;
   const themeConfig = settings.theme ?? FALLBACK_SITE_SETTINGS.theme!;
-  const activeCounters = resolveActiveCounters(
-    settings.analytics?.counters,
-    process.env.NEXT_PUBLIC_YM_ID,
-  );
-  const showCookieBanner = shouldShowCookieBanner(settings, process.env.NEXT_PUBLIC_YM_ID);
+  const legacyYmId = process.env[LEGACY_YM_ENV_KEY];
+  const activeCounters = resolveActiveCounters(settings.analytics?.counters, legacyYmId);
+  const showCookieBanner = shouldShowCookieBanner(settings, legacyYmId);
   const telemetryEnabled = isTelemetryEnabled(settings.toggles);
   const telemetryExtended = isTelemetryExtendedEnabled(settings.toggles);
 

@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next';
 
+import { resolveRuntimeSiteUrl } from '@/lib/seo';
+
 /**
  * `/robots.txt` — правила crawling для поисковиков.
  *
@@ -19,7 +21,7 @@ import type { MetadataRoute } from 'next';
 export const dynamic = 'force-dynamic';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+  const baseUrl = resolveRuntimeSiteUrl('http://localhost:3000');
 
   return {
     rules: [

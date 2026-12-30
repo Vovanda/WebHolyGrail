@@ -78,8 +78,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
   const article = await getArticleBySlug(slug).catch(() => null);
   if (!article) return { title: 'Статья не найдена' };
   const settings = await getSiteSettings().catch(() => null);
-  const title = article.seo?.title ?? article.title;
-  const description = article.seo?.description ?? article.lead;
+  const title = article.seo?.title?.trim() || article.title;
+  const description = article.seo?.description?.trim() || article.lead?.trim() || undefined;
   // Своя картинка, обложка, первая картинка в тексте, логотип - превью есть всегда
   const shareImage = shareImageMeta(
     pageShareImage(

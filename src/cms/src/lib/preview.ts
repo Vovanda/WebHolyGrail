@@ -1,15 +1,31 @@
+const SITE_URL_KEYS = ['NEXT_PUBLIC_SITE_URL', 'SITE_URL'] as const;
+
+function isUsableSiteUrl(value: string | undefined): value is string {
+  const trimmed = value?.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.replace(/\.$/, '').toLowerCase();
+    return Boolean(host) && host !== 'invalid' && !host.endsWith('.invalid');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Адрес сайта без косой черты в конце.
  *
  * @remarks
- * Задаётся окружением: у каждого сайта он свой, и зашивать его в код нельзя.
+ * Задаётся окружением в рантайме: чтение через переменную-ключ не даёт
+ * сборщику Next.js заинлайнить build-заглушку `https://build.invalid` из Dockerfile.
  */
-export function siteUrl(): string {
-  return (
-    process.env['NEXT_PUBLIC_SITE_URL'] ??
-    process.env['SITE_URL'] ??
-    'http://localhost:3000'
-  ).replace(/\/+$/, '');
+export function siteUrl(env: Record<string, string | undefined> = process.env): string {
+  for (const key of SITE_URL_KEYS) {
+    const candidate = env[key];
+    if (isUsableSiteUrl(candidate)) return candidate.trim().replace(/\/+$/, '');
+  }
+  return 'http://localhost:3000';
 }
 
 /**
