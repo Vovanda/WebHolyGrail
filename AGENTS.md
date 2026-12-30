@@ -123,7 +123,7 @@
 **Контент создаётся и правится REST-запросами под учёткой админа, не миграциями и не SQL.**
 
 ```bash
-# логин → токен → пишем документ
+# логин → токен → пишем документ (для коллекций с versions.drafts обязательно "_status": "published", иначе страница уходит в draft и отдаёт 404)
 curl -X POST "$SITE/api/users/login" -d '{"email":"...","password":"..."}'
 curl -X PATCH "$SITE/api/pages/1" -H "Authorization: JWT $TOKEN" -d @page.json
 ```
